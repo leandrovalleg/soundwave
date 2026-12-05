@@ -3,7 +3,7 @@ name: Build (Windows + Mac)
 on:
   push:
     branches: [main]
-    paths-ignore: ["brand/**", "shots/**", "docs/**"]   # artwork and screenshots don't need a new installer
+    paths-ignore: ["brand/**", "shots/**", "docs/**", "README.md"]   # artwork and screenshots don't need a new installer
   workflow_dispatch:
 
 env:
