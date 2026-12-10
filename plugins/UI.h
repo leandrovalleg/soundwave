@@ -40,7 +40,7 @@ struct Knob : juce::Component
         slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         slider.setRotaryParameters(juce::degreesToRadians(225.0f), juce::degreesToRadians(495.0f), true);
-        slider.setDoubleClickReturnValue(true, p.convertFrom0to1(p.getDefaultValue()));
+        slider.setDoubleClickReturnValue(false, 0.0);   // double-click types a value instead (alt-click resets)
         slider.setMouseDragSensitivity(220);
         slider.setPopupDisplayEnabled(false, false, nullptr);
         slider.onValueChange = [this] { repaint(); };
@@ -50,6 +50,23 @@ struct Knob : juce::Component
     void mouseEnter(const juce::MouseEvent&) override { repaint(); slider.repaint(); }
     void mouseExit(const juce::MouseEvent&) override  { repaint(); slider.repaint(); }
     void mouseUp(const juce::MouseEvent&) override    { repaint(); slider.repaint(); }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (e.mods.isAltDown()) slider.setValue(param.convertFrom0to1(param.getDefaultValue()));   // alt-click: back to default
+    }
+    // double-click the knob or its number: type the exact value (e.g. 0.67), Enter
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        ed = std::make_unique<juce::TextEditor>();
+        ed->setFont(mono(13.0f)); ed->setJustification(juce::Justification::centred);
+        ed->setBounds(getLocalBounds().withTrimmedTop(slider.getBottom()).removeFromTop(24).reduced(2, 0));
+        ed->setText(juce::String(slider.getValue(), 2), false);
+        addAndMakeVisible(*ed); ed->selectAll(); ed->grabKeyboardFocus();
+        auto close = [this] { juce::MessageManager::callAsync([sp = juce::Component::SafePointer<Knob>(this)] { if (sp) sp->ed.reset(); }); };
+        ed->onReturnKey = [this, close] { if (ed->getText().trim().isNotEmpty()) slider.setValue(ed->getText().getDoubleValue()); close(); };
+        ed->onEscapeKey = close; ed->onFocusLost = close;
+    }
+    std::unique_ptr<juce::TextEditor> ed;
 
     void resized() override { slider.setBounds(getLocalBounds().removeFromTop(getWidth() * 7 / 10).reduced(4)); }
 
@@ -179,6 +196,7 @@ inline std::pair<juce::String, juce::String> pluginInfo(const juce::String& name
         { "CRUSH",   { "BITS",   "bitcrusher / downsampler" } },
         { "TUNE",    { "PITCH",  "pitch correction" } },
         { "TIDE",    { "WAVETABLE", "16-voice wavetable synth" } },
+        { "PULSE",   { "DRUMS",  "8-pad drum machine, C1 = kick" } },
     };
     auto it = m.find(name);
     return it != m.end() ? it->second : std::pair<juce::String, juce::String>{};
@@ -195,7 +213,8 @@ inline juce::String groupKey(const juce::String& plugin, const juce::String& id)
             { "ftype", "Filter" }, { "cut", "Filter" }, { "res", "Filter" }, { "fenv", "Filter" }, { "ktrk", "Filter" },
             { "a", "Amp Env" }, { "d", "Amp Env" }, { "s", "Amp Env" }, { "r", "Amp Env" },
             { "fa", "Filter Env" }, { "fd", "Filter Env" }, { "fs", "Filter Env" }, { "fr", "Filter Env" },
-            { "lrate", "LFO" }, { "lpos", "LFO" }, { "lcut", "LFO" },
+            { "lrate", "LFO" }, { "lpos", "LFO" }, { "lcut", "LFO" }, { "lshape", "LFO" }, { "ldest", "LFO" }, { "lamt", "LFO" },
+            { "noise", "Voice" },
         };
         if (auto it = t.find(id); it != t.end()) return it->second;
     }

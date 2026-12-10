@@ -9,14 +9,34 @@ namespace sw
 // ---- tokens ---------------------------------------------------------------
 namespace colour
 {
-    inline const juce::Colour bg       { 0xffefefef };  // window background
-    inline const juce::Colour dot      { 0xffcfcfcf };  // dot grid
-    inline const juce::Colour card     { 0xffffffff };
-    inline const juce::Colour line     { 0xffdadada };  // hairlines, tracks
-    inline const juce::Colour subtle   { 0xfff4f4f4 };  // hover fills
-    inline const juce::Colour text     { 0xff111111 };
-    inline const juce::Colour text2    { 0xff8a8a8a };  // secondary
-    inline const juce::Colour accent   { 0xffd71921 };  // ONLY for "active" state
+    inline juce::Colour bg       { 0xffefefef };  // window background
+    inline juce::Colour dot      { 0xffcfcfcf };  // dot grid
+    inline juce::Colour card     { 0xffffffff };
+    inline juce::Colour line     { 0xffdadada };  // hairlines, tracks
+    inline juce::Colour subtle   { 0xfff4f4f4 };  // hover fills
+    inline juce::Colour text     { 0xff111111 };
+    inline juce::Colour text2    { 0xff8a8a8a };  // secondary
+    inline juce::Colour accent   { 0xffd71921 };  // ONLY for "active" state
+    inline bool dark = false;
+    // Themes: same layout, different paint. 0 light · 1 dark grey · 2 Unidad 01 (purple + lime)
+    // · 3 Unidad 02 (red + orange) · 4 Unidad 00 (white-blue + blue). The app repaints after calling this.
+    inline const juce::StringArray themeNames { "Claro", "Oscuro", "EVA 01 (morado / verde)", "EVA 02 (rojo / naranja)", "EVA 00 (blanco / azul)" };
+    inline int theme = 0;
+    inline void setTheme(int t)
+    {
+        struct P { juce::uint32 bg, dot, card, line, subtle, text, text2, accent; bool dark; };
+        static const P p[] {
+            { 0xffefefef, 0xffcfcfcf, 0xffffffff, 0xffdadada, 0xfff4f4f4, 0xff111111, 0xff8a8a8a, 0xffd71921, false },
+            { 0xff2b2c30, 0xff3b3c41, 0xff36373c, 0xff4a4b51, 0xff404147, 0xfff0f0f2, 0xffa3a3ab, 0xffe8343b, true },
+            { 0xff261a36, 0xff3a2a52, 0xff33244a, 0xff523d77, 0xff40305e, 0xffeaffdc, 0xffa3d98a, 0xff8ef542, true },
+            { 0xff2a1414, 0xff4a2020, 0xff3b1b1b, 0xff612a2a, 0xff4b2222, 0xfffff0e3, 0xfff0a46e, 0xffff8a1f, true },
+            { 0xffe7ecf4, 0xffc5d0e2, 0xffffffff, 0xffcbd5e6, 0xffeef2f9, 0xff17284a, 0xff6b7fa5, 0xff2a63d9, false } };
+        theme = juce::jlimit(0, 4, t);
+        const auto& c = p[theme];
+        bg = juce::Colour(c.bg); dot = juce::Colour(c.dot); card = juce::Colour(c.card); line = juce::Colour(c.line);
+        subtle = juce::Colour(c.subtle); text = juce::Colour(c.text); text2 = juce::Colour(c.text2); accent = juce::Colour(c.accent); dark = c.dark;
+    }
+    inline void setDark(bool d) { setTheme(d ? 1 : 0); }
 }
 namespace space  { constexpr int xs = 4, s = 8, m = 12, l = 16, xl = 24, grid = 16; }
 namespace radius { constexpr float card = 18.0f, control = 10.0f, pill = 1000.0f; }
@@ -97,7 +117,8 @@ inline void paintCaption(juce::Graphics& g, const juce::String& s, juce::Rectang
 // ---- LookAndFeel ----------------------------------------------------------
 struct LookAndFeel : juce::LookAndFeel_V4
 {
-    LookAndFeel() : juce::LookAndFeel_V4(juce::LookAndFeel_V4::getLightColourScheme())
+    LookAndFeel() : juce::LookAndFeel_V4(juce::LookAndFeel_V4::getLightColourScheme()) { applyColours(); }
+    void applyColours()   // also called after switching night mode
     {
         using namespace colour;
         auto s = getCurrentColourScheme();

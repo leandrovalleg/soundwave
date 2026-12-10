@@ -1,4 +1,4 @@
-// Tide — wavetable synth: 2 morphing wavetable oscillators, unison, SVF filter, 2 envelopes, LFO.
+// Tide — wavetable synth: 2 morphing wavetable oscillators, noise, unison, SVF filter, 2 envelopes, LFO with shapes and a free destination.
 #include "Common.h"
 
 namespace tide {
@@ -66,7 +66,11 @@ struct Params
     int ftype; float cutoff, res, fEnvAmt, keytrack;
     juce::ADSR::Parameters amp, fenv;
     float lfoRate, lfoPos, lfoCut, glide, gain;
+    int lfoShape, lfoDest; float lfoAmt, noise;
 };
+inline const juce::StringArray lfoShapes { "Sine", "Triangle", "Saw", "Square", "Random" };
+// where the third LFO route goes (Position and Cutoff have their own amounts)
+inline const juce::StringArray lfoDests { "Off", "Pitch", "Resonance", "Unison Detune", "Volume", "Pan", "Osc 2 Level", "Amp Attack", "Noise" };
 
 struct Voice : juce::SynthesiserVoice
 {
@@ -75,7 +79,20 @@ struct Voice : juce::SynthesiserVoice
     juce::ADSR ampEnv, fEnv;
     juce::dsp::StateVariableTPTFilter<float> filter;
     double phase[2][MaxUni] {};
-    float note = 60, vel = 0, lfoPhase = 0;
+    float note = 60, vel = 0, lfoPhase = 0, held = 0;
+    juce::Random rng;
+    float lfoValue()   // -1..1 in the chosen shape
+    {
+        const float ph = lfoPhase;
+        switch (p->lfoShape)
+        {
+            case 1:  return ph < 0.5f ? ph * 4 - 1 : 3 - ph * 4;
+            case 2:  return ph * 2 - 1;
+            case 3:  return ph < 0.5f ? 1.0f : -1.0f;
+            case 4:  return held;
+            default: return std::sin(ph * juce::MathConstants<float>::twoPi);
+        }
+    }
 
     bool canPlaySound(juce::SynthesiserSound*) override { return true; }
     void prepare(double sr, int block)
@@ -89,7 +106,9 @@ struct Voice : juce::SynthesiserVoice
         juce::Random r;
         for (auto& o : phase) for (auto& ph : o) ph = r.nextDouble();
         filter.reset();
-        ampEnv.setParameters(p->amp); fEnv.setParameters(p->fenv);
+        auto ampP = p->amp;
+        if (p->lfoDest == 7) ampP.attack *= std::pow(4.0f, lfoValue() * p->lfoAmt);   // LFO > Amp Attack: each note starts differently
+        ampEnv.setParameters(ampP); fEnv.setParameters(p->fenv);
         ampEnv.noteOn(); fEnv.noteOn();
     }
     void stopNote(float, bool tail) override
@@ -112,30 +131,38 @@ struct Voice : juce::SynthesiserVoice
 
         for (int i = 0; i < num; ++i)
         {
-            const float lfo = std::sin(lfoPhase * juce::MathConstants<float>::twoPi);
-            lfoPhase += lfoInc; if (lfoPhase >= 1) lfoPhase -= 1;
+            const float lfo = lfoValue();
+            lfoPhase += lfoInc; if (lfoPhase >= 1) { lfoPhase -= 1; held = rng.nextFloat() * 2 - 1; }
+            const float m3 = lfo * p->lfoAmt;   // the free route
+            const float pitchMod = p->lfoDest == 1 ? m3 * 12.0f : 0.0f;
+            const float detune = juce::jlimit(0.0f, 1.0f, p->detune + (p->lfoDest == 3 ? m3 : 0.0f));
             float L = 0, R = 0;
             for (int o = 0; o < 2; ++o)
             {
-                if (p->level[o] <= 0) continue;
+                const float lvl = juce::jlimit(0.0f, 1.0f, p->level[o] + (o == 1 && p->lfoDest == 6 ? m3 : 0.0f));
+                if (lvl <= 0) continue;
                 const float pos = juce::jlimit(0.0f, 1.0f, p->pos[o] + lfo * p->lfoPos);
                 const auto& bank = bk[(size_t) p->bank[o]];
                 for (int u = 0; u < uni; ++u)
                 {
                     const float spreadPos = uni == 1 ? 0.0f : (u / (float) (uni - 1)) * 2.0f - 1.0f; // -1..1
-                    const float cents = spreadPos * p->detune * 50.0f;
-                    const double hz = 440.0 * std::pow(2.0, (note + p->semi[o] - 69.0 + cents / 100.0) / 12.0);
-                    const float s = read(bank, pos, phase[o][u]) * p->level[o];
+                    const float cents = spreadPos * detune * 50.0f;
+                    const double hz = 440.0 * std::pow(2.0, (note + p->semi[o] + pitchMod - 69.0 + cents / 100.0) / 12.0);
+                    const float s = read(bank, pos, phase[o][u]) * lvl;
                     phase[o][u] += hz / sr; if (phase[o][u] >= 1) phase[o][u] -= 1;
                     const float pan = 0.5f + 0.5f * spreadPos * p->spread;
                     L += s * (1 - pan); R += s * pan;
                 }
             }
+            const float noise = juce::jlimit(0.0f, 1.0f, p->noise + (p->lfoDest == 8 ? m3 : 0.0f));
+            if (noise > 0) { const float n = (rng.nextFloat() * 2 - 1) * noise * 0.6f; L += n; R += n; }   // for hats, snares, wind
+            if (p->lfoDest == 5) { const float pn = juce::jlimit(-1.0f, 1.0f, m3); L *= 1 - juce::jmax(0.0f, pn); R *= 1 + juce::jmin(0.0f, pn); }
+            if (p->lfoDest == 2) filter.setResonance(0.5f + juce::jlimit(0.0f, 1.0f, p->res + m3) * 9.5f);
             const float norm = 1.4f / std::sqrt((float) uni);
             const float fe = fEnv.getNextSample();
             const float cutSemis = p->fEnvAmt * 96.0f * fe + p->lfoCut * 48.0f * lfo + p->keytrack * (note - 60.0f);
             filter.setCutoffFrequency(juce::jlimit(20.0f, (float) sr * 0.45f, p->cutoff * std::pow(2.0f, cutSemis / 12.0f)));
-            const float a = ampEnv.getNextSample() * vel * norm;
+            const float a = ampEnv.getNextSample() * vel * norm * (p->lfoDest == 4 ? juce::jlimit(0.0f, 2.0f, 1 + m3) : 1.0f);
             out.addSample(0, start + i, filter.processSample(0, L) * a);
             if (out.getNumChannels() > 1) out.addSample(1, start + i, filter.processSample(1, R) * a);
             if (!ampEnv.isActive()) { clearCurrentNote(); break; }
@@ -183,6 +210,10 @@ struct Tide : SWEffect
         l.add(param("lrate", "LFO Rate", 0.01f, 20, 0.5f, "Hz", 2));
         l.add(param("lpos", "LFO > Position", 0, 0.5f, 0.1f));
         l.add(param("lcut", "LFO > Cutoff", 0, 1, 0));
+        l.add(choice("lshape", "LFO Shape", tide::lfoShapes, 0));
+        l.add(choice("ldest", "LFO > Route", tide::lfoDests, 0));
+        l.add(param("lamt", "LFO Route Amount", -1, 1, 0.5f));
+        l.add(param("noise", "Noise", 0, 1, 0));
         l.add(param("gain", "Volume", -36, 6, -6, "dB"));
         return l;
     }
@@ -219,6 +250,7 @@ struct Tide : SWEffect
         p.amp  = { get("a"), get("d"), get("s"), get("r") };
         p.fenv = { get("fa"), get("fd"), get("fs"), get("fr") };
         p.lfoRate = get("lrate"); p.lfoPos = get("lpos"); p.lfoCut = get("lcut");
+        p.lfoShape = geti("lshape"); p.lfoDest = geti("ldest"); p.lfoAmt = get("lamt"); p.noise = get("noise");
     }
 
     void processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi) override

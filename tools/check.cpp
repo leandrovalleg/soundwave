@@ -25,6 +25,9 @@ int main(int argc, char** argv)
             for (int i = 0; i < 512; ++i, phase += 2 * juce::MathConstants<double>::pi * 220 / 48000)
                 for (int c = 0; c < 2; ++c)
                     buf.setSample(c, i, (b < 95 ? 0.5f : 0.0f) * (float) std::sin(phase) + 0.05f * (rnd.nextFloat() - 0.5f));
+            midi.clear();   // instruments need notes: one every 10 blocks, walking through the drum pads / keys
+            if (b % 10 == 0) midi.addEvent(juce::MidiMessage::noteOn(1, 36 + (b / 10) % 8, (juce::uint8) 110), 0);
+            if (b % 10 == 5) midi.addEvent(juce::MidiMessage::noteOff(1, 36 + (b / 10) % 8), 0);
             p->processBlock(buf, midi);
             for (int c = 0; c < 2; ++c)
                 for (int i = 0; i < 512; ++i)

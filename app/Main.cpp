@@ -206,8 +206,78 @@ struct Session
         }
     }
 
+    // ---- tracks: duplicate (with its plugins and settings), colour, send to a group (submix)
+    te::AudioTrack* duplicateTrack (te::AudioTrack& t)
+    {
+        auto v = t.state.createCopy();
+        te::EditItemID::remapIDs (v, nullptr, [this] { return edit->createNewItemID(); });
+        v.setProperty ("name", t.getName() + " 2", nullptr);
+        auto nt = dynamic_cast<te::AudioTrack*> (edit->insertTrack (v, t.state.getParent(), t.state, nullptr).get());
+        if (! nt) return nullptr;
+        auto a = regularTracks();   // place it right under the original
+        a.removeFirstMatchingValue (nt); a.insert (a.indexOf (&t) + 1, nt);
+        for (int i = 0; i < a.size(); ++i) a[i]->state.setProperty ("swOrder", i, &edit->getUndoManager());
+        prepareSlots(); changed();
+        return nt;
+    }
+    static Colour trackColour (te::Track& t)
+    { return t.state.hasProperty ("swColour") ? Colour ((uint32) (int64) t.state["swColour"]) : Colour(); }
+    static inline const Array<Colour> trackPalette { Colour (0xffe11d1d), Colour (0xffff7a1a), Colour (0xfff2c200), Colour (0xff2fb35a),
+                                                     Colour (0xff15a5a5), Colour (0xff2f6fe0), Colour (0xff8a4fe0), Colour (0xffe04f9a), Colour (0xff8a8a8a) };
+    static bool isGroup (te::AudioTrack& t) { return t.state.getProperty ("swType").toString() == "group"; }
+    te::AudioTrack* newGroup()
+    {
+        auto* g = addTrack (false);
+        int n = 0; for (auto t : regularTracks()) n += isGroup (*t);
+        g->state.setProperty ("swType", "group", nullptr);
+        g->setName ("GRUPO " + String (n + 1));
+        changed();
+        return g;
+    }
+    void sendToGroup (te::AudioTrack& t, te::AudioTrack* group)
+    {
+        if (group == &t) return;
+        if (group) t.getOutput().setOutputToTrack (group); else t.getOutput().setOutputToDefaultDevice (false);
+        changed();
+    }
+    // ---- LFOs (like Ableton's LFO device): live on the track, modulate any knob of any plugin on it
+    static Array<te::LFOModifier*> lfosOf (te::AudioTrack& t)
+    {
+        Array<te::LFOModifier*> a;
+        if (auto* ml = t.getModifierList()) for (auto m : ml->getModifiers()) if (auto* l = dynamic_cast<te::LFOModifier*> (m)) a.add (l);
+        return a;
+    }
+    te::LFOModifier* addLFO (te::AudioTrack& t)
+    {
+        auto m = t.getModifierList()->insertModifier (ValueTree (te::IDs::LFO), -1, nullptr);
+        changed();
+        return dynamic_cast<te::LFOModifier*> (m.get());
+    }
+
+    // ---- clips: copy / cut / paste at the playhead on the selected track
+    ValueTree clipClipboard;
+    void copyClip (bool cut)
+    {
+        if (! alive (selClip.get()) || selClip->getClipSlot()) return;
+        clipClipboard = selClip->state.createCopy();
+        if (cut) { selClip->removeFromParent(); selClip = nullptr; changed(); }
+    }
+    void pasteClip()
+    {
+        if (! clipClipboard.isValid() || ! selTrack) return;
+        auto v = clipClipboard.createCopy();
+        te::EditItemID::remapIDs (v, nullptr, [this] { return edit->createNewItemID(); });
+        if (auto* c = selTrack->insertClipWithState (v))
+        {
+            c->setStart (edit->getTransport().getPosition(), false, true);
+            makeRoom (*c);
+            select (selTrack.get(), c); changed();
+        }
+    }
+
     void prepareSlots()
     {
+        edit->clickTrackEmphasiseBars = true;   // the metronome marks the 1 of every bar
         ensureReturns(); ensureSends();
         edit->getSceneList().ensureNumberOfScenes (NumScenes);
         for (auto t : te::getAudioTracks (*edit)) t->getClipSlotList().ensureNumberOfSlots (NumScenes);
@@ -683,7 +753,7 @@ static String pluginTags (const PluginDescription& d)
         { "prism", "ecualizador eq parametrico" }, { "flux", "eq dinamico dynamic de-esser" }, { "space", "reverb algoritmica hall sala" },
         { "room", "convolucion reverb impulso ir" }, { "echo", "delay eco ping-pong" }, { "swirl", "chorus coro" }, { "jet", "flanger" },
         { "orbit", "phaser" }, { "sway", "tremolo auto-pan panoramico" }, { "glow", "saturacion valvula tube drive" },
-        { "crush", "bitcrusher lo-fi bits" }, { "tune", "autotune afinacion pitch voz" }, { "tide", "sintetizador wavetable synth" } };
+        { "crush", "bitcrusher lo-fi bits" }, { "tune", "autotune afinacion pitch voz" }, { "tide", "sintetizador wavetable synth" }, { "pulse", "bateria drums caja de ritmos drum machine kick" } };
     auto n = d.name.toLowerCase().replace ("sw ", "").trim();
     auto it = tags.find (n);
     return it != tags.end() ? it->second : d.category.toLowerCase();
@@ -1129,7 +1199,8 @@ struct IORow : Component, Timer
         sw::paintCard (g, r, 12.0f);
         g.setColour (sw::colour::text2); g.setFont (sw::label (8.0f));
         auto out = outArea();
-        g.drawText ("OUT > MAIN", out, Justification::centredLeft);
+        auto* dest = track->getOutput().getDestinationTrack();
+        g.drawText ("OUT > " + (dest ? dest->getName().toUpperCase() : String ("MAIN")), out, Justification::centredLeft);
         for (int i = 0; i < sends.size(); ++i)
         {
             g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
@@ -1353,6 +1424,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     if (rev) g.addTransform (AffineTransform::scale (-1.0f, 1.0f, b.getCentreX(), 0.0f));
                     waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (15), this);
                 }
+                if (auto tc = Session::trackColour (*t); ! tc.isTransparent())
+                { g.setColour (tc); g.fillRoundedRectangle (b.withHeight (4.0f).reduced (6.0f, 0).translated (0, 2.0f), 2.0f); }
                 g.setColour (c == selected ? sw::colour::text : sw::colour::line);
                 g.drawRoundedRectangle (b.reduced (0.5f), 8.0f, c == selected ? 1.5f : 1.0f);
                 g.setColour (sw::colour::text); g.setFont (sw::mono (11.0f));
@@ -1370,9 +1443,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     auto len = jmax (0.25, mc->getLengthInBeats().inBeats());
                     g.setColour (sw::colour::accent);
                     const double off = mc->getOffsetInBeats().inBeats();
+                    const double loopLen = mc->isLooping() ? jmax (0.25, mc->getLoopLengthBeats().inBeats()) : 1e9;
+                    for (double rep = 0; rep < len; rep += loopLen)   // a looped clip shows its notes once per repeat
                     for (auto n : mc->getSequence().getNotes())
                     {
-                        const double s0 = n->getStartBeat().inBeats() - off, e0 = jmin (len, n->getEndBeat().inBeats() - off);
+                        if (mc->isLooping() && n->getStartBeat().inBeats() >= loopLen) continue;
+                        const double s0 = rep + n->getStartBeat().inBeats() - off, e0 = jmin (len, jmin (rep + loopLen, rep + n->getEndBeat().inBeats()) - off);
                         if (s0 >= len || e0 <= 0) continue;   // outside the clip after a trim: not heard, not shown
                         float x = area.getX() + (float) (jmax (0.0, s0) / len) * area.getWidth();
                         float w = jmax (2.0f, (float) ((e0 - jmax (0.0, s0)) / len) * area.getWidth());
@@ -1410,7 +1486,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             else sw::paintCard (g, h, 12.0f);
             if (Session::returnBus (*t) < 0)   // type stripe: red = MIDI track, black = audio track
             {
-                g.setColour (Session::isMidiTrack (*t) ? sw::colour::accent : ink);
+                const auto tc = Session::trackColour (*t);
+                g.setColour (! tc.isTransparent() ? tc : Session::isMidiTrack (*t) ? sw::colour::accent : ink);
                 g.fillRoundedRectangle (h.getX() + 2.0f, h.getY() + 10, 2.5f, h.getHeight() - 20, 1.25f);
             }
             const int rb = Session::returnBus (*t);
@@ -1566,6 +1643,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             dragStart = selected->getPosition().getStart();
             dragEnd = selected->getPosition().getEnd();
             dragOffset = selected->getPosition().getOffset();
+            if (auto mc = dynamic_cast<te::MidiClip*> (selected); mc && ! mc->isLooping() && e.x > clipBounds (row, *selected).getRight() - 7)
+                mc->setLoopRangeBeats ({ 0_bp, mc->getLengthInBeats() });   // from now on the clip repeats when stretched
             dragRow = row; edited = false;
             auto b = clipBounds (row, *selected);
             dragMode = e.x - b.getX() < 7 ? trimLeft : b.getRight() - e.x < 7 ? trimRight : moveClip;
@@ -1805,12 +1884,31 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         for (int i = 0; i < ps.size(); ++i) m.addItem (200 + i, "Remove " + ps[i]->getName());
         m.addSeparator();
         m.addItem (2, "Rename track...");
+        m.addItem (4, "Duplicar pista");
+        PopupMenu colours;
+        for (int i = 0; i < Session::trackPalette.size(); ++i)
+            colours.addColouredItem (300 + i, String::fromUTF8 ("●  ") + String (i + 1), Session::trackPalette[i], true, Session::trackColour (t) == Session::trackPalette[i]);
+        colours.addItem (399, "Sin color");
+        m.addSubMenu ("Color", colours);
+        PopupMenu groups;
+        auto* dest = t.getOutput().getDestinationTrack();
+        groups.addItem (400, "Master", true, dest == nullptr);
+        Array<te::AudioTrack*> gs;
+        for (auto g : session.regularTracks()) if (Session::isGroup (*g) && g != &t) { gs.add (g); groups.addItem (401 + gs.size() - 1, g->getName(), true, dest == g); }
+        groups.addSeparator(); groups.addItem (499, "Nuevo grupo");
+        if (! Session::isGroup (t)) m.addSubMenu ("Enviar a grupo", groups);
         m.addItem (3, "Delete track");
-        m.showMenuAsync ({}, [this, ps, tr = te::AudioTrack::Ptr (&t)] (int r)
+        m.showMenuAsync ({}, [this, ps, gs, tr = te::AudioTrack::Ptr (&t)] (int r)
         {
-            if (r == 1) session.choosePluginFor (*tr);
-            else if (r >= 200) { ps[r - 200]->deleteFromParent(); session.changed(); }
-            else if (r >= 100) ps[r - 100]->showWindowExplicitly();
+            if (r == 4) session.duplicateTrack (*tr);
+            else if (r >= 300 && r < 399) { tr->state.setProperty ("swColour", (int) Session::trackPalette[r - 300].getARGB(), &edit().getUndoManager()); repaint(); }
+            else if (r == 399) { tr->state.removeProperty ("swColour", &edit().getUndoManager()); repaint(); }
+            else if (r == 400) session.sendToGroup (*tr, nullptr);
+            else if (r == 499) session.sendToGroup (*tr, session.newGroup());
+            else if (r > 400 && r < 499) session.sendToGroup (*tr, gs[r - 401]);
+            else if (r == 1) session.choosePluginFor (*tr);
+            else if (r >= 200 && r < 300) { ps[r - 200]->deleteFromParent(); session.changed(); }
+            else if (r >= 100 && r < 200) ps[r - 100]->showWindowExplicitly();
             else if (r == 2)
             {
                 auto* w = new AlertWindow ("RENAME", {}, MessageBoxIconType::NoIcon);
@@ -2182,10 +2280,16 @@ struct PianoRoll : Component
             addAndMakeVisible (c);
         octUp.onClick = [this] { transposeAll (12); }; octDown.onClick = [this] { transposeAll (-12); };
         caption (*this, labels, "GRID"); caption (*this, labels, "LENGTH");
+        listen.setButtonText (String::fromUTF8 ("OÍR"));
+        listen.setClickingTogglesState (true); listen.setToggleState (true, dontSendNotification);
+        listen.setTooltip (String::fromUTF8 ("Escuchar las notas al pulsarlas"));
+        addAndMakeVisible (listen);
+        setWantsKeyboardFocus (true);
     }
 
     void setClip (te::MidiClip* c)
     {
+        if (clip.get() != c) sel.clear();
         clip = c;
         if (clip) length.setSelectedItemIndex (jlimit (0, 3, (int) std::log2 (jmax (1.0, clip->getLengthInBeats().inBeats() / 4))), dontSendNotification);
         repaint();
@@ -2195,12 +2299,12 @@ struct PianoRoll : Component
     {
         auto& ts = session.edit->tempoSequence;
         auto beats = te::BeatDuration::fromBeats (bars * 4.0);
-        if (clip->getClipSlot()) clip->setLoopRangeBeats ({ 0_bp, beats });
+        if (clip->getClipSlot() || clip->isLooping()) clip->setLoopRangeBeats ({ 0_bp, beats });
         else clip->setEnd (ts.toTime (ts.toBeats (clip->getPosition().getStart()) + beats), true);
         session.changed(); repaint();
     }
 
-    double lenBeats() const { return clip ? jmax (1.0, clip->getClipSlot() ? clip->getLoopLengthBeats().inBeats() : clip->getLengthInBeats().inBeats()) : 4.0; }
+    double lenBeats() const { return clip ? jmax (1.0, clip->getClipSlot() || clip->isLooping() ? clip->getLoopLengthBeats().inBeats() : clip->getLengthInBeats().inBeats()) : 4.0; }
     double grd() const { return gridBeats (grid.getSelectedItemIndex()); }
     te::MidiList& seq() { return clip->getSequence(); }
     juce::UndoManager* um() { return &session.edit->getUndoManager(); }
@@ -2248,10 +2352,17 @@ struct PianoRoll : Component
         {
             auto nb = Rectangle<float>::leftTopRightBottom (xFor (n->getStartBeat().inBeats()), yFor (n->getNoteNumber()) + 1,
                                                             xFor (n->getEndBeat().inBeats()) - 1, yFor (n->getNoteNumber()) + rowH - 1);
-            g.setColour (n == dragNote ? sw::colour::accent.darker (0.35f) : sw::colour::accent);
+            const bool on = sel.contains (n);
+            g.setColour (on ? sw::colour::accent.darker (0.45f) : sw::colour::accent);
             g.fillRoundedRectangle (nb, 3.0f);
+            if (on) { g.setColour (sw::colour::text); g.drawRoundedRectangle (nb.expanded (0.5f), 3.0f, 1.2f); }
             g.setColour (sw::colour::card.withAlpha (0.5f));
             g.fillRect (nb.removeFromLeft (3.0f).reduced (0, 2));   // velocity-ish tick
+        }
+        if (! marquee.isEmpty())   // drag on an empty spot selects every note it touches
+        {
+            g.setColour (sw::colour::accent.withAlpha (0.08f)); g.fillRect (marquee);
+            g.setColour (sw::colour::accent); g.drawRect (marquee, 1.0f);
         }
         // playhead inside the clip
         if (auto lh = clip->getLaunchHandle(); clip->getClipSlot() == nullptr)
@@ -2271,52 +2382,158 @@ struct PianoRoll : Component
         return nullptr;
     }
 
+    // ---- selection: click a note (Shift adds), drag on an empty spot for a box, click an empty spot to draw a note
+    Array<te::MidiNote*> sel;
+    struct Orig { te::MidiNote* n; double start, len; int note; };
+    std::vector<Orig> orig;
+    Rectangle<float> marquee; bool pendingAdd = false; Point<float> downPos;
+    void keepOrig() { orig.clear(); for (auto* n : sel) orig.push_back ({ n, n->getStartBeat().inBeats(), n->getLengthBeats().inBeats(), n->getNoteNumber() }); }
+
+    // hear what you draw (the headphones toggle): a short note on the clip's track
+    void preview (int note)
+    {
+        if (! listen.getToggleState() || ! clip) return;
+        if (auto t = dynamic_cast<te::AudioTrack*> (clip->getTrack()))
+        {
+            static const auto src = te::createUniqueMPESourceID();
+            t->injectLiveMidiMessage (MidiMessage::noteOn (1, note, (uint8) 100), src);
+            Timer::callAfterDelay (220, [tr = te::AudioTrack::Ptr (t), note] { tr->injectLiveMidiMessage (MidiMessage::noteOff (1, note), src); });
+        }
+    }
+
     void mouseDown (const MouseEvent& e) override
     {
         if (! clip || ! rollArea().contains (e.getPosition())) return;
-        dragNote = noteUnder (e.position);
-        if (dragNote && (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)) { seq().removeNote (*dragNote, um()); dragNote = nullptr; repaint(); return; }
-        if (! dragNote)
+        grabKeyboardFocus();
+        auto* n = noteUnder (e.position);
+        dragNote = n; pendingAdd = false; marquee = {}; downPos = e.position; downBeat = beatAt (e.position.x);
+        if (n && (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1))   // right-click / double-click deletes
         {
-            auto start = snap (beatAt (e.position.x));
-            dragNote = seq().addNote (noteAt (e.position.y), te::BeatPosition::fromBeats (start), te::BeatDuration::fromBeats (grd()), 100, 0, um());
-            mode = resize;
-            }
-        else mode = xFor (dragNote->getEndBeat().inBeats()) - e.position.x < 6 ? resize : move;
-        startBeat = dragNote->getStartBeat().inBeats(); startLen = dragNote->getLengthBeats().inBeats();
-        startNote = dragNote->getNoteNumber(); downBeat = beatAt (e.position.x);
+            if (! sel.contains (n)) sel = { n };
+            deleteSelection(); dragNote = nullptr; return;
+        }
+        if (n)
+        {
+            if (e.mods.isShiftDown()) { if (sel.contains (n)) sel.removeFirstMatchingValue (n); else sel.add (n); }
+            else if (! sel.contains (n)) sel = { n };
+            mode = xFor (n->getEndBeat().inBeats()) - e.position.x < 6 ? resize : move;
+            keepOrig(); preview (n->getNoteNumber());
+        }
+        else
+        {
+            if (! e.mods.isShiftDown()) sel.clear();
+            pendingAdd = true;
+        }
         repaint();
     }
     void mouseDrag (const MouseEvent& e) override
     {
-        if (! dragNote) return;
-        const double d = beatAt (e.position.x) - downBeat;
+        if (pendingAdd)
+        {
+            if (e.getDistanceFromDragStart() < 4) return;
+            marquee = Rectangle<float> (downPos, e.position);
+            sel.clear();
+            for (auto n : seq().getNotes())
+            {
+                auto nb = Rectangle<float>::leftTopRightBottom (xFor (n->getStartBeat().inBeats()), yFor (n->getNoteNumber()),
+                                                                xFor (n->getEndBeat().inBeats()), yFor (n->getNoteNumber()) + rowH);
+                if (nb.intersects (marquee)) sel.add (n);
+            }
+            repaint(); return;
+        }
+        if (! dragNote || orig.empty()) return;
+        const double d = std::round ((beatAt (e.position.x) - downBeat) / grd()) * grd();
         if (mode == resize)
-            dragNote->setStartAndLength (dragNote->getStartBeat(), te::BeatDuration::fromBeats (jmax (grd(), std::round ((startLen + d) / grd()) * grd())), um());
+            for (auto& o : orig) o.n->setStartAndLength (te::BeatPosition::fromBeats (o.start), te::BeatDuration::fromBeats (jmax (grd(), o.len + d)), um());
         else
         {
-            auto ns = jlimit (0.0, lenBeats() - grd(), std::round ((startBeat + d) / grd()) * grd());
-            dragNote->setStartAndLength (te::BeatPosition::fromBeats (ns), dragNote->getLengthBeats(), um());
-            dragNote->setNoteNumber (jlimit (0, 127, startNote + (noteAt (e.position.y) - noteAt ((float) e.getMouseDownY()))), um());
+            double minS = 1e9, maxE = 0; for (auto& o : orig) { minS = jmin (minS, o.start); maxE = jmax (maxE, o.start + o.len); }
+            const double dd = jlimit (-minS, jmax (0.0, lenBeats() - maxE), d);
+            const int dn = noteAt (e.position.y) - noteAt (downPos.y);
+            for (auto& o : orig)
+            {
+                o.n->setStartAndLength (te::BeatPosition::fromBeats (o.start + dd), te::BeatDuration::fromBeats (o.len), um());
+                if (o.n->getNoteNumber() != jlimit (0, 127, o.note + dn)) { o.n->setNoteNumber (jlimit (0, 127, o.note + dn), um()); if (o.n == dragNote) preview (o.n->getNoteNumber()); }
+            }
         }
         repaint();
     }
-    void mouseUp (const MouseEvent&) override
+    void mouseUp (const MouseEvent& e) override
     {
-        if (dragNote)   // notes on the same pitch never overlap: the one underneath is shortened or removed
+        if (pendingAdd && marquee.isEmpty() && clip)   // a plain click on an empty spot draws a note
         {
-            Array<te::MidiNote*> gone;
+            auto start = snap (beatAt (e.position.x));
+            if (auto n = seq().addNote (noteAt (e.position.y), te::BeatPosition::fromBeats (start), te::BeatDuration::fromBeats (grd()), 100, 0, um()))
+            { sel = { n }; preview (n->getNoteNumber()); }
+        }
+        pendingAdd = false; marquee = {};
+        resolveOverlaps();
+        dragNote = nullptr; orig.clear(); session.changed(); repaint();
+    }
+    // notes on the same pitch never overlap: the one underneath is shortened or removed
+    void resolveOverlaps()
+    {
+        if (! clip) return;
+        Array<te::MidiNote*> gone;
+        for (auto* s0 : sel)
             for (auto n : seq().getNotes())
-                if (n != dragNote && n->getNoteNumber() == dragNote->getNoteNumber()
-                    && n->getStartBeat() < dragNote->getEndBeat() && n->getEndBeat() > dragNote->getStartBeat())
+                if (n != s0 && ! sel.contains (n) && ! gone.contains (n) && n->getNoteNumber() == s0->getNoteNumber()
+                    && n->getStartBeat() < s0->getEndBeat() && n->getEndBeat() > s0->getStartBeat())
                 {
-                    if (n->getStartBeat() < dragNote->getStartBeat())
-                        n->setStartAndLength (n->getStartBeat(), dragNote->getStartBeat() - n->getStartBeat(), um());
+                    if (n->getStartBeat() < s0->getStartBeat()) n->setStartAndLength (n->getStartBeat(), s0->getStartBeat() - n->getStartBeat(), um());
                     else gone.add (n);
                 }
-            for (auto* n : gone) seq().removeNote (*n, um());
+        for (auto* n : gone) seq().removeNote (*n, um());
+    }
+    void deleteSelection()
+    {
+        for (auto* n : sel) seq().removeNote (*n, um());
+        sel.clear(); session.changed(); repaint();
+    }
+    struct Copied { double start, len; int note, vel; };
+    static inline std::vector<Copied> noteClipboard;
+    void copySelection()
+    {
+        noteClipboard.clear();
+        double minS = 1e9; for (auto* n : sel) minS = jmin (minS, n->getStartBeat().inBeats());
+        for (auto* n : sel) noteClipboard.push_back ({ n->getStartBeat().inBeats() - minS, n->getLengthBeats().inBeats(), n->getNoteNumber(), n->getVelocity() });
+    }
+    void pasteAt (double at)
+    {
+        if (! clip) return;
+        sel.clear();
+        for (auto& c : noteClipboard)
+            if (at + c.start < lenBeats())
+                if (auto n = seq().addNote (c.note, te::BeatPosition::fromBeats (at + c.start), te::BeatDuration::fromBeats (c.len), c.vel, 0, um())) sel.add (n);
+        resolveOverlaps(); session.changed(); repaint();
+    }
+    bool keyPressed (const KeyPress& k) override
+    {
+        if (! clip) return false;
+        const bool cmd = k.getModifiers().isCommandDown(), shift = k.getModifiers().isShiftDown();
+        auto span = [this] { double a = 1e9, b = 0; for (auto* n : sel) { a = jmin (a, n->getStartBeat().inBeats()); b = jmax (b, n->getEndBeat().inBeats()); } return std::pair { a, b }; };
+        if (cmd && k.getKeyCode() == 'A') { sel.clear(); for (auto n : seq().getNotes()) sel.add (n); repaint(); return true; }
+        if (sel.isEmpty()) return cmd && k.getKeyCode() == 'V' && ! noteClipboard.empty() ? (pasteAt (0), true) : false;
+        if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelection(); return true; }
+        if (cmd && k.getKeyCode() == 'C') { copySelection(); return true; }
+        if (cmd && k.getKeyCode() == 'X') { copySelection(); deleteSelection(); return true; }
+        if (cmd && k.getKeyCode() == 'V') { pasteAt (span().second); return true; }
+        if (cmd && k.getKeyCode() == 'D') { copySelection(); pasteAt (span().second); return true; }
+        const int dn = k == KeyPress::upKey ? (shift ? 12 : 1) : k == KeyPress::downKey ? (shift ? -12 : -1) : 0;
+        const double db = k == KeyPress::rightKey ? grd() : k == KeyPress::leftKey ? -grd() : 0;
+        if (dn != 0 || db != 0)
+        {
+            auto [a, b] = span();
+            const double d = jlimit (-a, jmax (0.0, lenBeats() - b), db);
+            for (auto* n : sel)
+            {
+                n->setStartAndLength (te::BeatPosition::fromBeats (n->getStartBeat().inBeats() + d), n->getLengthBeats(), um());
+                n->setNoteNumber (jlimit (0, 127, n->getNoteNumber() + dn), um());
+            }
+            if (dn != 0 && sel.size() == 1) preview (sel[0]->getNoteNumber());
+            resolveOverlaps(); session.changed(); repaint(); return true;
         }
-        dragNote = nullptr; session.changed(); repaint();
+        return false;
     }
     void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override
     { topNote = jlimit (40, 127, topNote + (w.deltaY > 0 ? 2 : -2)); repaint(); }
@@ -2341,13 +2558,15 @@ struct PianoRoll : Component
         labels[0]->setBounds (t.removeFromLeft (40)); grid.setBounds (t.removeFromLeft (90)); t.removeFromLeft (10);
         labels[1]->setBounds (t.removeFromLeft (56)); length.setBounds (t.removeFromLeft (96)); t.removeFromLeft (10);
         quantise.setBounds (t.removeFromLeft (92)); t.removeFromLeft (6);
-        octDown.setBounds (t.removeFromLeft (64)); t.removeFromLeft (4); octUp.setBounds (t.removeFromLeft (64));
+        octDown.setBounds (t.removeFromLeft (64)); t.removeFromLeft (4); octUp.setBounds (t.removeFromLeft (64)); t.removeFromLeft (10);
+        listen.setBounds (t.removeFromLeft (56));
     }
 
     Session& session;
     te::MidiClip::Ptr clip;
     ComboBox grid, length;
     Pill quantise { "QUANTISE" }, octUp { "OCT +" }, octDown { "OCT -" };
+    Pill listen { "OIR" };
     OwnedArray<Label> labels;
     int topNote = 84;
     te::MidiNote* dragNote = nullptr;
@@ -2587,7 +2806,7 @@ struct DotButton : TextButton, Timer
         {
             switch (onStyle)
             {
-                case OnStyle::grey:     bg = Colour (0xffe4e4e4); border = bg; break;
+                case OnStyle::grey:     bg = C::dark ? Colour (0xff303036) : Colour (0xffe4e4e4); border = bg; break;
                 case OnStyle::redSoft:  bg = C::accent.withAlpha (0.09f); border = C::accent.withAlpha (0.35f);
                                         txt = main = detail = C::accent; second = C::accent.withAlpha (0.35f); break;
                 case OnStyle::redSolid: bg = border = C::accent; txt = main = detail = C::card; second = C::card.withAlpha (0.5f); break;
@@ -2597,7 +2816,7 @@ struct DotButton : TextButton, Timer
         const float rad = iconOnly ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
         if (borderless)
         {
-            if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? Colour (0xffe9e9e9) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
+            if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : Colour (0xffe9e9e9)) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
         }
         else
         {
@@ -2671,6 +2890,29 @@ struct DotButton : TextButton, Timer
 
 //==============================================================================
 // DEVICES: the selected track's chain. Each card: on/off, open, move, remove, and its first parameters as knobs.
+// A knob you can also type into: double-click it, write the value (e.g. 0.67 or -12), Enter
+struct TypeKnob : Slider
+{
+    std::function<String()> currentText;
+    std::function<void (const String&)> onTyped;
+    std::function<void (const MouseEvent&)> onRightClick;
+    std::unique_ptr<TextEditor> ed;
+    TypeKnob() : Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox) { setDoubleClickReturnValue (false, 0.0); }
+    void mouseDown (const MouseEvent& e) override { if (e.mods.isPopupMenu() && onRightClick) { onRightClick (e); return; } Slider::mouseDown (e); }
+    void mouseDoubleClick (const MouseEvent&) override
+    {
+        auto* p = getParentComponent(); if (! p || ! onTyped) return;
+        ed = std::make_unique<TextEditor>();
+        ed->setFont (sw::mono (12.0f)); ed->setJustification (Justification::centred);
+        ed->setBounds (getBounds().withSizeKeepingCentre (jmax (64, getWidth()), 24));
+        ed->setText (currentText ? currentText() : String (getValue(), 2), false);
+        p->addAndMakeVisible (*ed); ed->selectAll(); ed->grabKeyboardFocus();
+        auto close = [this] { MessageManager::callAsync ([sp = SafePointer<TypeKnob> (this)] { if (sp) sp->ed.reset(); }); };
+        ed->onReturnKey = [this, close] { onTyped (ed->getText()); close(); };
+        ed->onEscapeKey = close; ed->onFocusLost = close;
+    }
+};
+
 struct DeviceChain : Component, DragAndDropTarget
 {
     bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("swplugin:") && session.selTrack; }
@@ -2703,14 +2945,36 @@ struct DeviceChain : Component, DragAndDropTarget
             for (int i = 0; i < jmin (8, params.size()); ++i)
             {
                 auto param = params[i];
-                auto* k = knobs.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox));
+                auto* k = new TypeKnob(); knobs.add (k);
                 k->setRange (0.0, 1.0); k->setValue (param->getCurrentNormalisedValue(), dontSendNotification);
-                k->setTooltip (param->getParameterName());
+                k->setTooltip (param->getParameterName() + String::fromUTF8 (" · doble clic para escribir el valor"));
                 k->onValueChange = [param, k] { param->setNormalisedParameter ((float) k->getValue(), sendNotification); };
+                k->currentText = [param] { return param->getCurrentValueAsString(); };
+                k->onRightClick = [this, param] (const MouseEvent&)   // right-click a knob: modulate it with an LFO
+                {
+                    PopupMenu m;
+                    auto lfos = Session::lfosOf (*track);
+                    for (int j = 0; j < lfos.size(); ++j) m.addItem (1 + j, "Modular con LFO " + String (j + 1));
+                    m.addItem (50, "Modular con un LFO nuevo");
+                    m.addItem (60, String::fromUTF8 ("Quitar modulación"), ! param->getAssignments().isEmpty());
+                    m.showMenuAsync ({}, [this, param, lfos] (int r)
+                    {
+                        te::LFOModifier* l = r >= 1 && r <= lfos.size() ? lfos[r - 1] : r == 50 ? session.addLFO (*track) : nullptr;
+                        if (l) param->addModifier (*l, 0.5f);
+                        if (r == 60) for (auto a : param->getAssignments()) param->removeModifier (*a);
+                        session.changed();
+                    });
+                };
+                k->onTyped = [param, k] (const String& t)
+                {
+                    if (t.trim().isEmpty()) return;
+                    param->setParameter (param->valueRange.snapToLegalValue (param->stringToValue (t)), sendNotification);
+                    k->setValue (param->getCurrentNormalisedValue(), dontSendNotification);
+                };
                 addAndMakeVisible (k);
                 auto* l = names.add (new Label ({}, param->getParameterName().toUpperCase().substring (0, 10)));
                 l->setFont (sw::label (11.5f)); l->setJustificationType (Justification::centred); l->setMinimumHorizontalScale (0.75f);
-                l->setColour (Label::textColourId, sw::colour::text);
+                l->setColour (Label::textColourId, param->getAssignments().isEmpty() ? sw::colour::text : sw::colour::accent);   // red = modulated
                 addAndMakeVisible (l);
             }
         }
@@ -2823,8 +3087,81 @@ struct DeviceChain : Component, DragAndDropTarget
         OwnedArray<Slider> knobs; OwnedArray<Label> names;
     };
 
+    // An LFO card: shape, speed, amount, phase, offset; lists what it moves
+    struct LFOCard : Component
+    {
+        LFOCard (Session& s, te::AudioTrack& t, te::LFOModifier& l, int n) : session (s), track (&t), lfo (&l), index (n)
+        {
+            for (auto* p : { l.waveParam.get(), l.rateParam.get(), l.depthParam.get(), l.phaseParam.get(), l.offsetParam.get(), l.syncTypeParam.get() })
+            {
+                if (! p) continue;
+                auto* k = new TypeKnob(); knobs.add (k);
+                k->setRange (0.0, 1.0); k->setValue (p->getCurrentNormalisedValue(), dontSendNotification);
+                k->onValueChange = [this, p, k] { p->setNormalisedParameter ((float) k->getValue(), sendNotification); repaint(); };
+                k->currentText = [p] { return p->getCurrentValueAsString(); };
+                k->onTyped = [p, k] (const String& t) { p->setParameter (p->valueRange.snapToLegalValue (p->stringToValue (t)), sendNotification); k->setValue (p->getCurrentNormalisedValue(), dontSendNotification); };
+                k->setTooltip (p->getParameterName());
+                addAndMakeVisible (k); params.add (p);
+            }
+            del.borderless = true; addAndMakeVisible (del);
+            del.onClick = [this]
+            {
+                for (auto* ap : track->edit.getAllAutomatableParams (true))
+                    for (auto a : ap->getAssignments()) if (a->isForModifierSource (*lfo)) ap->removeModifier (*a);
+                lfo->remove(); MessageManager::callAsync ([&s = session] { s.changed(); });
+            };
+        }
+        void paint (Graphics& g) override
+        {
+            auto r = getLocalBounds().toFloat().reduced (3);
+            sw::paintCard (g, r, 14.0f);
+            g.setColour (sw::colour::accent); g.setFont (sw::display (17.0f));
+            g.drawText ("LFO " + String (index), r.reduced (12, 8).removeFromTop (20).toNearestInt(), Justification::centredLeft);
+            // the wave, drawn as dots
+            auto w = r.reduced (14, 0).withTrimmedTop (34).removeFromTop (22);
+            const int shape = (int) lfo->wave.get();
+            for (int i = 0; i < 40; ++i)
+            {
+                const float ph = i / 40.0f;
+                float v = shape == 0 ? std::sin (ph * MathConstants<float>::twoPi) : shape == 1 ? 1 - 4 * std::abs (ph - 0.5f) - (ph < 0.5f ? 0 : 0)
+                        : shape == 2 ? ph * 2 - 1 : shape == 3 ? 1 - ph * 2 : shape == 4 ? (ph < 0.5f ? 1.0f : -1.0f)
+                        : shape >= 9 ? std::sin (i * 12.9898f) : std::floor (ph * (shape < 7 ? 4 : 8)) / (shape < 7 ? 3.0f : 7.0f) * 2 - 1;
+                if (shape == 1) v = ph < 0.5f ? ph * 4 - 1 : 3 - ph * 4;
+                if (shape == 6 || shape == 8) v = -v;
+                g.fillRoundedRectangle (w.getX() + ph * w.getWidth(), w.getCentreY() - v * w.getHeight() * 0.45f - 1.5f, 3, 3, 1);
+            }
+            // names under knobs, then the targets
+            g.setFont (sw::label (9.5f)); g.setColour (sw::colour::text2);
+            for (int i = 0; i < knobs.size(); ++i)
+                g.drawText (params[i]->getParameterName().toUpperCase().substring (0, 8), knobs[i]->getBounds().translated (0, knobs[i]->getHeight()).withHeight (12), Justification::centred);
+            StringArray targets;
+            for (auto* ap : track->edit.getAllAutomatableParams (true))
+                for (auto a : ap->getAssignments()) if (a->isForModifierSource (*lfo)) targets.add (ap->getParameterName().toUpperCase());
+            g.setColour (sw::colour::text); g.setFont (sw::label (8.5f));
+            g.drawFittedText (targets.isEmpty() ? String::fromUTF8 ("CLIC DERECHO EN UN KNOB > MODULAR CON LFO") : String::fromUTF8 ("→ ") + targets.joinIntoString (" · "),
+                              r.reduced (14, 0).removeFromBottom (44).removeFromTop (24).toNearestInt(), Justification::centredLeft, 2);
+        }
+        void resized() override
+        {
+            auto r = getLocalBounds().reduced (14, 10);
+            del.setBounds (r.getRight() - 18, r.getY() + 2, 18, 18);
+            r.removeFromTop (54);
+            const int cw = r.getWidth() / 3;
+            for (int i = 0; i < knobs.size(); ++i)
+                knobs[i]->setBounds (r.getX() + (i % 3) * cw + 8, r.getY() + (i / 3) * 52, cw - 16, 36);
+        }
+        Session& session; te::AudioTrack::Ptr track; te::LFOModifier::Ptr lfo; int index;
+        OwnedArray<Slider> knobs; Array<te::AutomatableParameter*> params;
+        DotButton del { "", DotButton::cross, "Borrar LFO" };
+    };
+    OwnedArray<LFOCard> lfoCards;
+    Pill addLfo { "+ LFO" };
+
     DeviceChain (Session& s) : session (s)
     {
+        addLfo.setTooltip ("LFO: modula cualquier knob de esta pista (clic derecho en el knob)");
+        addLfo.onClick = [this] { if (session.selTrack) session.addLFO (*session.selTrack); };
+        content.addAndMakeVisible (addLfo);
         addAndMakeVisible (viewport); viewport.setViewedComponent (&content, false);
         viewport.setScrollBarsShown (false, true);
         add.onClick = [this] { if (session.selTrack) session.choosePluginFor (*session.selTrack); };
@@ -2840,6 +3177,13 @@ struct DeviceChain : Component, DragAndDropTarget
         cards.clear();
         if (auto t = session.selTrack)
             for (auto p : Session::userPlugins (*t)) content.addAndMakeVisible (cards.add (new Card (session, *t, *p)));
+        lfoCards.clear();
+        if (auto t = session.selTrack)
+        {
+            auto lfos = Session::lfosOf (*t);
+            for (int i = 0; i < lfos.size(); ++i) content.addAndMakeVisible (lfoCards.add (new LFOCard (session, *t, *lfos[i], i + 1)));
+        }
+        addLfo.setVisible (session.selTrack != nullptr);
         add.setVisible (session.selTrack != nullptr);
         paste.setVisible (session.selTrack != nullptr && session.pluginClipboard.isValid());
         resized(); repaint();
@@ -2857,8 +3201,10 @@ struct DeviceChain : Component, DragAndDropTarget
         const int h = viewport.getHeight() - 10, w = 250;
         int x = 0;
         for (auto* c : cards) { c->setBounds (x, 0, w, h); x += w + 6; }
-        add.setBounds (x + 6, h / 2 - 16, 90, 32);
-        paste.setBounds (x + 6, h / 2 + 22, 90, 26);
+        for (auto* c : lfoCards) { c->setBounds (x, 0, 210, h); x += 216; }
+        add.setBounds (x + 6, h / 2 - 34, 90, 32);
+        addLfo.setBounds (x + 6, h / 2 + 4, 90, 26);
+        paste.setBounds (x + 6, h / 2 + 36, 90, 26);
         content.setSize (x + 110, h);
     }
     Session& session;
@@ -3163,8 +3509,16 @@ struct TopBar : Component, Timer
 
         tap.onClick = [this] { tapTempo(); };
         bpm.onChange = [this] (double v) { session.edit->tempoSequence.getTempos()[0]->setBpm (v); };
-        sig.addItemList ({ "2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "12/8" }, 1); sig.setTooltip (String::fromUTF8 ("Compás"));
-        sig.onChange = [this] { session.edit->tempoSequence.getTimeSigs()[0]->setStringTimeSig (sig.getText()); };
+        sig.addItemList ({ "2/4", "3/4", "4/4", "5/4", "7/4", "5/8", "6/8", "7/8", "9/8", "11/8", "12/8" }, 1);
+        sig.setEditableText (true);   // or type any other, like 17/4
+        sig.setTooltip (String::fromUTF8 ("Compás: elige uno o escribe el tuyo (por ejemplo 17/4)"));
+        sig.onChange = [this]
+        {
+            auto t = sig.getText().trim();
+            const int n = t.upToFirstOccurrenceOf ("/", false, false).getIntValue(), d = t.fromFirstOccurrenceOf ("/", false, false).getIntValue();
+            if (n >= 1 && n <= 64 && (d == 2 || d == 4 || d == 8 || d == 16))
+                session.edit->tempoSequence.getTimeSigs()[0]->setStringTimeSig (String (n) + "/" + String (d));
+        };
         quant.addItemList ({ "NONE", "1 BAR", "1/2", "1/4", "1/8", "1/16" }, 1); quant.setTooltip (String::fromUTF8 ("Cuantización al lanzar clips"));
         quant.onChange = [this]
         {
@@ -3702,6 +4056,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 {
     MainComponent()
     {
+        if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th != 0) { sw::colour::setTheme (th); laf.applyColours(); }
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
         appKeyState = [this] (bool d) { return keyStateChanged (d); };
@@ -3747,6 +4102,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (4, "Guardar como...", "Ctrl+Shift+S"); m.addSeparator(); item (5, "Exportar audio...", "Ctrl+Shift+R");
                     item (6, "Ajustes...", "Ctrl+,"); m.addSeparator(); item (7, "Salir", "Alt+F4"); break;
             case 1: item (10, "Deshacer", "Ctrl+Z"); item (11, "Rehacer", "Ctrl+Y"); m.addSeparator();
+                    item (15, "Copiar clip", "Ctrl+C"); item (16, "Cortar clip", "Ctrl+X"); item (17, "Pegar clip en el cursor", "Ctrl+V"); m.addSeparator();
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
             case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); m.addSeparator();
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
@@ -3756,7 +4112,10 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
                     item (44, top.editing ? "Terminar de personalizar" : "Personalizar barra", "");
-                    item (45, "Restablecer barra", ""); break;
+                    item (45, "Restablecer barra", ""); m.addSeparator();
+                    { PopupMenu themes;
+                      for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
+                      m.addSubMenu ("Tema", themes); } break;
             case 5: item (52, "Tour de bienvenida", ""); item (50, "Atajos de teclado", ""); item (51, "Acerca de SoundWave", ""); break;
             default: break;
         }
@@ -3777,10 +4136,14 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 10: session.edit->getUndoManager().undo(); break;
             case 11: session.edit->getUndoManager().redo(); break;
             case 12: splitAtPlayhead(); break;
+            case 15: session.copyClip (false); break;
+            case 16: session.copyClip (true); break;
+            case 17: session.pasteClip(); break;
             case 13: session.duplicateSelected(); break;
             case 14: deleteSelected(); break;
             case 52: tour.start(); break;
             case 35: kbdMidi = ! kbdMidi; allNotesOff(); break;
+            case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
             case 21: midiClipAtPlayhead(); break;
@@ -3869,6 +4232,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'R') { menuItemSelected (5, 0); return true; }
         if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'M') { midiClipAtPlayhead(); return true; }
         if (c && k.getKeyCode() == 'D') { if (! timeline.duplicateRange()) session.duplicateSelected(); return true; }
+        if (c && k.getKeyCode() == 'C') { session.copyClip (false); return true; }
+        if (c && k.getKeyCode() == 'X') { session.copyClip (true); return true; }
+        if (c && k.getKeyCode() == 'V') { session.pasteClip(); return true; }
         if (c && (k.getKeyCode() == ',' || k.getTextCharacter() == ',')) { top.settingsBtn.triggerClick(); return true; }
         const bool plain = ! k.getModifiers().isAnyModifierKeyDown();
         if (plain && k.getKeyCode() == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
@@ -3894,6 +4260,19 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'L') { top.panel.triggerClick(); return true; }
         if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelected(); return true; }
         return false;
+    }
+
+    void paint (Graphics& g) override { g.fillAll (sw::colour::bg); }   // behind the panels (follows night mode)
+
+    // night mode: swap the palette, re-colour the look-and-feel and everything that cached a colour, repaint
+    void setTheme (int t)
+    {
+        sw::colour::setTheme (t); laf.applyColours();
+        browser.tree.setColour (FileTreeComponent::backgroundColourId, sw::colour::card);
+        browser.tree.setColour (TreeView::backgroundColourId, sw::colour::card);
+        settings().setValue ("theme", t);
+        sendLookAndFeelChange(); session.changed(); repaint();
+        if (auto* w = getTopLevelComponent()) { w->setColour (ResizableWindow::backgroundColourId, sw::colour::bg); w->repaint(); }
     }
 
     // Computer keyboard as a piano (M on/off): A W S E D F T G Y H U J K O L P = C to D#, Z/X octave down/up

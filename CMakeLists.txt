@@ -41,6 +41,7 @@ sw_plugin(Room    Room)
 sw_plugin(Crush   Crsh)
 sw_plugin(Tune    Tune)
 sw_plugin(Tide    Tide IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
+sw_plugin(Pulse   Puls IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
 
 juce_add_console_app(sw_check PRODUCT_NAME "sw_check")
 target_sources(sw_check PRIVATE tools/check.cpp)
