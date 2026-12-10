@@ -62,7 +62,8 @@ struct Knob : juce::Component
         ed->setBounds(getLocalBounds().withTrimmedTop(slider.getBottom()).removeFromTop(24).reduced(2, 0));
         ed->setText(juce::String(slider.getValue(), 2), false);
         addAndMakeVisible(*ed); ed->selectAll(); ed->grabKeyboardFocus();
-        auto close = [this] { juce::MessageManager::callAsync([sp = juce::Component::SafePointer<Knob>(this)] { if (sp) sp->ed.reset(); }); };
+        juce::Component::SafePointer<Knob> self(this);
+        auto close = [self] { juce::MessageManager::callAsync([self] { if (self) self->ed.reset(); }); };
         ed->onReturnKey = [this, close] { if (ed->getText().trim().isNotEmpty()) slider.setValue(ed->getText().getDoubleValue()); close(); };
         ed->onEscapeKey = close; ed->onFocusLost = close;
     }

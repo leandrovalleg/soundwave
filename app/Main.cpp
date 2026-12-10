@@ -3117,7 +3117,8 @@ struct TypeKnob : Slider
         ed->setBounds (getBounds().withSizeKeepingCentre (jmax (64, getWidth()), 24));
         ed->setText (currentText ? currentText() : String (getValue(), 2), false);
         p->addAndMakeVisible (*ed); ed->selectAll(); ed->grabKeyboardFocus();
-        auto close = [this] { MessageManager::callAsync ([sp = SafePointer<TypeKnob> (this)] { if (sp) sp->ed.reset(); }); };
+        SafePointer<TypeKnob> self (this);
+        auto close = [self] { MessageManager::callAsync ([self] { if (self) self->ed.reset(); }); };
         ed->onReturnKey = [this, close] { onTyped (ed->getText()); close(); };
         ed->onEscapeKey = close; ed->onFocusLost = close;
     }
