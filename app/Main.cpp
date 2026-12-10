@@ -801,7 +801,7 @@ static const StringArray pluginTypes { "TODOS", "SINTE", String::fromUTF8 ("DIN�
                                        String::fromUTF8 ("MODULACIÓN"), String::fromUTF8 ("DISTORSIÓN"), "PITCH", "OTROS" };
 
 // Plugins as rounded tiles grouped by maker: click to select, drag onto a track, double-click to add to the selected track
-struct PluginTiles : Component
+struct PluginTiles : Component, Timer
 {
     std::vector<std::pair<String, Array<PluginDescription>>> groups;
     String hoverId, selectedId;
@@ -868,7 +868,12 @@ struct PluginTiles : Component
             {
                 g.setColour (sel ? sw::colour::card : native ? sw::colour::accent : sw::colour::text);
                 for (int i = 0; i < 25; ++i)
-                    if (bits[i] == '1') g.fillRoundedRectangle (r.getX() + 12 + (i % 5) * 4.0f, r.getY() + 12 + (i / 5) * 4.0f, 3.0f, 3.0f, 1.0f);
+                    if (bits[i] == '1')
+                    {
+                        const float ph = hov ? jlimit (0.0f, 1.0f, hoverT * 1.8f - (i % 5) * 0.16f) : 1.0f;
+                        const float lift = std::sin (ph * MathConstants<float>::pi) * 3.0f;
+                        g.fillRoundedRectangle (r.getX() + 12 + (i % 5) * 4.0f, r.getY() + 12 + (i / 5) * 4.0f - lift, 3.0f, 3.0f, 1.0f);
+                    }
             }
             g.setColour (sel ? sw::colour::card : sw::colour::text); g.setFont (sw::mono (12.0f));
             auto name = d.name.startsWith ("SW ") ? d.name.substring (3) : d.name;
@@ -882,9 +887,11 @@ struct PluginTiles : Component
     {
         auto* d = tileAt (e.getPosition()); auto id = d ? d->createIdentifierString() : String();
         setMouseCursor (d ? MouseCursor::DraggingHandCursor : MouseCursor::NormalCursor);
-        if (id != hoverId) { hoverId = id; repaint(); }
+        if (id != hoverId) { hoverId = id; hoverT = 0; if (d) startTimerHz (40); repaint(); }
     }
     void mouseExit (const MouseEvent&) override { hoverId = {}; repaint(); }
+    float hoverT = 1;   // hovered tile: its icon dots do a wave, column by column
+    void timerCallback() override { if ((hoverT += 0.05f) >= 1) { hoverT = 1; stopTimer(); } repaint(); }
     void mouseDown (const MouseEvent& e) override { if (auto* d = tileAt (e.getPosition())) { selectedId = d->createIdentifierString(); repaint(); } }
     void mouseDrag (const MouseEvent& e) override
     {
@@ -2950,8 +2957,9 @@ struct DotButton : TextButton, Timer
         if (onMenu && (e.mods.isPopupMenu() || e.x > getWidth() - menuW)) { onMenu(); return; }
         TextButton::mouseDown (e);
     }
-    void mouseEnter (const MouseEvent& e) override { TextButton::mouseEnter (e); animStep = 0; startTimer (38); repaint(); }
-    void timerCallback() override { if (++animStep > 11) { animStep = -1; stopTimer(); } repaint(); }
+    void mouseEnter (const MouseEvent& e) override { TextButton::mouseEnter (e); animStep = 0; startTimer (30); repaint(); }
+    static constexpr int animSteps = 16;
+    void timerCallback() override { if (++animStep > animSteps) { animStep = -1; stopTimer(); } repaint(); }
 
     enum Glyph { none, play, stop, rec, loop, browser, panel, timeline, grid, plus, gear, exportUp, chevron, metro, power, window, arrowL, arrowR, dup, cross };
     enum class OnStyle { grey, redSoft, redSolid };
@@ -3018,8 +3026,8 @@ struct DotButton : TextButton, Timer
 
         const auto font = sw::label (jlimit (8.0f, 10.0f, getHeight() * 0.38f));
         const float textW = iconOnly ? 0.0f : (float) GlyphArrangement::getStringWidth (font, getButtonText());
-        const float step = jlimit (1.5f, 2.5f, getHeight() / (iconOnly ? 10.0f : 12.0f)), dot = step * 0.74f;
-        const float glyphW = rows (glyph) ? step * 7 + (iconOnly ? 0.0f : 7.0f) : 0;
+        const float step = jlimit (1.3f, 2.1f, getHeight() / (iconOnly ? 12.0f : 14.0f)), dot = step * 0.74f;
+        const float glyphW = rows (glyph) ? step * 7 + (iconOnly ? 0.0f : 9.0f) : 0;
         const float contentW = (float) getWidth() - (onMenu ? menuW : 0);
         float x = contentW / 2.0f - (glyphW + textW) / 2;
         if (onMenu)   // compact V of five dots at the right edge
@@ -3035,39 +3043,49 @@ struct DotButton : TextButton, Timer
             const float y0 = getHeight() / 2.0f - step * 3.5f;
             // one colour per icon: REC is red, the rest take the button's ink (black, red or white when pressed)
             const Colour ink = (glyph == rec || glyph == cross) && ! on ? C::accent : main;
-            // hover: every icon builds itself its own way (play slides in, rec grows from the centre, loop spins,
-            // export rises...); the dots that just appeared pop a little bigger and lighter
-            const float t = animStep < 0 ? 1.0f : animStep / 11.0f;
+            // hover: each icon does its own little move, then settles (t: 0..1, e: out-and-back 0..1..0)
+            const bool anim = animStep >= 0;
+            const float t = anim ? animStep / (float) animSteps : 1.0f, e = anim ? std::sin (t * MathConstants<float>::pi) : 0.0f;
+            const float spin = anim ? (1.0f - std::pow (1.0f - t, 3.0f)) : 0.0f;   // eased 0..1 for rotations
             for (int i = 0; i < 49 && bits[i]; ++i)
             {
                 if (bits[i] == '.') continue;
                 const int c = i % 7, r = i / 7;
-                const float dist = std::sqrt ((float) ((c - 3) * (c - 3) + (r - 3) * (r - 3)));
-                float k;
+                float px = (float) c, py = (float) r, size = 1.0f, alpha = 1.0f;
+                auto rotate = [&] (float ang) { const float dx = px - 3, dy = py - 3;
+                                                px = 3 + dx * std::cos (ang) - dy * std::sin (ang); py = 3 + dx * std::sin (ang) + dy * std::cos (ang); };
                 switch (glyph)
                 {
-                    case play: case arrowR: case chevron: k = c / 6.0f; break;
-                    case arrowL:                          k = (6 - c) / 6.0f; break;
-                    case exportUp:                        k = (6 - r) / 6.0f; break;
-                    case rec: case power: case metro: case gear: case plus: case cross: k = dist / 4.25f; break;
-                    case loop:                            k = (std::atan2 ((float) r - 3, (float) c - 3) + MathConstants<float>::pi) / MathConstants<float>::twoPi; break;
-                    case dup: case window:                k = (float) ((i * 37 + 11) % 49) / 48.0f; break;   // sparkle
-                    case stop:                            k = 1.0f - dist / 4.25f; break;                    // closes in from the edges
-                    default:                              k = (c + r) / 12.0f; break;                        // diagonal wipe
+                    case play:     px += e * 1.6f; if (c < 2) alpha = 1.0f - e * 0.7f; break;                       // nudges forward
+                    case stop:     { const float k = 1.0f - e * 0.45f; px = 3 + (px - 3) * k; py = 3 + (py - 3) * k; break; }   // squeezes
+                    case rec:      { const float d = std::hypot (px - 3, py - 3); size = 1.0f + 0.5f * e * (1.0f - d / 4.3f); break; } // heartbeat
+                    case loop:     rotate (spin * MathConstants<float>::pi); break;                                  // half turn
+                    case gear:     rotate (spin * MathConstants<float>::halfPi); break;                              // quarter turn
+                    case plus:     rotate (spin * MathConstants<float>::halfPi); size = 1.0f + 0.3f * e; break;
+                    case cross:    px += std::sin (t * 18.0f) * (1.0f - t) * 0.9f; break;                            // shakes no
+                    case exportUp: { const float lift = (r < 5) ? e * 1.8f : 0.0f; py -= lift; break; }              // arrow rises from the tray
+                    case arrowL:   px -= e * 1.6f; break;
+                    case arrowR:   px += e * 1.6f; break;
+                    case chevron:  py += e * 1.2f; break;
+                    case power:    if (r < 3 && c == 3) py -= e * 1.4f; else size = 1.0f + 0.25f * e; break;         // switch flicks
+                    case dup:      if (c >= 3 && r >= 3) { px += e * 1.0f; py += e * 1.0f; } break;                  // copy slides out
+                    case window:   { const float k = 0.6f + 0.4f * spin; px = 3 + (px - 3) * k; py = 3 + (py - 3) * k; break; } // opens up
+                    case timeline: px += (r % 2 ? -1.0f : 1.0f) * e * 1.3f; break;                                    // lanes slide
+                    case grid:     alpha = ((i * 7 + animStep) % 5 == 0 && anim) ? 0.25f : 1.0f; size = alpha < 1 ? 1.3f : 1.0f; break;   // clips launch
+                    case browser:  if (c > 0 && c < 6 && r > 0 && r < 6) px -= (1.0f - spin) * 2.0f; break;           // list slides in
+                    case panel:    if (r >= 3) py += (1.0f - spin) * 2.0f; break;                                    // panel rises
+                    default: break;
                 }
-                k *= 0.82f;
-                if (animStep >= 0 && k > t) continue;
-                const float pop = animStep >= 0 ? jlimit (0.0f, 1.0f, 1.0f - (t - k) * 6.0f) : 0.0f;
-                const float d = dot * (1.0f + 0.4f * pop), lift = glyph == exportUp ? pop * step * 0.8f : 0.0f;
-                g.setColour (ink.withAlpha (1.0f - 0.45f * pop));
-                square (x + c * step - (d - dot) / 2, y0 + r * step - (d - dot) / 2 - lift, d);
+                const float d = dot * size;
+                g.setColour (ink.withAlpha (alpha * (bits[i] == '2' ? 0.55f : 1.0f)));
+                square (x + px * step + (dot - d) / 2, y0 + py * step + (dot - d) / 2, d);
             }
             if (glyph == metro)   // two dots: left lights red on beat 1, right lights on the other beats
             {
                 const float d = step * 2.4f, cy = getHeight() / 2.0f;
                 // both dots share one colour: red on beat 1, black otherwise; the dot for the current beat is full, the other faint
                 const Colour ink = beatLight == 1 ? (on ? main : C::accent) : main;
-                const bool hideR = animStep >= 0 && animStep < 6;
+                const bool hideR = animStep >= 0 && animStep < 8;
                 g.setColour (beatLight == 2 ? ink.withAlpha (0.3f) : ink);
                 square (x + step * 0.2f, cy - d / 2, d);
                 if (! hideR) { g.setColour (beatLight == 1 ? ink.withAlpha (0.3f) : ink); square (x + step * 4.0f, cy - d / 2, d); }
