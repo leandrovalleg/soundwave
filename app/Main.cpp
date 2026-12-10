@@ -98,13 +98,23 @@ namespace launch
 
 //==============================================================================
 // Engine UI hooks: plugin windows + running render jobs (export).
+// Keys typed while a plugin window has focus still reach SoundWave (space = play, etc.)
+static std::function<bool (const KeyPress&)> appKeys;
+static std::function<bool (bool)> appKeyState;
+struct ForwardKeys : KeyListener
+{
+    bool keyPressed (const KeyPress& k, Component*) override { return appKeys && appKeys (k); }
+    bool keyStateChanged (bool down, Component*) override { return appKeyState && appKeyState (down); }
+};
+static ForwardKeys forwardKeys;
+
 struct SWBehaviour : ExtendedUIBehaviour
 {
     // Plugin windows float above SoundWave: clicking the arrangement must not hide them; only their X closes them
     std::unique_ptr<Component> createPluginWindow (te::PluginWindowState& pws) override
     {
         auto w = ExtendedUIBehaviour::createPluginWindow (pws);
-        if (w) w->setAlwaysOnTop (true);
+        if (w) { w->setAlwaysOnTop (true); w->addKeyListener (&forwardKeys); }
         return w;
     }
     // Runs the job on its own thread while the message loop keeps going (the render needs it).
@@ -175,12 +185,23 @@ struct Session
         if (mc) { select (&t, mc.get()); changed(); }
         return mc.get();
     }
+    // Clips never stack: whatever lies under `keep` on its track is cut away (like Ableton)
+    static void makeRoom (te::Clip& keep)
+    {
+        auto* ct = dynamic_cast<te::ClipTrack*> (keep.getTrack());
+        if (! ct) return;
+        const auto r = keep.getPosition().time;
+        for (auto c : ct->getClips())
+            if (c != &keep && c->getPosition().time.overlaps (r))
+                ct->deleteRegionOfClip (c, c->getPosition().time.getIntersectionWith (r), nullptr);
+    }
     void duplicateSelected()
     {
         if (! alive (selClip.get()) || selClip->getClipSlot()) return;
         if (auto c = te::duplicateClip (*selClip))
         {
             c->setStart (selClip->getPosition().getEnd(), false, true);
+            makeRoom (*c);
             select (selTrack.get(), c.get()); changed();
         }
     }
@@ -654,6 +675,19 @@ static String pluginType (const PluginDescription& d)
     if (any ({ "tune", "pitch", "shift" }))                                                        return "PITCH";
     return "OTROS";
 }
+// Search words per plugin (our names say little: "chorus" finds SWIRL). First word is shown on the tile.
+static String pluginTags (const PluginDescription& d)
+{
+    static const std::map<String, String> tags {
+        { "squeeze", "compresor compressor paralelo" }, { "wall", "limitador limiter master" }, { "gate", "puerta noise gate ruido" },
+        { "prism", "ecualizador eq parametrico" }, { "flux", "eq dinamico dynamic de-esser" }, { "space", "reverb algoritmica hall sala" },
+        { "room", "convolucion reverb impulso ir" }, { "echo", "delay eco ping-pong" }, { "swirl", "chorus coro" }, { "jet", "flanger" },
+        { "orbit", "phaser" }, { "sway", "tremolo auto-pan panoramico" }, { "glow", "saturacion valvula tube drive" },
+        { "crush", "bitcrusher lo-fi bits" }, { "tune", "autotune afinacion pitch voz" }, { "tide", "sintetizador wavetable synth" } };
+    auto n = d.name.toLowerCase().replace ("sw ", "").trim();
+    auto it = tags.find (n);
+    return it != tags.end() ? it->second : d.category.toLowerCase();
+}
 static const StringArray pluginTypes { "TODOS", "SINTE", String::fromUTF8 ("DINÁMICA"), "EQ / FILTRO", "REVERB", "DELAY",
                                        String::fromUTF8 ("MODULACIÓN"), String::fromUTF8 ("DISTORSIÓN"), "PITCH", "OTROS" };
 
@@ -731,7 +765,8 @@ struct PluginTiles : Component
             auto name = d.name.startsWith ("SW ") ? d.name.substring (3) : d.name;
             g.drawFittedText (name.toUpperCase(), r.reduced (12, 0).withTrimmedTop (38).withHeight (18), Justification::centredLeft, 1, 0.8f);
             g.setColour (sel ? sw::colour::card.withAlpha (0.7f) : sw::colour::text2); g.setFont (sw::label (8.0f));
-            g.drawText (type, r.reduced (12, 8).removeFromBottom (11), Justification::bottomLeft);
+            const auto tag = pluginTags (d).upToFirstOccurrenceOf (" ", false, false).toUpperCase();
+            g.drawText (tag.isNotEmpty() && ! type.containsIgnoreCase (tag) ? type + " · " + tag : type, r.reduced (12, 8).removeFromBottom (11), Justification::bottomLeft);
         });
     }
     void mouseMove (const MouseEvent& e) override
@@ -819,7 +854,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         {
             if (nativeOnly && d.manufacturerName != "SoundWave") continue;
             if (type.isNotEmpty() && pluginType (d) != type) continue;
-            if (q.isNotEmpty() && ! (d.name + " " + d.manufacturerName).toLowerCase().contains (q)) continue;
+            if (q.isNotEmpty() && ! (d.name + " " + d.manufacturerName + " " + pluginType (d) + " " + pluginTags (d)).toLowerCase().contains (q)) continue;
             byMaker[d.manufacturerName.isEmpty() ? String ("?") : d.manufacturerName].add (d);
             shown.add (d);
         }
@@ -1311,20 +1346,36 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 b.setLeft (jmax ((float) headerW, b.getX()));
                 g.setColour (sw::colour::card); g.fillRoundedRectangle (b, 8.0f);
                 g.setColour (sw::colour::text.withAlpha (0.75f));
-                waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (15), this);
+                auto* wc = dynamic_cast<te::WaveAudioClip*> (c);
+                const bool rev = wc && wc->getIsReversed();
+                {   // a reversed clip shows its waveform mirrored, so you can tell at a glance
+                    Graphics::ScopedSaveState ss (g);
+                    if (rev) g.addTransform (AffineTransform::scale (-1.0f, 1.0f, b.getCentreX(), 0.0f));
+                    waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (15), this);
+                }
                 g.setColour (c == selected ? sw::colour::text : sw::colour::line);
                 g.drawRoundedRectangle (b.reduced (0.5f), 8.0f, c == selected ? 1.5f : 1.0f);
                 g.setColour (sw::colour::text); g.setFont (sw::mono (11.0f));
                 g.drawText (c->getName().toUpperCase(), b.reduced (8, 2).removeFromTop (14).toNearestInt(), Justification::centredLeft, true);
+                if (rev)   // red REV tag in the corner
+                {
+                    auto tag = b.reduced (5, 3).removeFromTop (12).removeFromRight (30);
+                    g.setColour (sw::colour::accent); g.fillRoundedRectangle (tag, 6.0f);
+                    g.setColour (sw::colour::card); g.setFont (sw::label (7.5f));
+                    g.drawText ("REV", tag, Justification::centred);
+                }
                 if (auto mc = dynamic_cast<te::MidiClip*> (c))   // tiny note preview
                 {
                     auto area = b.reduced (6, 4).withTrimmedTop (14);
                     auto len = jmax (0.25, mc->getLengthInBeats().inBeats());
                     g.setColour (sw::colour::accent);
+                    const double off = mc->getOffsetInBeats().inBeats();
                     for (auto n : mc->getSequence().getNotes())
                     {
-                        float x = area.getX() + (float) (n->getStartBeat().inBeats() / len) * area.getWidth();
-                        float w = jmax (2.0f, (float) (n->getLengthBeats().inBeats() / len) * area.getWidth());
+                        const double s0 = n->getStartBeat().inBeats() - off, e0 = jmin (len, n->getEndBeat().inBeats() - off);
+                        if (s0 >= len || e0 <= 0) continue;   // outside the clip after a trim: not heard, not shown
+                        float x = area.getX() + (float) (jmax (0.0, s0) / len) * area.getWidth();
+                        float w = jmax (2.0f, (float) ((e0 - jmax (0.0, s0)) / len) * area.getWidth());
                         float y = area.getBottom() - (n->getNoteNumber() - 36) / 60.0f * area.getHeight();
                         g.fillRect (x, jlimit (area.getY(), area.getBottom() - 2, y), w, 2.0f);
                     }
@@ -1514,6 +1565,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             edit().getTransport().setPosition (timeAt ((float) e.x));   // like Ableton: clicking a clip also moves the playhead there
             dragStart = selected->getPosition().getStart();
             dragEnd = selected->getPosition().getEnd();
+            dragOffset = selected->getPosition().getOffset();
+            dragRow = row; edited = false;
             auto b = clipBounds (row, *selected);
             dragMode = e.x - b.getX() < 7 ? trimLeft : b.getRight() - e.x < 7 ? trimRight : moveClip;
             return;
@@ -1548,6 +1601,22 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             session.changed();
             if (onMidiClipCreated) onMidiClipCreated();
         }
+        return true;
+    }
+    // Cmd+D with a range selected: the clips that start inside it are copied right after it, and the selection moves along
+    bool duplicateRange()
+    {
+        auto trs = tracks();
+        if (! hasRange() || ! isPositiveAndBelow (rangeRow, trs.size())) return false;
+        const auto len = rangeEnd - rangeStart;
+        Array<te::Clip*> src;
+        for (auto c : trs[rangeRow]->getClips())
+            if (c->getPosition().getStart() >= rangeStart && c->getPosition().getStart() < rangeEnd) src.add (c);
+        for (auto* c : src)
+            if (auto copy = te::duplicateClip (*c))
+            { copy->setStart (c->getPosition().getStart() + len, false, true); Session::makeRoom (*copy); }
+        rangeStart = rangeEnd; rangeEnd = rangeEnd + len;
+        session.changed(); repaint();
         return true;
     }
     std::function<void()> onMidiClipCreated;
@@ -1592,6 +1661,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
     void mouseUp (const MouseEvent& e) override
     {
+        if (selected && edited) { Session::makeRoom (*selected); edited = false; session.changed(); }
         scrubbing = false;
         if (rulerDrag == RulerDrag::loopMove && e.getDistanceFromDragStart() < 4)   // click on the brace: loop on/off
             edit().getTransport().looping = ! edit().getTransport().looping.get();
@@ -1669,9 +1739,27 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             auto& ts = edit().tempoSequence;
             t = ts.toTime (te::BeatPosition::fromBeats (std::round (ts.toBeats (t).inBeats() * 4) / 4));
         }
-        if (dragMode == trimLeft)       { if (t < dragEnd) selected->setStart (t, true, false); }
-        else if (dragMode == trimRight) { if (t > dragStart) selected->setEnd (t, true); }
-        else                              selected->setStart (t, false, true);
+        edited = true;
+        // an audio clip can't be stretched past the start or end of its sound (it would show an empty box)
+        const bool audio = dynamic_cast<te::WaveAudioClip*> (selected) != nullptr && ! selected->isLooping();
+        if (dragMode == trimLeft)
+        {
+            if (audio) t = jmax (t, dragStart - dragOffset);
+            if (t < dragEnd) selected->setStart (t, true, false);
+        }
+        else if (dragMode == trimRight)
+        {
+            if (audio) t = jmin (t, dragStart - dragOffset + selected->getMaximumLength());
+            if (t > dragStart) selected->setEnd (t, true);
+        }
+        else
+        {
+            selected->setStart (t, false, true);
+            auto trs = tracks();   // drag up/down onto another track
+            const int r = rowAt (e.y);
+            if (r != dragRow && isPositiveAndBelow (r, trs.size()) && Session::returnBus (*trs[r]) < 0)
+                if (selected->moveTo (*trs[r])) { dragRow = r; session.select (trs[r], selected); }
+        }
     }
 
     void mouseMove (const MouseEvent& e) override
@@ -1770,6 +1858,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     te::Clip* selected = nullptr;
     te::TimePosition dragStart, dragEnd;
     enum { moveClip, trimLeft, trimRight } dragMode = moveClip;
+    te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
     Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" };
@@ -2084,6 +2173,7 @@ struct PianoRoll : Component
     PianoRoll (Session& s) : session (s)
     {
         grid.addItemList (gridNames, 1); grid.setSelectedId (3, dontSendNotification);
+        grid.onChange = [this] { repaint(); };
         length.addItemList ({ "1 BAR", "2 BARS", "4 BARS", "8 BARS" }, 1);
         length.onChange = [this] { if (clip) { auto bars = std::array { 1, 2, 4, 8 }[(size_t) length.getSelectedItemIndex()];
                                                setClipBars (bars); } };
@@ -2211,7 +2301,23 @@ struct PianoRoll : Component
         }
         repaint();
     }
-    void mouseUp (const MouseEvent&) override { dragNote = nullptr; session.changed(); repaint(); }
+    void mouseUp (const MouseEvent&) override
+    {
+        if (dragNote)   // notes on the same pitch never overlap: the one underneath is shortened or removed
+        {
+            Array<te::MidiNote*> gone;
+            for (auto n : seq().getNotes())
+                if (n != dragNote && n->getNoteNumber() == dragNote->getNoteNumber()
+                    && n->getStartBeat() < dragNote->getEndBeat() && n->getEndBeat() > dragNote->getStartBeat())
+                {
+                    if (n->getStartBeat() < dragNote->getStartBeat())
+                        n->setStartAndLength (n->getStartBeat(), dragNote->getStartBeat() - n->getStartBeat(), um());
+                    else gone.add (n);
+                }
+            for (auto* n : gone) seq().removeNote (*n, um());
+        }
+        dragNote = nullptr; session.changed(); repaint();
+    }
     void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override
     { topNote = jlimit (40, 127, topNote + (w.deltaY > 0 ? 2 : -2)); repaint(); }
 
@@ -2565,8 +2671,21 @@ struct DotButton : TextButton, Timer
 
 //==============================================================================
 // DEVICES: the selected track's chain. Each card: on/off, open, move, remove, and its first parameters as knobs.
-struct DeviceChain : Component
+struct DeviceChain : Component, DragAndDropTarget
 {
+    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("swplugin:") && session.selTrack; }
+    void itemDragEnter (const SourceDetails&) override { dropOver = true; repaint(); }
+    void itemDragExit (const SourceDetails&) override { dropOver = false; repaint(); }
+    void itemDropped (const SourceDetails& d) override
+    { dropOver = false; dropPlugin (session, d.description.toString(), [this] { return session.selTrack.get(); }); repaint(); }
+    void paintOverChildren (Graphics& g) override
+    {
+        if (! dropOver) return;   // red dot outline while a plugin hovers the panel
+        Path p; p.addRoundedRectangle (getLocalBounds().reduced (2).toFloat(), 16.0f);
+        g.setColour (sw::colour::accent);
+        for (float d = 0; d < p.getLength(); d += 7) { auto pt = p.getPointAlongPath (d); g.fillRoundedRectangle (pt.x - 1.5f, pt.y - 1.5f, 3, 3, 1); }
+    }
+    bool dropOver = false;
     struct Card : Component
     {
         Card (Session& s, te::AudioTrack& t, te::Plugin& p) : session (s), track (&t), plugin (&p)
@@ -3584,6 +3703,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     MainComponent()
     {
         LookAndFeel::setDefaultLookAndFeel (&laf);
+        appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
+        appKeyState = [this] (bool d) { return keyStateChanged (d); };
         addAndMakeVisible (menu);
         addAndMakeVisible (top); addAndMakeVisible (browser);
         addAndMakeVisible (timeline); addChildComponent (gridView); gridView.setViewedComponent (&grid, false); gridView.setScrollBarsShown (true, false); addAndMakeVisible (detail);
@@ -3629,7 +3750,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
             case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); m.addSeparator();
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
-            case 3: item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
+            case 3: { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
+                    item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
             case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
@@ -3658,6 +3780,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 13: session.duplicateSelected(); break;
             case 14: deleteSelected(); break;
             case 52: tour.start(); break;
+            case 35: kbdMidi = ! kbdMidi; allNotesOff(); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
             case 21: midiClipAtPlayhead(); break;
@@ -3745,7 +3868,17 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'S') { menuItemSelected (4, 0); return true; }
         if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'R') { menuItemSelected (5, 0); return true; }
         if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'M') { midiClipAtPlayhead(); return true; }
-        if (c && k.getKeyCode() == 'D') { session.duplicateSelected(); return true; }
+        if (c && k.getKeyCode() == 'D') { if (! timeline.duplicateRange()) session.duplicateSelected(); return true; }
+        if (c && (k.getKeyCode() == ',' || k.getTextCharacter() == ',')) { top.settingsBtn.triggerClick(); return true; }
+        const bool plain = ! k.getModifiers().isAnyModifierKeyDown();
+        if (plain && k.getKeyCode() == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
+        if (kbdMidi && plain)
+        {
+            const auto ch = (juce_wchar) CharacterFunctions::toLowerCase ((juce_wchar) k.getKeyCode());
+            if (ch == 'z') { allNotesOff(); kbdOct = jmax (0, kbdOct - 1); return true; }
+            if (ch == 'x') { allNotesOff(); kbdOct = jmin (8, kbdOct + 1); return true; }
+            if (kbdKeys.containsChar (ch)) return true;   // played in keyStateChanged
+        }
         if (k == KeyPress::homeKey) { tc.setPosition (te::TimePosition()); return true; }
         if (c && k.getKeyCode() == 'S') { session.save(); return true; }
         if (c && k.getKeyCode() == 'L') { top.loop.triggerClick(); return true; }
@@ -3761,6 +3894,31 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'L') { top.panel.triggerClick(); return true; }
         if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelected(); return true; }
         return false;
+    }
+
+    // Computer keyboard as a piano (M on/off): A W S E D F T G Y H U J K O L P = C to D#, Z/X octave down/up
+    bool kbdMidi = false; int kbdOct = 3; std::set<int> held;
+    const String kbdKeys { "awsedftgyhujkolp" };
+    const te::MPESourceID kbdSource = te::createUniqueMPESourceID();
+    void sendNote (int note, bool on)
+    {
+        if (auto t = session.selTrack)
+            t->injectLiveMidiMessage (on ? MidiMessage::noteOn (1, note, (uint8) 100) : MidiMessage::noteOff (1, note), kbdSource);
+    }
+    void allNotesOff() { for (int n : held) sendNote (n, false); held.clear(); }
+    bool keyStateChanged (bool) override
+    {
+        if (! kbdMidi) return false;
+        bool used = false;
+        for (int i = 0; i < kbdKeys.length(); ++i)
+        {
+            const int note = 12 * (kbdOct + 1) + i;
+            const bool down = KeyPress::isKeyCurrentlyDown (CharacterFunctions::toUpperCase (kbdKeys[i]))
+                              || KeyPress::isKeyCurrentlyDown (kbdKeys[i]);
+            if (down && ! held.count (note)) { held.insert (note); sendNote (note, true); used = true; }
+            else if (! down && held.count (note)) { held.erase (note); sendNote (note, false); used = true; }
+        }
+        return used;
     }
 
     void resized() override
@@ -3866,6 +4024,8 @@ struct SoundWaveApp : JUCEApplication
         // keys nobody inside handled (e.g. no control has focus) still reach the app's shortcuts
         bool keyPressed (const KeyPress& k, Component*) override
         { if (auto* mc = dynamic_cast<MainComponent*> (getContentComponent())) return mc->keyPressed (k); return false; }
+        bool keyStateChanged (bool down, Component*) override
+        { if (auto* mc = dynamic_cast<MainComponent*> (getContentComponent())) return mc->keyStateChanged (down); return false; }
     };
 
     void initialise (const String& args) override

@@ -1,0 +1,187 @@
+== AUDIO 1
+Vale, esto se está complicando porque te he grabado un montón de audio súper largos y no te envíao ninguno y me 
+gustaría me gustaría transmitirte la información Así que me voy a intentar hacerlo rápido Disclaimer, esto sirve 
+para todos los audios que te vaya a decir Lo voy a comparar mucho con Ableton, lo siento, es el dado en el que trabajo 
+y muchas veces cuando he hecho algún falta me acuerdo mucho del Ableton, entonces lo siento si no estás de acuerdo 
+pues ya es decisión tuya pero yo lo voy a comparar con Ableton Pegas, en primer lugar, las pegas son cosas que me han 
+sorprendido que no estén cosas que pensaba que se podían hacer y no se podían hacer o que yo he hecho un falta o que 
+yo considero necesarias en primer lugar coman más coma no abren los ajustes, te pareceron que le polle, pero es que en 
+Ableton, o sea perdón en Ableton no, en Mac coman más coma, abro los ajustes en todas las aplicaciones, en cualquier 
+aplicación, es como un comando súper típico y aunque Windows no sea tan común, verás que en Ableton, si tú le das 
+control más coma, te va a abrir los ajustes y para mí es una función que utilizo muchísimo y que a mí me ahorra un 
+montón de tiempo Por otra parte, no se puede tocar el teclado del ordenador, esto es una pega aparte Yo utilizo 
+muchísimo el teclado del ordenador como teclado en plan las teclas del ordenador para pulsar notas y aunque tenga 
+teclados MIDI, para mí es mucho más fácil hacerlo de esta manera porque lo hago súper rápido y no se puede. Y 
+luego, otra cosa, si yo estoy diseñando un sonido no tengo una manera fácil de escuchar lo que estoy diseñando, 
+¿sabes? En plan, como no tengo el teclado del ordenador digo, bueno, habrá algún botón para hacerlo sonar, no hay 
+ningún botón para hacerlo sonar y digo, vale, pues voy a hacer un clip y voy a ver si el teclado suena. No suena el 
+teclado del piano roll En el Ableton, por ejemplo, hay un botón de unos casquitos que si tú le pulsas ese botón tú 
+cuando aprietas una tecla esa tecla suena y tú oyes lo que estás haciendo en este caso, no. Simplemente he tenido 
+como que reproducirlo play stop para escuchar lo que estaba haciendo Siguiente pega que está en relación pero creo 
+que esto es como mucho mayor y por eso no he puesto aparte Cuando abro una ventana no no puedo tocar el DAW de ninguna 
+manera entonces de esto que estás como haciendo algo con una ventana perdóname me refiero a un plugin en plan, si yo 
+estoy abriendo un plugin en este caso solo he utilizado los plugins nativos si yo lo abro como en una ventana para 
+desplegar todas las opciones lo suyo es que estoy como tocando los parámetros lo aparto un momento y yo que sé quiero 
+tocar otra cosa lo toco rápidamente en el DAW y vuelvo a afijar la ventana y en este caso no ha sido posible porque el 
+DAW se queda totalmente bloqueado cuando abres una ventana entonces regresando al ejemplo de antes Claro, yo pensaba 
+vale pues voy a hacer como play stop mientras estoy diseñando el sonido tampoco he podido al final lo que he tenido 
+que hacer ha sido un loop y en base a ese loop pues como ir modificando el sonido mientras estaba sonando 
+constantemente de lo cual pues es una cosa que no es mi manera favorita de trabajar pero no pasa nada es extraño que 
+para añadir un elemento vale esto es que me sorprende que yo pueda añadir un plugin arrastrándolo al track pero no 
+arrastrándolo al panel en plan si lo quiero meter en el panel tengo que darle al botón más ad irme a pues al plugin 
+que sea y meterlo y como que yo siento que es mi cuerpo me pide como arrastrarlo directamente al panel como pasa en 
+abletón porque de esta manera además de directamente colocarlo donde yo quiero pues los puedo ir ordenando en según 
+la cadena de efectos que yo quiera hacer por otra parte no puedo arrastrar un clip a otra pista a mí esto mejor de 
+mando porque si yo estoy y si yo estoy lo que sé haciendo un clip midi vale y ese clip lo quiero arrastrar a la pista 
+de abajo porque quiero escuchar esas mismas notas con otro sinte no puedo no hay una manera como fácil de hacerlo o yo 
+por lo menos lo he encontrado es verdad que no he leído el manual tanto como me gustaría pero creo que no se puede 
+como bueno espérate que lo voy a comprobar bueno sé que lo he visto antes pero está un buen rato buscando y ahora 
+mismo no lo he encontrado pero he visto que se puede hacer comandé para para duplicar una pista pero no encontrar la 
+manera como de copiarla y pegarla sabes y esto lo he intentado hacer en en diferentes track para poder duplicar una 
+pista y tal en relación con esto que no lo he escrito pero también te lo digo y también si yo quiero hacer como un 
+loop dentro del secuenciador o del piano roll como lo como lo llamas tú es que esto es un poco extraño explicar y 
+siento que el audio se está haciendo extremadamente largo pero cuando yo tengo un clip en abletón y yo por ejemplo 
+dentro del secuenciador de abletón le digo que dura dos barras si yo arrastro ese clip o sea no lo arrastro sino cojo 
+pongo el cursor en un extremo del clip y lo arrastro hacia la derecha para alargarlo lo que estoy haciendo es que ese 
+loop de más vueltas dentro de la vista arrangement en este caso no pasa y si que es un poco lioso porque si yo quiero 
+estar como todo el rato dando un montón de vueltas lo que tengo que hacer es comandé comandé comandé y bueno ya 
+hablaremos de eso en el futuro porque hay alguna pega con eso que creo que te lo he dicho pero que se superponen las 
+pistas y eso que para mí la hora de crear es como súper útil poder arrastrar un clip a otra pista ya no solo hablo 
+de MIDI sino también de audio en plan no puedo arrastrar de una pista de audio a otra pista de audio un clip es como 
+pertenece a esa pista y eso me gustaría que se cambiara luego sí que bueno la hora de buscar los plugins es un poco 
+confuso a la hora de encontrarlos porque como tiene sus nombres propios mola que tenga sus nombres propios a mí me 
+parece genial el problema es que las categorías para buscarlos son muy generalistas como modulación no me acuerdo de 
+más porque la que más utilizados la de modulación pero ecu filtro bueno estas y que son un poco más descriptivas 
+pero como que es un poco más complicado de encontrar lo que sí que me sorprende es que automáticamente localice mis 
+plugins y me los coloque en esas categorías no eso me parece un puntazo la verdad que no he dado feedback positivo 
+pensaba hacerlo mediante los audios pero estoy viendo que como siga viéndote audios de 10 minutos no debe escuchar 
+ninguno y la última la última pesta ya acabó con los audios o por lo menos con este en la vista de timeline no puedo 
+hacer comandé a una selección esto no sé si me explica muy bien pero si yo pulso con el cursor en el fondo te hablo 
+todo el rato de la vista timeline por cierto porque la vista grid no la he usado y así eso en algún momento cuando la 
+use pues te diré algo al respecto yo si pulso en el fondo y arrastro puedo seleccionar dentro de una pista con se pone 
+como en rojito y puedo seleccionar qué pasa que yo no puedo hacer comandé a eso no puedo hacer comance o comandube es 
+como que en este caso hecho como un choppe o con unos bombos y unas cosas y no tengo la manera de duplicar eso no 
+quizás hay una manera de consolidarlo pero yo no lo sé hacer y y pues eso ahora tengo un choppe chulísimo de bombos 
+pero que solamente está en una parte porque como tenga que copiarlo y pegarlo mediante comandé va a ser un fumador 
+super difícil de hacer en no sé si me explica hoy en 
+
+== AUDIO 2
+Vale, creo que este va a ser mucho más corto, bus de interfaz. Bueno, esto es bastante auto-explicativo, el primer bug 
+es que en el grid, si yo lo cambio, tengo que pulsar dentro del secuenciador para que yo vea este... Está 
+diferenciado, yo llamo secuenciador al piano roll, porque es un secuenciador, pero bueno, por si acaso hay alguna 
+confusión, yo te lo aclaro. Bueno, ahí es bastante auto-explicativo todo, aquí en el grid está a 1.4, sin embargo 
+visualmente parece a 1.32, pues eso, ya está. En el secuenciador hay una cosa que es una aliada y es que las notas se 
+superponen, las notas se superponen y cuando suenan lo que ocurre es que si yo, por ejemplo, alargo una nota como te he 
+puesto de ejemplo, hay una que está más rojita porque la tengo seleccionada, pues esa nota yo la he pillado y la he 
+alargado por detrás de la nota de delante, con lo cual cuando suenan la nota de delante automáticamente anula la de 
+detrás, pero visualmente eso no ocurre, entonces es súper mega confuso. Siguiente, en la vista timeline, pues lo que 
+te he dicho, cuando recojo un clip, si yo, por ejemplo, hago un clip de cuatro barras y en las cuatro barras escribo y 
+relleno hasta el final y luego quiero acortarlo, pues como lo he escrito hasta las cuatro barras, aunque yo lo haga de 
+dos barras visualmente las notas no retroceden, se quedan fuera, de hecho sonar suena bien porque se corta cuando se 
+tiene que cortar y no se escucha la nota, pero visualmente es súper mega confuso. Y luego, por último, el más loco 
+de todos es que se pueden superponer los clips y que como el síntesis polifónico lo reproduce todo, es una locura, 
+porque yo pensaba como va a sonar esto, si se puede superponer, pues suenan todos y eso es súper gracioso porque mola 
+un montón, pero a la vez es como no veo lo que hay debajo, entonces no sé qué está pasando, en plan, como idea 
+creativa me parece la hostia, pero claro, si se fiera posta y si se planificará de alguna manera, pero la verdad es 
+que me ha gustado, o sea, no ha sido un error que haya dicho, qué mal, en plan me ha gustado, me ha hecho mucha 
+gracia. El del vídeo es una barbaridad, me hace muchas veces que se vea súper chico, pero eso es como si yo un clip 
+de audio lo estiro hacia adelante, como que el audio se echa para atrás y luego no vuelve, no sé, es que no puedo 
+explicarlo y me voy a tirar media hora para explicarlo y creo que se entiende muchísimo mejor viendolo. Último, 
+cuando pongo un clip en reverso no hay ninguna manera de saber si está en reversa, a no ser que entre el clip y vea 
+que está seleccionado. Claro, eso es como en el ámbito, por ejemplo, le pongo un clip en reversa y el audio, como que 
+se da la vuelta literalmente, se invierte, pero en este caso no ocurre, entonces yo no sé cuando está en reversa y 
+cuando no está en reversa. Plan, a no ser que me meta dentro del clip y lo vea, una cosa que he hecho, que me ha 
+gustado un montón y la verdad es que la manera de trabajar con los hombres, aunque esté un poquito más bugueado que 
+el MIDI, me gusta un montón y el hecho de que pueda, por ejemplo, darle a reversa y luego darle a chop y que se choppe 
+y reverseado, no sé, eso me mola. La verdad me parece como súper fácil de hacer y me permite hacer cosas súper 
+creativas y ya tampoco tiene mucho más, solamente que visualmente se confunde un poquito. 
+
+== AUDIO 3
+Por último, otro odio que seguramente dure 50 minutos y de ellas molaría que se pudieran seleccionar varias notas en 
+secuenciadores. Pues sí, lo mismo que pasa con las pistas, molaría que en plan ya que en las pistas se pueden 
+seleccionar varios clips dentro de una pista, pues molaría que se pudieran copiar y que se pudieran mover de arriba 
+para abajo, no como que yo siento que fue un poco rígido en ese sentido, como que no se pueden hacer cosas que parece 
+que se pueden hacer, pero esto no he metido en ideas porque no me parece como un fallo, es como una cosa que 
+perfectamente puede simplemente estar diseñada de esa manera, pero que a mí me yo lo he hecho falta, que si estoy en 
+los secuenciadores, si estoy dentro del piano roll, pueda como seleccionar una cantidad de notas y poder moverlas 
+libremente y colocarlas donde a mí me parezca con la misma distancia de intervalos, no solamente el botón de subir y 
+bajar octava, que me ha gustado, me ha gustado esa función, me parece muy divertida y muy accesible, que no sé si 
+Ableton la tiene, porque yo sé que en Ableton se mueven con las flechas y te le das a shift para arriba o shift para 
+abajo y automáticamente te mueve una octava, pero no sé por qué el botoncillo me ha parecido muy chulo y me ha 
+gustado. Ah, sí, el metrónomo que marque el 1, porque me jode que no marque el 1, porque si me quiero grabar algo y 
+llevo un rato escuchando el metrónomo al final se me ha olvidado dónde está el 1, y si lo estás haciendo a 4x4 a lo 
+mejor te acuerdas, pero si lo estás haciendo así por 8, a ver que obviamente el tempo lo tienes en la cabeza, pero 
+siempre que te marque el 1 pues en plan que por ejemplo el 1 sea una nota por encima o que suene más fuerte o que 
+tenga un sonido ligeramente diferente para identificar que estoy escuchando el 1 de cada barra y luego, si se pudiera 
+modificar el tiempo, entiendo que ahora mismo es un liadón porque digo, entiendo que ahora mismo da igual porque solo 
+como el sonido no afecta, pero claro en realidad me he dado cuenta de que cuando tú cambias el metrónomo estás 
+cambiando dentro de los secuenciadores y dentro de cómo el programa entiende las barras, por ejemplo yo estaba 
+haciendo una canción 3x4 y me he dado cuenta de que te lo marca en todas partes y eso está genial, entonces no sé 
+hasta qué punto eso va a ser posible, no, no, 17 cuartos, que es un tempo que yo que sé por la cara, hay canciones 
+que están 17 cuartos, pues una cosa rarísima, al igual que las automatizaciones son un tema, no te voy a hablar de 
+automatizaciones porque entiendo que hay muchas cosas que querrás corregir antes de añadir eso, pero bueno, si lo voy 
+a dejar, no, ni lo voy a mencionar porque si no me voy a tirar media hora hablando. Sería un puntazo poder elegir 
+dónde sociera el LFO, vale, esto es que a mí los LFOs me encantan, son la fuente de modulación más divertida que 
+existe, entonces yo cuando veo un LFO tan cerradito, solo puedes modificar la frecuencia y solo puede afectar estos dos 
+parámetros a la vez, que de hecho que el LFO pueda tocar dos parámetros a la vez me parece muy divertido, me gusta 
+que se pueda hacer eso, como que el mismo LFO afecte a dos cosas, pero sí que me daría poder como tener un poco más 
+de control sobre el LFO y decirle no pues tú vas a ver una onda de sierra o tú vas a ver esto y por ejemplo decir no 
+pues el LFO en lugar de modificar el QTOV va a modificar la resonancia o va a modificar la envelope de no sé qué, si 
+tú pudieras asociar al LFO a cualquier parámetro del sintetizador, sería una locura porque saldrían cosas super 
+raras y super diferentes y mazo de happy accident, sino de que si queras lo puedes en otro sitio y dices hostia qué 
+bien suena, me encanta, me lo paso muy bien y ya estaba, a ver que a lo mejor como una idea de diseño pues está bien 
+Rollo, quizás este sintet así está perfecto, pero bueno de cara a hacer nuevos sintets a lo mejor esta idea pues te 
+mola, a mí el LFO me encanta, de hecho Ableton tiene un LFO aparte, es como un plugin, vamos a llamarlo plugin pues no 
+sé qué nombre tiene, sí un plugin nativo que se llama LFO y tú eso lo puedes asociar a cualquier parámetro de 
+cualquier cosa y eso me encanta porque para mí los LFO son la fuente de modulación más divertida que hay. Ojalá 
+hubiera alguna máquina para hacer drums, a ver entiendo que esto con el tiempo llegará, ahora mismo sólo hay un 
+sintet, he intentado hacer baterías con el sintet pero es un poco difícil porque ni siquiera hay un parámetro de 
+noise, no hay cosas como básicas para hacer baterías sintetizadas entonces es un poco difícil, pero me sale cosas 
+muy chulos, oye ahora cuando cuando eso es que no he hecho nada pero si eso te exporto lo que he hecho para que lo 
+escuches que está gracioso y por último me encantaría poder duplicar pistas, sí, de nuevo lo meto en ideas y no lo 
+meto en pegas porque digo bueno yo qué sé quizás es una decisión de diseño, no es una pega de decir esto es un 
+error, esto es un bug, esto es algo que debería estar en lo está pero a mí sí que por lo menos me hace muchísima 
+falta y el hecho de poder duplicar pista y poder pillar por ejemplo todos los mismos parámetros de un sintet y los 
+efectos que le he puesto, duplicarlo y modificarlo y que nazca un sonido nuevo a raíz de otro, eso mola porque si yo 
+quisiera hacer eso actualmente siento que tengo como que literalmente copiarlo parámetro por parámetro y dado que no 
+puedo escribir dentro de cada parámetro lo tengo que hacer con la ruletita esto es otra cosa que bueno ha habido 
+muchas cosas que yo he pensado pero dicho no te las voy a decir porque me parece demasiado minucioso, demasiado 
+puntilloso pero por ejemplo en el abletón también ocurre que cada ruletita tú le puedes dar doble clic y escribes 
+literalmente el número que quieres y se te coloca en ese número exacto aquí si yo por ejemplo estoy con el wave 
+table y quiero que el detune del voice esté en 0.67 y tengo que ir poquito a poquito pero no hay una manera como de 
+acceder rápidamente no tengo como que moverlo poco a poco y atinar y me paso y voy para atrás y me quedo en punto 66 
+es un poquito más tedioso pero bueno eso tampoco es un problema realmente no te lo pondría como una pega pero no sé 
+por qué te saca este tema porque hablo un montón bueno perdón que ha ido intentaré que la siguiente el feedback 
+esté un poquito más ordinado 
+
+== AUDIO 4
+último audio para puntos positivos, miscelania, cositas. La estética me encanta, me recuerdo un montón a la de 
+Nothing y no sé si lo sabes, pero no sé si el director creativo, una parte importante del diseño de Nothing está 
+hecha por uno de los diseñadores o directores que no sé exactamente qué persona que es ni qué cargo ocupa, pero sé 
+que están relacionadas estas dos empresas de Teenage Engineering y Teenage Engineering pese a ser un poco botique y en 
+realidad hace cosas cuestionables, lo cierto es que son súper mega creativos y en cuanto al diseño siento que son 
+súper rompedores, súper interesantes y bueno que tengas estética me recuerdan mucho y me parece súper guay, a lo 
+mejor hay alguien que te diga que no gustaría poder cambiar la interfaz o los colores, a mí con que me puedas meter 
+un modo noche para que de vez en cuando no me queme las retinas, por mí está perfecto, pero la verdad es que la 
+estética me encanta, los colores, el rojo, lo minimalista es todo, todo me gusta mucho, sí que quizás una cosilla 
+que yo haría por por agilidad y por que no se te canse la mente es poder ponerle colores a los tracks porque la verdad 
+es que eso que todo sea blanco, yo por ejemplo he visto a Luis y a Alex que a la mejor tienen el abletón entero en 
+blanco, me parecía aberrante, en blanco necesito ordenar las cosas por colores porque me agrada muchísimo y además 
+localizo súper rápidamente donde tengo cada cosa, también una cosa que esto me parece muy interesante pero bueno 
+siento que es como algo demasiado avanzado todavía como para pedírtelo, en los grupos de tracks eso sería un puntazo 
+también, sobre todo de cara a la mezcla eso es súper primero importante pero pero tampoco te quiero sacar más pejas. 
+Los efectillos, los plugins, me encanta, tienen mucha personalidad estéticamente, o sea el diseño a mí me parece lo 
+más bonito de este DAW, los nombres que tienen todo me parece súper super guay y dentro de que me he quejado de que 
+no tenga etiquetillas para entender fácilmente lo que son lo cierto es que los nombres son bastante descriptivos 
+dentro de que no te están diciendo lo que es y eso me parece chulísimo chulísimo, luego hay algunos que me han 
+sorprendido porque me gusta por ejemplo el chorus hace cosas como muy raras y la verdad es que me ha divertido mucho, 
+el wave table está genial en plan sí que es verdad que siento que quizás es un poco limitado pero para mí no es un 
+problema imagino que con el tiempo le meterás más opciones pero yo no he echado tanto en falta como más opciones 
+dentro del wave table como más motores de síntesis donde pueda hacer otro tipo de sonidos pero bueno eso es lo de 
+menos porque entiendo que esto es una ultra mega beta y no pasa nada también también otro punto positivo no sé por 
+qué tío pero ya tengo como estéticamente me parece tan guapo el sampler aunque esté un poco jugado y sienta que le 
+faltan muchas opciones yo es que soy súper fanático de los samples es mi de mis formas favoritas de trabajar no con 
+audios y con cosas me parece súper guay me parece súper guay el sampler por algún motivo ya te digo que súper 
+básico y hay cosas que me faltan como visualmente reconocer cuando estoy poniendo un audio en reversa y tal pero pero 
+me parece chulísimo que me gusta un montón y poquito más no sé
+
