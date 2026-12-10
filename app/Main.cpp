@@ -4095,7 +4095,7 @@ struct AppLook : sw::LookAndFeel
     { return GlyphArrangement::getStringWidthInt (getMenuBarFont (bar, i, text), text) + 26; }
 };
 
-static const char* swVersionName = "BETA 0.8";
+static const char* swVersionName = "BETA 0.9";
 
 // Guided tour: dims the window, cuts a hole around the real control and explains it. First launch + AYUDA > Tour.
 struct Tour : Component, Timer
@@ -4242,7 +4242,7 @@ struct Splash : Component, Timer
         g.setColour (sw::colour::line); g.drawRoundedRectangle (b, 22.0f, 1.0f);
         // big version number, dot-matrix font
         g.setColour (sw::colour::text); g.setFont (sw::display (128.0f, 0.0f));
-        g.drawText ("0.8", 22, 92, 260, 130, Justification::centredLeft);
+        g.drawText ("0.9", 22, 92, 260, 130, Justification::centredLeft);
         // BETA pill
         auto pill = Rectangle<float> (270, 136, 78, 34);
         g.setColour (sw::colour::accent); g.fillRoundedRectangle (pill, 17.0f);
@@ -4640,7 +4640,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 struct SoundWaveApp : JUCEApplication
 {
     const String getApplicationName() override { return "SoundWave"; }
-    const String getApplicationVersion() override { return "0.8.0"; }   // BETA 0.8
+    const String getApplicationVersion() override { return "0.9.0"; }   // BETA 0.9
 
     struct Window : DocumentWindow, KeyListener
     {

@@ -2,7 +2,7 @@
 
 DAW minimalista y colección de plugins VST3 propios. Código abierto bajo GPLv3.
 
-**Beta 0.8** · Windows · macOS (Apple Silicon e Intel) · Linux (compilando desde el código)
+**Beta 0.9** · Windows · macOS (Apple Silicon e Intel) · Linux (compilando desde el código)
 
 ## Descargar
 Página de descargas: https://github.com/leandrovalleg/soundwave/releases/tag/latest
