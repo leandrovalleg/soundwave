@@ -1,5 +1,6 @@
 ; SoundWave installer (Inno Setup). Built in CI from dist/.
 [Setup]
+ChangesAssociations=yes
 AppName=SoundWave
 AppVersion=0.1.0
 AppPublisher=SoundWave
@@ -36,6 +37,13 @@ Source: "..\dist\LAME-LICENSE.txt"; DestDir: "{app}"; Flags: skipifsourcedoesnte
 [Icons]
 Name: "{group}\SoundWave"; Filename: "{app}\SoundWave.exe"
 Name: "{autodesktop}\SoundWave"; Filename: "{app}\SoundWave.exe"; Tasks: desktopicon
+
+[Registry]
+; .swd = SoundWave project: double-click opens it in SoundWave
+Root: HKA; Subkey: "Software\Classes\.swd"; ValueType: string; ValueName: ""; ValueData: "SoundWave.Project"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\SoundWave.Project"; ValueType: string; ValueName: ""; ValueData: "Proyecto de SoundWave"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SoundWave.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SoundWave.exe,0"
+Root: HKA; Subkey: "Software\Classes\SoundWave.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SoundWave.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\SoundWave.exe"; Description: "{cm:LaunchProgram,SoundWave}"; Flags: nowait postinstall skipifsilent

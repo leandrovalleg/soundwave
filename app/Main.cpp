@@ -135,7 +135,11 @@ struct Session
 {
     te::Engine engine { "SoundWave", std::make_unique<SWBehaviour>(), nullptr };
     std::unique_ptr<te::Edit> edit;
-    File editFile = File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("SoundWave/Untitled.tracktionedit");
+    // Projects are .swd files (SoundWave project) in their own folder, with a Samples folder next to them.
+    static File projectsFolder() { return File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("SoundWave"); }
+    static File untitledFile()   { return projectsFolder().getChildFile ("Sin titulo.swd"); }
+    File editFile = untitledFile();
+    bool isUntitled() const { return editFile == untitledFile() || ! editFile.hasFileExtension ("swd"); }
     std::function<void()> onChange;   // structure changed (tracks/clips/plugins)
     std::function<void()> onSelect;   // selected track/clip changed
     te::AudioTrack::Ptr selTrack;
@@ -158,7 +162,7 @@ struct Session
     // Opens (or creates, if the file doesn't exist) a project; everything else re-reads session.edit.
     void open (const File& f)
     {
-        if (edit) { edit->getTransport().stop (false, true); save(); }
+        if (edit) edit->getTransport().stop (false, true);   // the app asks about unsaved changes before calling this
         selTrack = nullptr; selClip = nullptr;
         editFile = f;
         edit = f.existsAsFile() ? te::loadEditFromFile (engine, f) : te::createEmptyEdit (engine, f);
@@ -171,11 +175,40 @@ struct Session
         settings().setValue ("lastProject", f.getFullPathName()); settings().saveIfNeeded();
         changed(); if (onSelect) onSelect();
     }
-    void saveAs (const File& f)
+    // Save As: <folder>/<Name>/<Name>.swd, and every sound the song uses is copied to <Name>/Samples,
+    // so the project folder can be moved to another computer and still open complete.
+    bool saveAs (const File& chosen)
     {
+        const auto name = chosen.getFileNameWithoutExtension();
+        auto dir = chosen.getParentDirectory();
+        if (dir.getFileName() != name) dir = dir.getChildFile (name);
+        dir.createDirectory();
+        const auto f = dir.getChildFile (name + ".swd");
         te::EditFileOperations (*edit).saveAs (f, true, nullptr);
         editFile = f;
+        collectSamples();
         settings().setValue ("lastProject", f.getFullPathName()); settings().saveIfNeeded();
+        return save();
+    }
+    void collectSamples()
+    {
+        const auto dir = editFile.getParentDirectory(), samples = dir.getChildFile ("Samples");
+        auto take = [&] (te::Clip& c)
+        {
+            auto* ac = dynamic_cast<te::WaveAudioClip*> (&c); if (! ac) return;
+            auto src = ac->getSourceFileReference().getFile();
+            if (! src.existsAsFile() || src.isAChildOf (dir)) return;
+            samples.createDirectory();
+            auto dest = samples.getChildFile (src.getFileName());
+            if (dest.existsAsFile() && dest.getSize() != src.getSize()) dest = samples.getNonexistentChildFile (src.getFileNameWithoutExtension(), src.getFileExtension());
+            if (dest.existsAsFile() || src.copyFileTo (dest))
+                ac->getSourceFileReference().setToFile (dest, te::SourceFileReference::PathStyle::alwaysRelative, false);
+        };
+        for (auto t : te::getAudioTracks (*edit))
+        {
+            for (auto c : t->getClips()) take (*c);
+            for (auto* slot : t->getClipSlotList().getClipSlots()) if (auto* c = slot->getClip()) take (*c);
+        }
     }
 
     te::MidiClip* addMidiClip (te::AudioTrack& t, int bar, int bars = 1)
@@ -283,7 +316,13 @@ struct Session
         for (auto t : te::getAudioTracks (*edit)) t->getClipSlotList().ensureNumberOfSlots (NumScenes);
     }
 
-    void save() { te::EditFileOperations (*edit).save (false, true, false); }
+    bool save()
+    {
+        if (! isUntitled()) collectSamples();
+        te::EditFileOperations (*edit).save (false, true, false);
+        return ! edit->hasChangedSinceSaved();
+    }
+    bool hasUnsavedChanges() const { return edit && edit->hasChangedSinceSaved(); }
     void changed() { if (onChange) onChange(); }
 
     // Audio tracks record from the sound card; MIDI tracks hold an instrument and record from the keyboard.
@@ -1121,11 +1160,15 @@ struct IORow : Component, Timer
         volume.setValue (vol->getVolumeDb(), dontSendNotification);
         volume.setDoubleClickReturnValue (true, 0.0);
         volume.onValueChange = [this, vol] { vol->setVolumeDb ((float) volume.getValue()); repaint(); };
+        volume.onDragStart = [vol] { vol->volParam->parameterChangeGestureBegin(); };
+        volume.onDragEnd = [vol] { vol->volParam->parameterChangeGestureEnd(); };
         pan.setSliderStyle (Slider::RotaryHorizontalVerticalDrag); pan.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
         pan.setRange (-1.0, 1.0, 0.01); pan.setValue (vol->getPan(), dontSendNotification);
         pan.setDoubleClickReturnValue (true, 0.0);
         pan.setTooltip ("Pan (doble clic = centro)");
         pan.onValueChange = [this, vol] { vol->setPan ((float) pan.getValue()); };
+        pan.onDragStart = [vol] { vol->panParam->parameterChangeGestureBegin(); };
+        pan.onDragEnd = [vol] { vol->panParam->parameterChangeGestureEnd(); };
         for (auto* c : { (Component*) &volume, (Component*) &pan }) addAndMakeVisible (c);
         if (ret) return;
         for (int bus : { 0, 1 })   // sends to the return tracks (A reverb, B delay), like the GRID mixer
@@ -1257,7 +1300,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     static constexpr int headerW = 190, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
     enum class RulerDrag { none, overview, loopNew, loopMove, loopStart, loopEnd, zoom } rulerDrag = RulerDrag::none;
     double downPx = 0; float downScroll = 0; te::TimePosition downT; te::TimeRange downLoop;
-    int rulerRight() const { return getWidth() - 56; }
+    int rulerRight() const { return getWidth() - 164; }
     double songLength() { return jmax (60.0, edit().getLength().inSeconds() * 1.1, timeAt ((float) rulerRight()).inSeconds()); }
     float ovX (double t) { return headerW + (float) (t / songLength()) * (rulerRight() - headerW); }
     static const MouseCursor& zoomCursor()   // dot magnifier drawn at 2x so it stays sharp on HiDPI screens
@@ -1291,7 +1334,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     Timeline (Session& s) : session (s)
     {
         startTimerHz (30);
-        for (auto* b : { &zOut, &zIn, &hOut, &hIn, &ioToggle }) addAndMakeVisible (b);
+        for (auto* b : { &zOut, &zIn, &hOut, &hIn, &ioToggle, &autoToggle }) addAndMakeVisible (b);
+        autoToggle.setClickingTogglesState (true);
+        autoToggle.setTooltip (String::fromUTF8 ("Automatización (A): dibuja cómo cambia un parámetro en el tiempo"));
+        autoToggle.onClick = [this] { autoMode = autoToggle.getToggleState(); repaint(); };
+        addAndMakeVisible (autoArm);
+        autoArm.setClickingTogglesState (true);
+        autoArm.setColour (TextButton::buttonOnColourId, sw::colour::accent);
+        autoArm.setTooltip (String::fromUTF8 ("Grabar automatización: con play o REC, lo que muevas en los knobs se graba en la curva"));
+        autoArm.onClick = [this] { edit().getAutomationRecordManager().setWritingAutomation (autoArm.getToggleState()); };
         ioToggle.setClickingTogglesState (true); ioToggle.setToggleState (true, dontSendNotification);
         ioToggle.setTooltip ("Mostrar u ocultar entradas/salidas de cada pista");
         ioToggle.onClick = [this] { rebuildIO(); };
@@ -1321,6 +1372,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             io[i]->setVisible (rowBounds (i).getY() >= rulerH - 4);   // hidden once it scrolls under the ruler
         }
         ioToggle.setBounds (getWidth() - 52, ovH + loopH, 46, rulerH - ovH - loopH - 3);
+        autoToggle.setBounds (getWidth() - 106, ovH + loopH, 50, rulerH - ovH - loopH - 3);
+        autoArm.setBounds (getWidth() - 160, ovH + loopH, 50, rulerH - ovH - loopH - 3);
         auto r = getLocalBounds().reduced (10).removeFromBottom (26).withTrimmedRight (io.isEmpty() ? 0 : ioW).removeFromRight (4 * 40 + 30);
         for (auto* b : { &zOut, &zIn }) { b->setBounds (r.removeFromLeft (40)); r.removeFromLeft (4); }
         r.removeFromLeft (18);
@@ -1479,6 +1532,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     }
                 }
 
+            if (autoMode) paintAutomation (g, i, *t);
+
             auto h = row.withWidth (headerW).reduced (8, 6).toFloat();
             const bool sel = t == session.selTrack.get();   // the selected track turns black
             const Colour ink = sel ? sw::colour::card : sw::colour::text, ink2 = sel ? sw::colour::card.withAlpha (0.6f) : sw::colour::text2;
@@ -1627,6 +1682,36 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             else if (! ret) dragTrack = r;   // drag the header up/down to reorder
             repaint(); return;
         }
+        if (autoMode && e.x >= headerW && isPositiveAndBelow (r, trs.size()))   // automation editing
+        {
+            auto& t = *trs[r];
+            if (autoLabel (r).contains (e.getPosition())) { autoParamMenu (t); return; }
+            auto* p = autoParam (t); if (! p) return;
+            auto& c = p->getCurve();
+            auto* um = &edit().getUndoManager();
+            const int hit = autoPointAt (r, t, e.position);
+            if (hit >= 0 && (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)) { c.removePoint (hit, um); repaint(); return; }
+            if (e.mods.isPopupMenu()) return;
+            autoRow = r; autoCurveSeg = -1; autoDraw = false;
+            const auto tm = timeAt ((float) e.x);
+            const float lineY = autoY (r, p->valueRange.convertTo0to1 (c.getNumPoints() ? c.getValueAt (tm, p->getCurrentValue()) : p->getCurrentValue()));
+            if (hit >= 0) { autoPoint = hit; return; }
+            if (e.mods.isCommandDown()) { autoDraw = true; mouseDrag (e); return; }                 // pencil
+            if (e.mods.isAltDown() && c.getNumPoints() > 1)                                          // bend the segment under the mouse
+            {
+                for (int i = 0; i + 1 < c.getNumPoints(); ++i)
+                    if (c.getPointTime (i) <= tm && tm < c.getPointTime (i + 1)) { autoCurveSeg = i; autoCurveStart = c.getPointCurve (i); }
+                return;
+            }
+            if (std::abs (e.y - lineY) < 8 || e.getNumberOfClicks() > 1)                              // on the line (or double-click): new point
+            {
+                autoPoint = c.addPoint (snapTime (tm, false), p->valueRange.convertFrom0to1 (autoNorm (r, std::abs (e.y - lineY) < 8 ? lineY : (float) e.y)), 0.0f, um);
+                repaint(); return;
+            }
+            autoRow = -1;   // anywhere else: select a time range (Delete clears its points)
+            rangeRow = r; rangeStart = rangeEnd = snapTime (tm, e.mods.isAltDown());
+            repaint(); return;
+        }
         int row;
         selected = clipAt (e.getPosition(), row);
         if (isPositiveAndBelow (row, trs.size())) session.select (trs[row], selected);
@@ -1740,6 +1825,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
     void mouseUp (const MouseEvent& e) override
     {
+        if (autoPoint >= 0 || autoCurveSeg >= 0 || autoDraw)
+        { autoPoint = autoCurveSeg = -1; autoDraw = false; autoRow = -1; autoReadout = {}; session.changed(); repaint(); return; }
         if (selected && edited) { Session::makeRoom (*selected); edited = false; session.changed(); }
         scrubbing = false;
         if (rulerDrag == RulerDrag::loopMove && e.getDistanceFromDragStart() < 4)   // click on the brace: loop on/off
@@ -1757,6 +1844,27 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
     void mouseDrag (const MouseEvent& e) override
     {
+        if (isPositiveAndBelow (autoRow, tracks().size()) && (autoPoint >= 0 || autoCurveSeg >= 0 || autoDraw))
+        {
+            auto& t = *tracks()[autoRow];
+            auto* p = autoParam (t); if (! p) return;
+            auto& c = p->getCurve(); auto* um = &edit().getUndoManager();
+            const float v = p->valueRange.convertFrom0to1 (autoNorm (autoRow, (float) e.y));
+            if (autoPoint >= 0)   // drag a point (Shift = fine, no grid)
+                autoPoint = c.movePoint (*p, autoPoint, snapTime (timeAt ((float) jmax (headerW, e.x)), e.mods.isShiftDown()), v, false, um);
+            else if (autoCurveSeg >= 0)
+                c.setCurveValue (autoCurveSeg, jlimit (-1.0f, 1.0f, autoCurveStart + e.getDistanceFromDragStartY() / 60.0f), um);
+            else   // pencil: one step per grid cell
+            {
+                auto& ts = edit().tempoSequence;
+                const double b = std::floor (ts.toBeats (timeAt ((float) jmax (headerW, e.x))).inBeats() * 4) / 4;
+                const auto a0 = ts.toTime (te::BeatPosition::fromBeats (b)), a1 = ts.toTime (te::BeatPosition::fromBeats (b + 0.25));
+                c.removePointsInRegion ({ a0, a1 }, um);
+                c.addPoint (a0, v, 0.0f, um); c.addPoint (a1 - te::TimeDuration::fromSeconds (0.001), v, 0.0f, um);
+            }
+            autoReadout = p->valueToString (v); autoReadoutAt = e.position;
+            repaint(); return;
+        }
         if (rulerDrag != RulerDrag::none)
         {
             auto& tc = edit().getTransport();
@@ -1959,7 +2067,91 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
-    Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" };
+    Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") };
+
+    // ---- automation: one curve per track over its lane (Volume by default, any plugin knob on request)
+    bool autoMode = false;
+    int autoRow = -1, autoPoint = -1, autoCurveSeg = -1; float autoCurveStart = 0; bool autoDraw = false;
+    String autoReadout; Point<float> autoReadoutAt;
+    void setAutoMode (bool on) { autoMode = on; autoToggle.setToggleState (on, dontSendNotification); repaint(); }
+    te::AutomatableParameter* autoParam (te::AudioTrack& t)
+    {
+        const auto want = t.state.getProperty ("swAutoParam").toString();
+        for (auto* p : t.getAllAutomatableParams()) if (p->getFullName() == want) return p;
+        return t.getVolumePlugin() ? t.getVolumePlugin()->volParam.get() : nullptr;
+    }
+    static String autoName (te::AutomatableParameter& p)
+    {
+        auto plug = p.getPlugin() ? p.getPlugin()->getName() : String();
+        if (dynamic_cast<te::VolumeAndPanPlugin*> (p.getPlugin())) plug = {};
+        return (plug.isNotEmpty() ? plug + " · " : String()) + p.getParameterName();
+    }
+    Rectangle<int> autoLabel (int row) const { return rowBounds (row).withTrimmedLeft (headerW + 6).withHeight (18).translated (0, 3).withWidth (240); }
+    float autoY (int row, float norm) const { auto r = rowBounds (row).reduced (0, 8).withTrimmedTop (12); return r.getBottom() - norm * r.getHeight(); }
+    float autoNorm (int row, float y) const { auto r = rowBounds (row).reduced (0, 8).withTrimmedTop (12); return jlimit (0.0f, 1.0f, (r.getBottom() - y) / (float) r.getHeight()); }
+    void autoParamMenu (te::AudioTrack& t)
+    {
+        PopupMenu m; Array<te::AutomatableParameter*> ps;
+        String lastPlug = "-";
+        for (auto* p : t.getAllAutomatableParams())
+        {
+            if (dynamic_cast<te::AuxSendPlugin*> (p->getPlugin()) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (p->getPlugin())) continue;
+            const auto plug = p->getPlugin() ? p->getPlugin()->getName() : String ("Pista");
+            if (plug != lastPlug) { m.addSectionHeader (plug.toUpperCase()); lastPlug = plug; }
+            ps.add (p);
+            m.addItem (ps.size(), p->getParameterName() + (p->hasAutomationPoints() ? String::fromUTF8 ("  ●") : String()), true, p == autoParam (t));
+        }
+        m.showMenuAsync ({}, [this, ps, tr = te::AudioTrack::Ptr (&t)] (int r)
+        { if (r > 0) { tr->state.setProperty ("swAutoParam", ps[r - 1]->getFullName(), nullptr); repaint(); } });
+    }
+    void paintAutomation (Graphics& g, int row, te::AudioTrack& t)
+    {
+        auto* p = autoParam (t); if (! p) return;
+        auto lane = rowBounds (row).withTrimmedLeft (headerW).toFloat();
+        g.setColour (sw::colour::bg.withAlpha (0.55f)); g.fillRect (lane);   // clips fade back while editing automation
+        auto& curve = p->getCurve();
+        auto norm = [p] (float v) { return p->valueRange.convertTo0to1 (v); };
+        Path line;
+        for (float x = (float) headerW; x <= lane.getRight(); x += 3)
+        {
+            const float v = curve.getNumPoints() ? curve.getValueAt (timeAt (x), p->getCurrentValue()) : p->getCurrentValue();
+            const float y = autoY (row, norm (v));
+            if (x == (float) headerW) line.startNewSubPath (x, y); else line.lineTo (x, y);
+        }
+        g.setColour (sw::colour::accent); g.strokePath (line, PathStrokeType (1.6f));
+        for (int i = 0; i < curve.getNumPoints(); ++i)
+        {
+            const float x = xFor (curve.getPointTime (i)), y = autoY (row, norm (curve.getPointValue (i)));
+            if (x < headerW) continue;
+            g.setColour (sw::colour::card); g.fillEllipse (x - 4, y - 4, 8, 8);
+            g.setColour (sw::colour::accent); g.drawEllipse (x - 4, y - 4, 8, 8, 1.6f);
+        }
+        if (autoReadout.isNotEmpty() && row == autoRow)   // the value under your finger, like Ableton
+        {
+            auto box = Rectangle<float> (autoReadoutAt.x + 10, autoReadoutAt.y - 22, (float) GlyphArrangement::getStringWidthInt (sw::mono (10.0f), autoReadout) + 14, 18);
+            g.setColour (sw::colour::text); g.fillRoundedRectangle (box, 9.0f);
+            g.setColour (sw::colour::card); g.setFont (sw::mono (10.0f)); g.drawText (autoReadout, box, Justification::centred);
+        }
+        auto lab = autoLabel (row);
+        g.setColour (sw::colour::accent); g.fillRoundedRectangle (lab.toFloat().withWidth ((float) GlyphArrangement::getStringWidthInt (sw::label (8.5f), autoName (*p).toUpperCase()) + 30), 9.0f);
+        g.setColour (sw::colour::card); g.setFont (sw::label (8.5f));
+        g.drawText (autoName (*p).toUpperCase() + String::fromUTF8 ("  ▾"), lab.withTrimmedLeft (10), Justification::centredLeft);
+    }
+    bool clearAutomationInRange()   // automation mode + a time range selected: Delete clears its points
+    {
+        auto trs = tracks();
+        if (! autoMode || ! hasRange() || ! isPositiveAndBelow (rangeRow, trs.size())) return false;
+        if (auto* p = autoParam (*trs[rangeRow])) p->getCurve().removePointsInRegion ({ rangeStart, rangeEnd }, &edit().getUndoManager());
+        repaint(); return true;
+    }
+    int autoPointAt (int row, te::AudioTrack& t, Point<float> pos)
+    {
+        auto* p = autoParam (t); if (! p) return -1;
+        auto& c = p->getCurve();
+        for (int i = 0; i < c.getNumPoints(); ++i)
+            if (Point<float> (xFor (c.getPointTime (i)), autoY (row, p->valueRange.convertTo0to1 (c.getPointValue (i)))).getDistanceFrom (pos) < 7) return i;
+        return -1;
+    }
     OwnedArray<IORow> io;
     int dropHighlight = -1;
 };
@@ -2949,6 +3141,8 @@ struct DeviceChain : Component, DragAndDropTarget
                 k->setRange (0.0, 1.0); k->setValue (param->getCurrentNormalisedValue(), dontSendNotification);
                 k->setTooltip (param->getParameterName() + String::fromUTF8 (" · doble clic para escribir el valor"));
                 k->onValueChange = [param, k] { param->setNormalisedParameter ((float) k->getValue(), sendNotification); };
+                k->onDragStart = [param] { param->parameterChangeGestureBegin(); };   // with ARM on, moves are recorded
+                k->onDragEnd = [param] { param->parameterChangeGestureEnd(); };
                 k->currentText = [param] { return param->getCurrentValueAsString(); };
                 k->onRightClick = [this, param] (const MouseEvent&)   // right-click a knob: modulate it with an LFO
                 {
@@ -2972,7 +3166,8 @@ struct DeviceChain : Component, DragAndDropTarget
                     k->setValue (param->getCurrentNormalisedValue(), dontSendNotification);
                 };
                 addAndMakeVisible (k);
-                auto* l = names.add (new Label ({}, param->getParameterName().toUpperCase().substring (0, 10)));
+                auto* l = names.add (new Label ({}, (param->hasAutomationPoints() ? String::fromUTF8 ("● ") : String())
+                                                     + param->getParameterName().toUpperCase().substring (0, 10)));   // ● = automated
                 l->setFont (sw::label (11.5f)); l->setJustificationType (Justification::centred); l->setMinimumHorizontalScale (0.75f);
                 l->setColour (Label::textColourId, param->getAssignments().isEmpty() ? sw::colour::text : sw::colour::accent);   // red = modulated
                 addAndMakeVisible (l);
@@ -4059,6 +4254,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th != 0) { sw::colour::setTheme (th); laf.applyColours(); }
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
+        titleTimer.fn = [this] { updateTitle(); }; titleTimer.startTimer (700);   // "SoundWave - Name *" while unsaved
         appKeyState = [this] (bool d) { return keyStateChanged (d); };
         addAndMakeVisible (menu);
         addAndMakeVisible (top); addAndMakeVisible (browser);
@@ -4083,7 +4279,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         setWantsKeyboardFocus (true);
         setSize (1440, 860);
     }
-    ~MainComponent() override { session.save(); LookAndFeel::setDefaultLookAndFeel (nullptr); }
+    // A named project is only saved when you say so; the untitled scratch song is kept for next time
+    ~MainComponent() override { if (session.isUntitled()) session.save(); LookAndFeel::setDefaultLookAndFeel (nullptr); }
+    struct TitleTimer : Timer { std::function<void()> fn; void timerCallback() override { fn(); } } titleTimer;
 
     // ---- menu bar (ARCHIVO, EDICIÓN, ...), same actions as the buttons and shortcuts
     StringArray getMenuBarNames() override
@@ -4106,7 +4304,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
             case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); m.addSeparator();
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
-            case 3: { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
+            case 3: { PopupMenu::Item au (String::fromUTF8 ("Automatización")); au.setID (36); au.shortcutKeyDescription = "A"; au.setTicked (timeline.autoMode); m.addItem (au); }
+                    { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
                     item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
             case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab");
@@ -4126,9 +4325,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         auto& tc = session.edit->getTransport();
         switch (id)
         {
-            case 1: chooseFile (true, true); break;
+            case 1: confirmDiscard ([this] { pickFile (false, true, {}); }); break;
             case 2: chooseFile (false, false); break;
-            case 3: session.save(); break;
+            case 3: saveProject(); break;
             case 4: chooseFile (true, false); break;
             case 5: top.exportBtn.triggerClick(); break;
             case 6: top.settingsBtn.triggerClick(); break;
@@ -4143,6 +4342,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 14: deleteSelected(); break;
             case 52: tour.start(); break;
             case 35: kbdMidi = ! kbdMidi; allNotesOff(); break;
+            case 36: timeline.setAutoMode (! timeline.autoMode); break;
             case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
@@ -4170,23 +4370,58 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         }
     }
 
-    void chooseFile (bool save, bool isNew)
+    // ---- projects (.swd)
+    void saveProject (std::function<void()> then = {})
     {
-        chooser = std::make_unique<FileChooser> (isNew ? "Nuevo proyecto" : save ? "Guardar como" : "Abrir proyecto",
-                                                 session.editFile.getParentDirectory(), "*.tracktionedit");
+        if (session.isUntitled()) { chooseFile (true, false, then); return; }
+        session.save(); updateTitle();
+        if (then) then();
+    }
+    // Asks "save changes?" when the song changed; runs `then` unless the person cancels
+    void confirmDiscard (std::function<void()> then)
+    {
+        if (! session.hasUnsavedChanges()) { then(); return; }
+        auto opts = MessageBoxOptions().withIconType (MessageBoxIconType::NoIcon).withTitle ("SOUNDWAVE")
+                        .withMessage (String::fromUTF8 ("¿Guardar los cambios de \"") + session.editFile.getFileNameWithoutExtension() + "\"?")
+                        .withButton ("Guardar", 1).withButton ("No guardar", 2).withButton ("Cancelar", 0);
+        AlertWindow::showAsync (opts, [this, then] (int r) { if (r == 1) saveProject (then); else if (r == 2) then(); });
+    }
+    void openProject (const File& f)
+    {
+        timeline.selected = nullptr;
+        session.open (f);
+        top.syncFromEdit(); updateTitle();
+    }
+    void chooseFile (bool save, bool isNew, std::function<void()> then = {})
+    {
+        if (! save) { confirmDiscard ([this, isNew] { pickFile (false, isNew, {}); }); return; }
+        pickFile (true, false, then);
+    }
+    void pickFile (bool save, bool isNew, std::function<void()> then)
+    {
+        if (isNew)   // new song: starts untitled, Save asks for a name the first time
+        {
+            Session::untitledFile().deleteFile();
+            openProject (Session::untitledFile());
+            return;
+        }
+        auto start = session.isUntitled() ? Session::projectsFolder() : session.editFile.getParentDirectory();
+        chooser = std::make_unique<FileChooser> (save ? "Guardar proyecto" : "Abrir proyecto",
+                                                 save ? start.getChildFile (session.isUntitled() ? "Mi cancion" : session.editFile.getFileNameWithoutExtension()) : start,
+                                                 save ? "*.swd" : "*.swd;*.tracktionedit");
         auto flags = save ? FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting : FileBrowserComponent::openMode;
-        chooser->launchAsync (flags | FileBrowserComponent::canSelectFiles, [this, save, isNew] (const FileChooser& fc)
+        chooser->launchAsync (flags | FileBrowserComponent::canSelectFiles, [this, save, then] (const FileChooser& fc)
         {
             auto f = fc.getResult();
             if (f == File()) return;
-            f = f.withFileExtension ("tracktionedit");
-            timeline.selected = nullptr;
-            if (isNew) { f.deleteFile(); session.open (f); }
-            else if (save) session.saveAs (f);
-            else session.open (f);
-            top.syncFromEdit();
-            getTopLevelComponent()->setName ("SoundWave - " + session.editFile.getFileNameWithoutExtension());
+            if (save) { session.saveAs (f.withFileExtension ("swd")); updateTitle(); if (then) then(); }
+            else openProject (f);
         });
+    }
+    void updateTitle()
+    {
+        if (auto* w = getTopLevelComponent())
+            w->setName ("SoundWave - " + session.editFile.getFileNameWithoutExtension() + (session.hasUnsavedChanges() ? " *" : ""));
     }
 
     void splitAtPlayhead()
@@ -4237,7 +4472,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getKeyCode() == 'V') { session.pasteClip(); return true; }
         if (c && (k.getKeyCode() == ',' || k.getTextCharacter() == ',')) { top.settingsBtn.triggerClick(); return true; }
         const bool plain = ! k.getModifiers().isAnyModifierKeyDown();
-        if (plain && k.getKeyCode() == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
+        if (plain && CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()) == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
+        if (plain && CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()) == 'A' && ! kbdMidi) { timeline.setAutoMode (! timeline.autoMode); return true; }
         if (kbdMidi && plain)
         {
             const auto ch = (juce_wchar) CharacterFunctions::toLowerCase ((juce_wchar) k.getKeyCode());
@@ -4246,7 +4482,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             if (kbdKeys.containsChar (ch)) return true;   // played in keyStateChanged
         }
         if (k == KeyPress::homeKey) { tc.setPosition (te::TimePosition()); return true; }
-        if (c && k.getKeyCode() == 'S') { session.save(); return true; }
+        if (c && k.getKeyCode() == 'S') { saveProject(); return true; }
         if (c && k.getKeyCode() == 'L') { top.loop.triggerClick(); return true; }
         if (c && k.getKeyCode() == 'E' && Session::alive (session.selClip.get()))   // split at the playhead
         {
@@ -4258,6 +4494,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (c && k.getKeyCode() == 'Y') { session.edit->getUndoManager().redo(); return true; }
         if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'B') { top.browser.triggerClick(); return true; }
         if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'L') { top.panel.triggerClick(); return true; }
+        if ((k == KeyPress::deleteKey || k == KeyPress::backspaceKey) && timeline.clearAutomationInRange()) return true;
         if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelected(); return true; }
         return false;
     }
@@ -4426,12 +4663,27 @@ struct SoundWaveApp : JUCEApplication
         {
             window = std::make_unique<Window>();
             Logger::writeToLog ("window open");
+            const File f (getCommandLineParameters().unquoted().trim());
+            if (f.hasFileExtension ("swd;tracktionedit") && f.existsAsFile()) if (auto* m = main()) m->openProject (f);
             if (splash) { splash->toFront (false); Timer::callAfterDelay (500, [this] { if (splash) splash->close(); }); }
         });
         if (args.contains ("--smoketest"))   // CI: open the real window, let the plugin scan run, then quit cleanly
             Timer::callAfterDelay (12000, [] { Logger::writeToLog ("smoketest ok"); JUCEApplication::quit(); });
     }
     std::unique_ptr<Splash> splash;
+    MainComponent* main() { return window ? dynamic_cast<MainComponent*> (window->getContentComponent()) : nullptr; }
+    void systemRequestedQuit() override
+    {
+        if (auto* m = main()) m->confirmDiscard ([] { JUCEApplication::quit(); });
+        else quit();
+    }
+    // double-click a .swd (Finder sends it here; on Windows it arrives on the command line)
+    void anotherInstanceStarted (const String& cmd) override
+    {
+        File f (cmd.unquoted().trim());
+        if (auto* m = main(); m && f.hasFileExtension ("swd;tracktionedit") && f.existsAsFile())
+            m->confirmDiscard ([m, f] { m->openProject (f); });
+    }
     void shutdown() override { splash.reset(); window.reset(); Logger::writeToLog ("quit"); Logger::setCurrentLogger (nullptr); }
     std::unique_ptr<FileLogger> logger;
 

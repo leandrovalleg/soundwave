@@ -75,6 +75,24 @@ inline float numberWidth(const juce::String& s, const juce::Font& f)
     return w;
 }
 // Draws s with its left edge at x and the digits vertically centred on centreY.
+// Soft glow for accent strokes: a few wider, faint passes under the line (no blur, cheap)
+inline void strokeGlow(juce::Graphics& g, const juce::Path& p, juce::Colour c, float width)
+{
+    for (auto [extra, a] : { std::pair { 9.0f, 0.07f }, { 5.0f, 0.14f }, { 2.5f, 0.24f } })
+    {
+        g.setColour(c.withAlpha(a));
+        g.strokePath(p, juce::PathStrokeType(width + extra, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    g.setColour(c);
+    g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+inline void fillGlow(juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour c)
+{
+    for (auto [grow, a] : { std::pair { 7.0f, 0.06f }, { 4.0f, 0.12f }, { 2.0f, 0.2f } })
+    { g.setColour(c.withAlpha(a)); g.fillRoundedRectangle(r.expanded(grow), radius + grow); }
+    g.setColour(c); g.fillRoundedRectangle(r, radius);
+}
+
 inline void drawNumber(juce::Graphics& g, const juce::String& s, const juce::Font& f, float x, float centreY)
 {
     g.setFont(f);
@@ -202,8 +220,8 @@ struct LookAndFeel : juce::LookAndFeel_V4
         {
             juce::Path arc;
             arc.addCentredArc(c.x, c.y, r, r, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
-            g.setColour(ink);
-            g.strokePath(arc, juce::PathStrokeType(stroke::value, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            if (hot) strokeGlow(g, arc, ink, stroke::value);   // the accent glows while you touch the knob
+            else { g.setColour(ink); g.strokePath(arc, juce::PathStrokeType(stroke::value, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
         }
 
         // face: white disc with hairline, dot indicator
@@ -263,6 +281,11 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto fill = on ? (b.getProperties()["swAccent"] ? colour::accent : colour::text)
                        : (down ? colour::line : over ? colour::subtle : colour::card);
         g.setColour(fill); g.fillRoundedRectangle(r, rad);
+        if (on && fill == colour::accent)   // lit accent button: brighter core, like a lamp
+        {
+            juce::ColourGradient gl(colour::accent.brighter(0.45f), r.getCentreX(), r.getCentreY(), colour::accent, r.getRight(), r.getCentreY(), true);
+            g.setGradientFill(gl); g.fillRoundedRectangle(r.reduced(1.0f), rad);
+        }
         if (!on) { g.setColour(colour::line); g.drawRoundedRectangle(r, rad, stroke::hair); }
     }
     juce::Font getTextButtonFont(juce::TextButton&, int h) override { return label(juce::jlimit(9.0f, 13.0f, h * 0.4f)); }
@@ -279,8 +302,8 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto r = b.getLocalBounds().toFloat();
         auto sw = juce::Rectangle<float>(r.getX() + 2, r.getCentreY() - 8, 30, 16);
         auto on = b.getToggleState();
-        g.setColour(on ? colour::accent : (over ? colour::subtle : colour::card));
-        g.fillRoundedRectangle(sw, 8);
+        if (on) fillGlow(g, sw, 8, colour::accent);   // switched on: the red glows
+        else { g.setColour(over ? colour::subtle : colour::card); g.fillRoundedRectangle(sw, 8); }
         if (!on) { g.setColour(colour::line); g.drawRoundedRectangle(sw.reduced(0.5f), 8, stroke::hair); }
         auto k = juce::Rectangle<float>(12, 12).withCentre({ on ? sw.getRight() - 8 : sw.getX() + 8, sw.getCentreY() });
         g.setColour(on ? colour::card : colour::text); g.fillEllipse(k);
