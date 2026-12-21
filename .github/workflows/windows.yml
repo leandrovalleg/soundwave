@@ -166,7 +166,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(ls windows/*.exe mac-*/*.dmg docs/SoundWave-Manual.pdf 2>/dev/null || true)
+          # keep the previous installer for any platform whose build didn't finish this time (e.g. no Mac runner free)
+          mkdir -p old && gh release download latest -D old -R "$GITHUB_REPOSITORY" || true
+          files=""
+          for want in SoundWave-Setup.exe SoundWave-Mac-AppleSilicon.dmg SoundWave-Mac-Intel.dmg; do
+            f=$(ls windows/$want mac-*/$want 2>/dev/null | head -1)
+            [ -z "$f" ] && [ -f "old/$want" ] && f="old/$want" && echo "keeping previous $want"
+            [ -n "$f" ] && files="$files $f"
+          done
+          files="$files docs/SoundWave-Manual.pdf"
           gh release delete latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create latest $files --prerelease -R "$GITHUB_REPOSITORY" \
             --title "SoundWave (última versión)" \
