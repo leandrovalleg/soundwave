@@ -4099,6 +4099,137 @@ struct AppLook : sw::LookAndFeel
 static const char* swVersionName = "BETA 0.9";
 
 // Guided tour: dims the window, cuts a hole around the real control and explains it. First launch + AYUDA > Tour.
+// What's new: slides shown once, the first time a new version opens (AYUDA > Novedades shows them again)
+struct WhatsNew : Component, Timer
+{
+    struct Slide { String label, title, lead; StringArray items; StringArray art; int look; };   // look: 0 grey, 1 red, 2 black
+    std::vector<Slide> slides;
+    int index = 0; float t = 0;
+    Pill skip { "SALTAR" }, back { "ATRAS" }, next { "SIGUIENTE" };
+    std::function<void()> onDone;
+
+    WhatsNew()
+    {
+        auto u = [] (const char* x) { return String::fromUTF8 (x); };
+        slides = {
+            { u ("NOVEDADES"), u ("BETA 0.9"), u ("La versión más grande hasta ahora, hecha con lo que nos habéis contado los beta testers. Esto es lo nuevo:"),
+              { u ("Automatización: como en Ableton"), u ("Proyectos .swd: guardan todo"), u ("PULSE: caja de ritmos nueva, y un LFO para todo"),
+                u ("Teclado del ordenador: tócalo como un piano"), u ("Temas: colores de pista y grupos"), u ("Arreglos: un montón") },
+              { ".www.....www.", "w...w...w...w", "w..ww...w...w", "w.w.w....wwww", "ww..w.......w", "w...w......w.", ".www...k..ww." }, 1 },
+            { u ("01 · AUTOMATIZACIÓN"), u ("DIBUJA EL MOVIMIENTO"), u ("Cada pista puede cambiar cualquier knob a lo largo de la canción."),
+              { u ("A o AUTO: aparece la curva sobre cada pista"), u ("Clic en la línea: pones un punto y lo arrastras. Alt curva el tramo, Cmd dibuja a lápiz"),
+                u ("Etiqueta roja: elige el parámetro (volumen, pan, envíos o cualquier knob)"), u ("● ARM: graba lo que mueves mientras suena") },
+              { "....11..........", "...1..1.......1.", "..r....1.....1..", ".1......1...1...", "1........r.1....", ".........11.....", "gggggggggggggggg" }, 0 },
+            { u ("02 · PROYECTOS"), u ("GUARDA EN .SWD"), u ("Tus canciones ya son proyectos de verdad."),
+              { u ("Cmd+S: guarda (la primera vez te pide nombre)"), u ("Carpeta del proyecto: tu .swd y una carpeta Samples con todos los sonidos"),
+                u ("Doble clic en un .swd: se abre en SoundWave"), u ("Al salir con cambios: te pregunta si guardar") },
+              { "111......", "1..111111", "1.......1", "1..rrr..1", "1..r.r..1", "1..rrr..1", "1.......1", "111111111" }, 0 },
+            { u ("03 · TOCAR Y COMPONER"), u ("TU TECLADO ES UN PIANO"), u ("Prueba sonidos sin teclado MIDI y edita notas más rápido."),
+              { u ("M: el teclado del ordenador es un piano (A W S E D F…, Z/X octava)"), u ("OÍR: en el piano roll suena cada nota al pulsarla"),
+                u ("Varias notas: selecciona, mueve, copia, corta y pega; flechas para moverlas"), u ("Loops: estira un clip MIDI por la derecha y se repite") },
+              { "w.w.w.w.w.w.w", "w.w.w.w.w.w.w", "wkwkwwwkwkwkw", "wkwkwwwkwkwkw", "w.w.w.w.w.w.w", ".............", "r.r.r..r.r..." }, 2 },
+            { u ("04 · SONIDO"), u ("PULSE, LFO Y MÁS"), u ("Nuevos instrumentos y formas de mover el sonido."),
+              { u ("PULSE: caja de ritmos con 8 sonidos desde C1 (bombo, caja, palmas, hats…)"), u ("+ LFO: en el panel; clic derecho en un knob para modularlo"),
+                u ("TIDE: LFO con formas y destino libre, y ruido para baterías"), u ("Doble clic en un knob: escribe el valor exacto") },
+              { "1111.1111", "1rr1.1..1", "1rr1.1..1", "1111.1111", ".........", "1111.1111", "1..1.1rr1", "1..1.1rr1", "1111.1111" }, 0 },
+            { u ("05 · TU ESPACIO"), u ("A TU MANERA"), u ("Organiza el proyecto y elige cómo se ve."),
+              { u ("VER > Tema: Claro, Oscuro y tres temas inspirados en los EVA"), u ("Clic derecho en una pista: color, duplicar o enviar a un grupo"),
+                u ("Compás libre: escribe 17/4 si quieres"), u ("Metrónomo: marca el 1 de cada compás") },
+              { "rrr.111.ggg", "rrr.111.ggg", "rrr.111.ggg", "...........", "111.rrr.ggg", "111.rrr.ggg", "111.rrr.ggg" }, 0 },
+            { u ("06 · ARREGLOS"), u ("MÁS FINO"), u ("Lo que os molestaba, corregido:"),
+              { u ("Cmd+, abre los ajustes; Cmd+D duplica una zona seleccionada"), u ("Arrastrar: plugins al panel y clips a otra pista; los clips ya no se apilan"),
+                u ("Notas: ya no se solapan y las que quedan fuera de un clip no se ven"), u ("Reverse visible: onda al revés y etiqueta REV. Buscador: \"chorus\" encuentra SWIRL") },
+              { ".......r", "......r.", ".....r..", "r...r...", ".r.r....", "..r....." }, 0 } };
+        back.setButtonText (String::fromUTF8 ("ATRÁS"));
+        for (auto* b : { &skip, &back, &next }) addAndMakeVisible (b);
+        skip.onClick = [this] { finish(); };
+        back.onClick = [this] { go (index - 1); };
+        next.onClick = [this] { if (index + 1 < (int) slides.size()) go (index + 1); else finish(); };
+        next.setToggleState (true, dontSendNotification);   // drawn as the black main button
+        setWantsKeyboardFocus (true);
+    }
+    void start() { setVisible (true); toFront (true); go (0); grabKeyboardFocus(); }
+    void finish() { stopTimer(); setVisible (false); if (onDone) onDone(); }
+    void go (int i)
+    {
+        index = jlimit (0, (int) slides.size() - 1, i); t = 0;
+        back.setVisible (index > 0);
+        next.setButtonText (index + 1 == (int) slides.size() ? String::fromUTF8 ("A HACER MÚSICA") : String ("SIGUIENTE"));
+        startTimerHz (60); resized(); repaint();
+    }
+    void timerCallback() override { t = jmin (1.0f, t + 0.035f); repaint(); if (t >= 1) stopTimer(); }
+    Rectangle<int> card() const { const float k = jmin (1.0f, (getWidth() - 40) / 1000.0f, (getHeight() - 40) / 600.0f); return getLocalBounds().withSizeKeepingCentre ((int) (1000 * k), (int) (600 * k)); }
+    void paint (Graphics& g) override
+    {
+        g.fillAll (Colour (0xff0d0d0d).withAlpha (0.62f));
+        auto& sl = slides[(size_t) index];
+        const float e = 1.0f - std::pow (1.0f - t, 3.0f);
+        auto c = card().toFloat().translated (0, (1 - e) * 12);
+        g.setColour (Colours::black.withAlpha (0.3f * e)); g.fillRoundedRectangle (c.translated (0, 14), 28);
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (c, 28);
+        // left: the dot drawing, revealed dot by dot
+        auto art = c.withWidth (c.getWidth() * 0.44f);
+        const Colour panel = sl.look == 1 ? sw::colour::accent : sl.look == 2 ? Colour (0xff141414) : sw::colour::subtle;
+        { Path p; p.addRoundedRectangle (art.getX(), art.getY(), art.getWidth(), art.getHeight(), 28, 28, true, false, true, false); g.setColour (panel); g.fillPath (p); }
+        g.setColour (sl.look ? Colours::white.withAlpha (0.6f) : sw::colour::text2); g.setFont (sw::label (9.0f));
+        g.drawText (String ("SOUNDWAVE · ") + swVersionName, art.reduced (26, 22).removeFromTop (14).toNearestInt(), Justification::topLeft);
+        const int rows = sl.art.size(), cols = sl.art[0].length();
+        const float cell = jmin ((art.getWidth() - 80) / cols, (art.getHeight() - 120) / rows);
+        const float ox = art.getCentreX() - cols * cell / 2, oy = art.getCentreY() - rows * cell / 2;
+        int n = 0, total = 0; for (auto& r : sl.art) total += r.retainCharacters ("1rgwk").length();
+        for (int y = 0; y < rows; ++y)
+            for (int x = 0; x < cols; ++x)
+            {
+                const auto ch = sl.art[y][x];
+                if (ch == '.') continue;
+                if (n++ > (int) (e * (total + 4))) continue;   // appear in reading order
+                g.setColour (ch == 'r' ? sw::colour::accent : ch == 'g' ? Colour (0xffd6d6d6) : ch == 'w' ? Colours::white : ch == 'k' ? Colour (0xff111111) : sw::colour::text);
+                g.fillRoundedRectangle (ox + x * cell + 1, oy + y * cell + 1, cell - 3, cell - 3, cell * 0.28f);
+            }
+        // right: text
+        auto r = c.withTrimmedLeft (art.getWidth()).reduced (c.getWidth() * 0.048f, c.getHeight() * 0.07f);
+        auto top = r.removeFromTop (14);
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f)); g.drawText (sl.label, top, Justification::centredLeft);
+        for (int i = 0; i < (int) slides.size(); ++i)
+        {
+            g.setColour (i == index ? sw::colour::accent : i < index ? sw::colour::text : sw::colour::line);
+            g.fillRoundedRectangle (top.getRight() - (slides.size() - i) * 14.0f, top.getCentreY() - 3.5f, 9, 7, 2);
+        }
+        r.removeFromTop (22);
+        g.setColour (sw::colour::text); g.setFont (sw::display (40.0f));
+        g.drawFittedText (sl.title, r.removeFromTop (88).toNearestInt(), Justification::topLeft, 2, 1.0f);
+        g.setColour (sw::colour::text2); g.setFont (sw::mono (14.5f));
+        g.drawFittedText (sl.lead, r.removeFromTop (50).toNearestInt(), Justification::topLeft, 2, 1.0f);
+        r.removeFromTop (10);
+        for (auto& it : sl.items)
+        {
+            auto row = r.removeFromTop (44);
+            g.setColour (sw::colour::accent); g.fillRoundedRectangle (row.getX(), row.getY() + 6, 7, 7, 2);
+            AttributedString a; a.setWordWrap (AttributedString::byWord);
+            const auto head = it.upToFirstOccurrenceOf (":", true, false), rest = it.fromFirstOccurrenceOf (":", false, false);
+            if (rest.isNotEmpty()) { a.append (head, sw::mono (14.0f, true), sw::colour::text); a.append (rest, sw::mono (14.0f), sw::colour::text); }
+            else a.append (it, sw::mono (14.0f), sw::colour::text);
+            a.draw (g, row.withTrimmedLeft (20));
+        }
+    }
+    void resized() override
+    {
+        auto c = card(); auto r = c.withTrimmedLeft ((int) (c.getWidth() * 0.44f)).reduced ((int) (c.getWidth() * 0.048f), (int) (c.getHeight() * 0.07f));
+        auto b = r.removeFromBottom (38);
+        skip.setBounds (b.removeFromLeft (90));
+        next.setBounds (b.removeFromRight (index + 1 == (int) slides.size() ? 170 : 130)); b.removeFromRight (8);
+        back.setBounds (b.removeFromRight (100));
+    }
+    void mouseDown (const MouseEvent&) override {}
+    bool keyPressed (const KeyPress& k) override
+    {
+        if (k == KeyPress::escapeKey) finish();
+        else if (k == KeyPress::rightKey || k == KeyPress::returnKey) next.triggerClick();
+        else if (k == KeyPress::leftKey && index > 0) go (index - 1);
+        return true;
+    }
+};
+
 struct Tour : Component, Timer
 {
     struct Step { String title, body; std::function<Rectangle<int>()> target; std::function<void()> before; DotButton::Glyph glyph = DotButton::none; };
@@ -4334,7 +4465,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     { PopupMenu themes;
                       for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
                       m.addSubMenu ("Tema", themes); } break;
-            case 5: item (52, "Tour de bienvenida", ""); item (50, "Atajos de teclado", ""); item (51, "Acerca de SoundWave", ""); break;
+            case 5: item (53, "Novedades de esta versión", ""); item (52, "Tour de bienvenida", ""); item (50, "Atajos de teclado", ""); item (51, "Acerca de SoundWave", ""); break;
             default: break;
         }
         return m;
@@ -4360,6 +4491,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 13: session.duplicateSelected(); break;
             case 14: deleteSelected(); break;
             case 52: tour.start(); break;
+            case 53: whatsNew.start(); break;
             case 35: kbdMidi = ! kbdMidi; allNotesOff(); break;
             case 36: timeline.setAutoMode (! timeline.autoMode); break;
             case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
@@ -4572,9 +4704,11 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         timeline.setBounds (r); gridView.setBounds (r);   // GRID scrolls up/down when the window is short
         grid.setSize (r.getWidth() - (grid.neededHeight() > r.getHeight() ? gridView.getScrollBarThickness() : 0), jmax (r.getHeight(), grid.neededHeight()));
         tour.setBounds (getLocalBounds()); tour.resized();
+        whatsNew.setBounds (getLocalBounds()); whatsNew.resized();
     }
 
     Tour tour;
+    WhatsNew whatsNew;
     void setupTour()
     {
         auto area = [this] (Component& c) { return c.isShowing() ? getLocalArea (&c, c.getLocalBounds()) : Rectangle<int>(); };
@@ -4602,8 +4736,18 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
               [=, this] { return area (top.exportBtn); }, {}, DotButton::exportUp } };
         addChildComponent (tour);
         tour.onDone = [] { settings().setValue ("tourDone", true); };
-        if (! settings().getBoolValue ("tourDone") && ! JUCEApplication::getCommandLineParameters().contains ("test"))
-            Timer::callAfterDelay (2200, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->tour.start(); });
+        addChildComponent (whatsNew);
+        // first open of a new version: what's new, once; then (first install only) the tour
+        const bool testing = JUCEApplication::getCommandLineParameters().contains ("test");
+        const bool showNotes = settings().getValue ("seenNotes") != swVersionName && ! testing;
+        const bool showTour = ! settings().getBoolValue ("tourDone") && ! testing;
+        whatsNew.onDone = [this, showTour]
+        {
+            settings().setValue ("seenNotes", swVersionName);
+            if (showTour && ! settings().getBoolValue ("tourDone")) tour.start();
+        };
+        if (showNotes) Timer::callAfterDelay (2200, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->whatsNew.start(); });
+        else if (showTour) Timer::callAfterDelay (2200, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->tour.start(); });
     }
 
     // drag the bar between the arrangement and the bottom panel to resize it
