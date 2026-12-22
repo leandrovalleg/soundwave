@@ -36,14 +36,14 @@ circ(-35, CY, 16.5, "#2a2b2e"); circ(-35, CY, 15.5, "url(#mknob)", 'filter="url(
 for k in range(24):
     a_ = 2 * math.pi * k / 24; line(-35 + math.cos(a_) * 13.5, CY + math.sin(a_) * 13.5, -35 + math.cos(a_) * 15.5, CY + math.sin(a_) * 15.5, "#3f2b8f", 0.6)
 circ(-35, CY, 3, "#d9d9d6"); line(-35, CY + 4.5, -35, CY + 12, "#fff", 2.4)
-t("RATE", 0, CY - 1, 2.1); t("TAPE", 0, CY + 3, 1.6, fill="#888")
+t("< RATE", -10, CY - 0.8, 2.1)
 circ(35, CY, 16.5, "url(#roll)", 'filter="url(#sh)"'); circ(35, CY, 4, "#bdbdb9"); circ(35, CY, 1.3, "#888")
 # ---- controls ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 for i, (l, c, v, n_) in enumerate((("DEPTH", "#e3e3e0", 0.5, N("0", "", "100")), ("DELAY", "#e3e3e0", 0.3, N("5", "", "30")), ("FEEDBK", "#0d0d0f", 0.2, N("0", "", "90")))):
     knob(-42 + i * 42, -18, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 knob(-42, -49, "#0d0d0f", "#fff", "MIX", 0.5, N("0", "", "100"))
-rr(-24, -53.5, 22, -44.5, 1.4, "#120f0e"); t("RATE 0.8 HZ", -1, -50.1, 2.4, fill=BRAND_RED, **DOT)
+rr(-24, -53.5, 22, -44.5, 1.4, "#120f0e"); t("RATE 0.8 HZ", -1, -49.6, 2.4, fill=BRAND_RED, **DOT)
 BX, BY = 44, -49
 circ(BX, BY, 7.6, "url(#frostV)", 'filter="url(#sh)"')
 for k in range(11): a_ = k * 0.62; r_ = 0.8 + k * 0.33; circ(BX + math.cos(a_) * r_, BY + math.sin(a_) * r_, 0.38, "#fff", 'filter="url(#glow)"')
