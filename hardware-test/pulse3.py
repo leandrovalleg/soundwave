@@ -223,10 +223,19 @@ for j, (lbl, ang) in enumerate(zip(["TUNE", "DECAY", "TONE", "LEVEL"], [-40, 70,
     text(lbl, kx, ky - 11.2, TOPZ + 0.01, 2.2, INK)
 
 # ================= transport buttons =================
-for k, (lbl, m) in enumerate((("PLAY", plast("bred", RED)), ("STOP", plast("bdark", (0.03, 0.03, 0.033))))):
+# frosted translucent pads (MIDI-controller style) with a backlit symbol inside
+def frost(name, tint): return micro(mat(name, tint, rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
+SYM_OFF = mat("symoff", (0.75, 0.75, 0.75), rough=0.6)
+TRI = [(-2.0, -2.4), (2.6, 0.0), (-2.0, 2.4)]
+SQR = [(-2.1, -2.1), (2.1, -2.1), (2.1, 2.1), (-2.1, 2.1)]
+BTN_MATS = []
+for k, (lbl, tint, sym) in enumerate((("PLAY", (1.0, 0.45, 0.42), TRI), ("STOP", (0.62, 0.63, 0.66), SQR))):
     by = -21 - k * 21
+    m = frost("btn%d" % k, tint); BTN_MATS.append(m)
     cutter(rrect(12.2, 12.2, 2.2), 84, by)
     prism("btn", rrect(11.5, 11.5, 1.9), T - 2, T + 1.6, [m], 84, by, chamfer=0.8, cseg=3)
+    prism("btnsym", sym, T - 0.6, T - 0.3, [SYM_OFF], 84, by, smooth=False)
+    prism("btnbase", rrect(11.3, 11.3, 1.8), T - 2.3, T - 2.1, [mat("diff", (0.9, 0.9, 0.9), rough=0.7)], 84, by)
     text(lbl, 84, by - 8.7, TOPZ + 0.01, 2.2, INK)
 prism("runled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R], 90, -11.5, smooth=False)
 text("RUN", 88, -11.5, TOPZ + 0.01, 2.0, INK, al="RIGHT")
@@ -236,7 +245,7 @@ WX, WY, WR = W / 2 - 5, -2.5, 12
 cutter(rrect(7.4, 26.5, 1.5), WX, WY, z0=-5, z1=40)
 fcut = frame.modifiers.new("slot", "BOOLEAN"); fcut.object = CUT.objects[-1]; fcut.solver = "EXACT"
 frame.modifiers.move(len(frame.modifiers) - 1, 0)
-wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [plast("wred", RED)], chamfer=0.4)
+wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("wal", (0.82, 0.82, 0.82), 0.3)], chamfer=0.4)
 wh.rotation_euler = (0, math.radians(90), 0); wh.location = (WX * U, WY * U, (T - 9) * U)
 prism("wslotfloor", rrect(7.2, 26, 1.4), 2, 2.1, [GASKET], WX, WY)
 text("VOL", WX, WY + 15.5, TOPZ + 0.01, 2.0, INK)
@@ -325,8 +334,14 @@ elif SHOT.startswith("layer"):
         if n.startswith(("led", "runled")) and not n.startswith("ledboard") and o.type == "MESH":
             o.hide_render = True  # every hole identical; the plugin lights them
         if n.startswith(("ind", "t_120.0", "t_VOICE")): o.hide_render = True
+        if SHOT == "layer_lit" and n.startswith("btnsym"):
+            o.data.materials.clear(); o.data.materials.append(mat("symon", (1, 1, 1), emit=(1, 0.95, 0.9), es=30))
         if SHOT == "layer_pressed" and n.startswith(("pad", "btn")) and not n.startswith("padx"):
             o.location.z -= 1.2 * U
+if SHOT == "layer_lit":
+    for k, m in enumerate(BTN_MATS):
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Emission Color"].default_value = (1, 0.12, 0.08, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 1.5
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8

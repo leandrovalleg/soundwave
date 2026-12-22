@@ -56,6 +56,7 @@ struct HWEditor : juce::AudioProcessorEditor, juce::Timer
     PulseHW& p;
     juce::Image bg = juce::ImageCache::getFromMemory(HWImages::layer_bg_png, HWImages::layer_bg_pngSize);
     juce::Image down = juce::ImageCache::getFromMemory(HWImages::layer_pressed_png, HWImages::layer_pressed_pngSize);
+    juce::Image lit = juce::ImageCache::getFromMemory(HWImages::layer_lit_png, HWImages::layer_lit_pngSize);
     int voice = 0, pressedPad = -1, pressedBtn = -1, dragKnob = -1; bool dragWheel = false;
     float dragStartVal = 0, dragY = 0; double focusUntil = 0; juce::String readout;
     float meters[8] {};
@@ -67,9 +68,9 @@ struct HWEditor : juce::AudioProcessorEditor, juce::Timer
     juce::RangedAudioParameter* gain() { return p.state.getParameter("gain"); }
     static double now() { return juce::Time::getMillisecondCounterHiRes() / 1000.0; }
 
-    void layer(juce::Graphics& g, juce::Rectangle<float> r)   // copy a region of the "pressed" render
+    void layer(juce::Graphics& g, juce::Rectangle<float> r, const juce::Image* src = nullptr)   // copy a region of another render
     {
-        g.drawImage(down, (int) r.getX(), (int) r.getY(), (int) r.getWidth(), (int) r.getHeight(),
+        g.drawImage(src ? *src : down, (int) r.getX(), (int) r.getY(), (int) r.getWidth(), (int) r.getHeight(),
                     (int) (r.getX() * 2), (int) (r.getY() * 2), (int) (r.getWidth() * 2), (int) (r.getHeight() * 2));
     }
     void led(juce::Graphics& g, juce::Point<float> c, juce::Colour col, float a = 1)
@@ -86,8 +87,10 @@ struct HWEditor : juce::AudioProcessorEditor, juce::Timer
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(bg, getLocalBounds().toFloat());
         if (pressedPad >= 0) layer(g, juce::Rectangle<float>(17.5f * hw::K, 17.5f * hw::K).withCentre(hw::pad(pressedPad)));
+        // translucent PLAY/STOP: the lit one shows the transport state, pressed overrides
+        const int litBtn = p.playing ? 0 : 1;
+        layer(g, juce::Rectangle<float>(13 * hw::K, 13 * hw::K).withCentre(hw::button(litBtn)), &lit);
         if (pressedBtn >= 0) layer(g, juce::Rectangle<float>(13 * hw::K, 13 * hw::K).withCentre(hw::button(pressedBtn)));
-        if (p.playing) layer(g, juce::Rectangle<float>(13 * hw::K, 13 * hw::K).withCentre(hw::button(0)));   // PLAY latches down
 
         const auto red = juce::Colour(255, 48, 28), white = juce::Colour(255, 240, 222);
         // ---- grille LEDs ----

@@ -5,7 +5,7 @@ add_subdirectory(${ROOT}/JUCE juce)
 
 juce_add_binary_data(SWFonts SOURCES ${ROOT}/fonts/Doto.ttf ${ROOT}/fonts/SpaceMono-Regular.ttf ${ROOT}/fonts/SpaceMono-Bold.ttf)
 juce_add_binary_data(HWImages HEADER_NAME HWImages.h NAMESPACE HWImages
-  SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../out/layer_bg.png ${CMAKE_CURRENT_SOURCE_DIR}/../out/layer_pressed.png)
+  SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../out/layer_bg.png ${CMAKE_CURRENT_SOURCE_DIR}/../out/layer_pressed.png ${CMAKE_CURRENT_SOURCE_DIR}/../out/layer_lit.png)
 
 set(FORMATS VST3 Standalone)
 if (APPLE)
