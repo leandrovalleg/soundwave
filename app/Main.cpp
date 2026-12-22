@@ -745,7 +745,7 @@ struct Session
         sp.setSoundOpenEnded (i, true);   // one-shot: the whole sample plays, however short the note
     }
 
-    // ---- audio quantise: find the hits in the file, then warp markers pull each hit onto the grid (the audio stretches, no cuts)
+    // ---- hits in an audio file (used by CUANTIZAR and A KIT)
     static Array<double> detectOnsets (const File& f)   // seconds into the file
     {
         AudioFormatManager fm; fm.registerBasicFormats();
@@ -765,6 +765,42 @@ struct Session
     }
     // cuts the clip just before each hit and moves every slice so its hit lands on the grid (short fades hide the cuts).
     // ponytail: assumes the clip plays at speed 1 (no WARP to tempo); warp markers would keep it in one piece
+    // A KIT: a new KIT track gets one pad per hit (same file, each pad plays its slice) plus a MIDI clip that plays them in time;
+    // the audio clip is removed. ponytail: up to 16 slices, one per pad note from C1
+    int sliceToKit (te::AudioClipBase& c)
+    {
+        auto* w = dynamic_cast<te::WaveAudioClip*> (&c); if (! w || c.getClipSlot()) return 0;
+        if (c.getAutoTempo() || std::abs (c.getSpeedRatio() - 1.0) > 1e-6) return -1;
+        const auto f = w->getOriginalFile();
+        const auto pos = c.getPosition();
+        const double off = pos.getOffset().inSeconds(), len = pos.getLength().inSeconds();
+        Array<double> cuts;
+        for (double t : detectOnsets (f)) if (t >= off - 0.01 && t < off + len - 0.02) cuts.add (jmax (off, t));
+        if (cuts.isEmpty()) return 0;
+        if (cuts[0] > off + 0.05) cuts.insert (0, off);   // the bit before the first hit is a slice too
+        while (cuts.size() > 16) cuts.removeLast();
+        auto* kit = addKit(); auto* sp = samplerOf (*kit); if (! sp) return 0;
+        auto& ts = edit->tempoSequence;
+        auto mc = te::insertMIDIClip (*kit, c.getName() + " KIT", pos.time);
+        const auto clipBeat0 = ts.toBeats (pos.getStart());
+        for (int i = 0; i < cuts.size(); ++i)
+        {
+            const double a = cuts[i], b = i + 1 < cuts.size() ? cuts[i + 1] : off + len;
+            if (sp->addSound (f.getFullPathName(), "SLICE " + String (i + 1), a, b - a, 0.0f).isNotEmpty()) continue;
+            const int note = padNote0 + i, si = sp->getNumSounds() - 1;
+            sp->setSoundParams (si, note, note, note);
+            sp->setSoundOpenEnded (si, true);
+            if (mc)
+            {
+                const auto t0 = pos.getStart() + te::TimeDuration::fromSeconds (a - off), t1 = pos.getStart() + te::TimeDuration::fromSeconds (b - off);
+                mc->getSequence().addNote (note, te::BeatPosition() + (ts.toBeats (t0) - clipBeat0), ts.toBeats (t1) - ts.toBeats (t0), 100, 0, &edit->getUndoManager());
+            }
+        }
+        c.removeFromParent();   // the KIT plays it now (the engine ignores clip mute); Ctrl+Z brings it back
+        changed();
+        return cuts.size();
+    }
+
     int quantiseAudio (te::AudioClipBase& c, double stepBeats)
     {
         auto* w = dynamic_cast<te::WaveAudioClip*> (&c); auto* ct = dynamic_cast<te::ClipTrack*> (c.getTrack());
@@ -3615,6 +3651,15 @@ struct AudioClipEditor : Component, ChangeListener
             session.changed();
         };
         addAndMakeVisible (quant);
+        toKit.setTooltip (String::fromUTF8 ("Trocea el audio por golpes: crea un KIT con un trozo en cada pad y un clip MIDI que lo toca igual (el clip de audio se quita; Ctrl+Z lo recupera)"));
+        toKit.onClick = [this]
+        {
+            if (! clip) return;
+            const int n = session.sliceToKit (*clip);
+            if (n < 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "A KIT", String::fromUTF8 ("Quita WARP y deja la velocidad en 1x para trocear este clip."));
+            if (n == 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "A KIT", String::fromUTF8 ("No he encontrado golpes claros en este clip."));
+        };
+        addAndMakeVisible (toKit);
         speed.addItemList ({ "SPEED 0.25x", "SPEED 0.5x", "SPEED 0.75x", "SPEED 1x", "SPEED 1.5x", "SPEED 2x" }, 1);
         speed.setSelectedId (4, dontSendNotification);
         speed.onChange = [this] { applySpeed(); };
@@ -3738,7 +3783,7 @@ struct AudioClipEditor : Component, ChangeListener
         auto a = row(); warp.setBounds (a.removeFromLeft (70)); a.removeFromLeft (4); reverse.setBounds (a.removeFromLeft (84)); a.removeFromLeft (4); loop.setBounds (a.removeFromLeft (64));
         { auto a2 = row(); stretch.setBounds (a2.removeFromLeft (170)); a2.removeFromLeft (6); speed.setBounds (a2.removeFromLeft (130)); }
         labels[5]->setBounds (r.removeFromTop (16));
-        auto c = row(); chopGrid.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); chop.setBounds (c.removeFromLeft (80)); c.removeFromLeft (6); quant.setBounds (c.removeFromLeft (100));
+        auto c = row(); chopGrid.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); chop.setBounds (c.removeFromLeft (80)); c.removeFromLeft (6); quant.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); toKit.setBounds (c.removeFromLeft (80));
     }
 
     Session& session;
@@ -3747,7 +3792,7 @@ struct AudioClipEditor : Component, ChangeListener
     AudioThumbnailCache cache { 8 };
     AudioThumbnail thumb;
     Slider transpose, detune, gain, fadeIn, fadeOut;
-    Pill warp { "WARP" }, reverse { "REVERSE" }, loop { "LOOP" }, chop { "CHOP" }, quant { "CUANTIZAR" };
+    Pill warp { "WARP" }, reverse { "REVERSE" }, loop { "LOOP" }, chop { "CHOP" }, quant { "CUANTIZAR" }, toKit { "A KIT" };
     ComboBox stretch, chopGrid, speed;
     OwnedArray<Label> labels, values;
     bool loading = false;
@@ -4410,7 +4455,8 @@ static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o
         for (auto t : te::getAudioTracks (edit)) if ((int) t->state.getProperty ("swReturn", -1) >= 0) set.addIfNotAlreadyThere (t);
         p.tracksToDo = te::toBitSet (set);
     }
-    p.destFile = dest;
+    TemporaryFile tmp (dest);   // the renderer won't overwrite an existing file: render beside it, then swap
+    p.destFile = tmp.getFile();
     p.audioFormat = o.wav ? (AudioFormat*) &wavFormat : (AudioFormat*) &lame();
     p.bitDepth = o.wav ? o.bitDepth : 16;
     p.sampleRateForAudio = o.wav ? o.sampleRate : jmin (48000.0, o.sampleRate);
@@ -4435,7 +4481,7 @@ static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o
     }
     tc.stop (false, false);
     // ponytail: renders on the message thread (UI waits); move to a background job if songs get long
-    return te::Renderer::renderToFile ("Exportar", p).existsAsFile();
+    return te::Renderer::renderToFile ("Exportar", p).existsAsFile() && tmp.overwriteTargetFileWithTemporary();
 }
 
 // MIDI file of every MIDI track (one MIDI track each, 960 ticks per beat, tempo map included)
@@ -6279,9 +6325,41 @@ struct SoundWaveApp : JUCEApplication
                 String got; bool on = heard.size() >= 4;
                 const double want[] { 0.5, 1.0, 1.5, 2.0 };
                 for (int i = 0; i < heard.size(); ++i) { got << String (heard[i], 3) << " "; if (i < 4) on &= std::abs (heard[i] - want[i]) < 0.03; }
-                f.deleteFile(); clicks.deleteFile();
+                f.deleteFile();
                 std::cout << (on ? "OK   " : "FAIL ") << "audio quantise markers=" << n << " hits at " << got << std::endl;
                 ok &= on;
+                // A KIT: the same clicks sliced to a KIT; the audio clip is removed, the KIT's MIDI plays them back at the same times
+                Session s9; s9.edit->ensureNumberOfAudioTracks (1);
+                auto t9 = te::getAudioTracks (*s9.edit)[0];
+                s9.addAudioFile (*t9, clicks, {}, false);
+                const int slices = s9.sliceToKit (*dynamic_cast<te::AudioClipBase*> (t9->getClips()[0]));
+                auto f9 = dir.getChildFile ("selftest-k.wav");
+                renderEdit (*s9.edit, f9, o);
+                auto h9 = Session::detectOnsets (f9);
+                String got9; bool on9 = h9.size() == 4;
+                const double want9[] { 0.55, 1.05, 1.6, 2.2 };
+                for (int i = 0; i < h9.size(); ++i) { got9 << String (h9[i], 3) << " "; if (i < 4) on9 &= std::abs (h9[i] - want9[i]) < 0.03; }
+                const int audioLeft = t9->getClips().size(); on9 &= audioLeft == 0; got9 << "(audio clips left " << audioLeft << ")";
+                for (auto t : te::getAudioTracks (*s9.edit)) if (Session::samplerOf (*t)) t->setMute (true);   // muted KIT -> silent export
+                renderEdit (*s9.edit, f9, o);   // same file again: the export must replace it
+                const int heardMuted = Session::detectOnsets (f9).size(); on9 &= heardMuted == 0; got9 << " (kit muted: " << heardMuted << ")";
+                f9.deleteFile(); clicks.deleteFile();
+                std::cout << (on9 ? "OK   " : "FAIL ") << "slice to kit slices=" << slices << " hits at " << got9 << std::endl;
+                ok &= on9;
+            }
+            {   // a muted track stays silent in the export
+                Session s10; s10.edit->ensureNumberOfAudioTracks (1);
+                auto tr = te::getAudioTracks (*s10.edit)[0];
+                File kick; for (auto& f : wavs) if (f.getFileName().containsIgnoreCase ("KICK")) kick = f;
+                s10.addAudioFile (*tr, kick, {}, false);
+                tr->setMute (true);
+                auto f = dir.getChildFile ("selftest-m.wav"); ExportOptions o; o.wav = true; o.normalise = 0;
+                renderEdit (*s10.edit, f, o);
+                float peak = 0; AudioFormatManager fm; fm.registerBasicFormats();
+                if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f)); r) { Range<float> rg[2]; r->readMaxLevels (0, r->lengthInSamples, rg, 2); peak = jmax (rg[0].getEnd(), -rg[0].getStart()); }
+                f.deleteFile();
+                std::cout << (peak < 0.001f ? "OK   " : "FAIL ") << "muted track in export peak=" << peak << std::endl;
+                ok &= peak < 0.001f;
             }
             {   // takes & comping: a clip with 2 takes (PAD, KICK); bars 2.. play take 2 -> the clip is split and the right part plays KICK
                 Session s8; s8.edit->ensureNumberOfAudioTracks (1);
