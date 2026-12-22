@@ -1,136 +1,84 @@
-# ECHO v3 — wedge desk, two-tone plate, LED-slot faders, keycaps. Family colour: delay (cobalt).
-# Reuses pulse3.py's materials/helpers and studio. python echo3.py -- alu front|hero SAMPLES PCT
+# ECHO v4 — same body and components as PULSE (frame + glass, knob, 11.5 mm key, smoked window).
+# Only layout, body finish and family colour change. python echo3.py -- graphite front|hero SAMPLES PCT
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "echo3.py")))
 sys.path.insert(0, HERE)
 from colors import FAMILIES
 SRC = open(os.path.join(HERE, "pulse3.py")).read()
-exec(SRC[:SRC.index("# ================= body")])          # args, materials, rrect/prism/text helpers
+exec(SRC[:SRC.index("# ================= grille display")])     # args, materials, helpers, body
 
 def lin(h):
     h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 ACC = lin(FAMILIES["delay"][1])
-COB = plast("cobalt", ACC, 0.45)
-DARKP = plast("darkp", (0.025, 0.025, 0.028), 0.5)
-KEYW = plast("keyw", (0.86, 0.86, 0.84), 0.45)
-BLACKAL = anod("blackal", (0.012, 0.012, 0.014), 0.42)
-PLATE = micro(mat("plate", (0.72, 0.72, 0.73), metal=1, rough=0.36))
-LED_DIM = mat("leddim", (0.06, 0.008, 0.008), rough=0.3)
-INKW = mat("inkw", (0.8, 0.8, 0.78), rough=0.6)
+IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 
-W, H, R = 200, 124, 7
-FRONT, BACK = 16, 32                              # wedge heights (mm)
-TILT = math.atan((BACK - FRONT) / H)
-T = 0                                             # local top of the plate (assembly coords)
+# ---- shared components (identical geometry to PULSE) ----
+def knob(kx, ky, col, ind, lbl, ang):
+    cutter(circ(6.3, 64), kx, ky)
+    prism("seat", circ(6.25, 64), T - 2, T + 0.15, [CHROME], kx, ky, chamfer=0.15)
+    am = micro(mat("kn_" + lbl, col, rough=0.42, coat=0.15, coat_r=0.3), 900, 0.1, 0.04)
+    prism("skirt", knurl_pts(5.6, 0.22, 120), T + 0.15, T + 6.5, [am], kx, ky)
+    prism("cap", circ(5.25, 96), T + 6.5, T + 8.2, [am], kx, ky, chamfer=0.5, cseg=3)
+    i = prism("ind", [(-0.3, 1.4), (0.3, 1.4), (0.3, 4.3), (-0.3, 4.3)], T + 8.2, T + 8.23, [ind], kx, ky, smooth=False)
+    i.rotation_euler.z = -math.radians(ang)
+    for n in range(11):
+        tt = math.radians(-135 + 27 * n); L = 1.3 if n in (0, 5, 10) else 0.7; rr = 7.4
+        tk = prism("tick", [(-0.13, rr), (0.13, rr), (0.13, rr + L), (-0.13, rr + L)], TOPZ, TOPZ + 0.01, [INK], kx, ky, smooth=False)
+        tk.rotation_euler.z = -tt
+    text(lbl, kx, ky - 11.2, TOPZ + 0.01, 2.2, INK)
 
-# ---------------- wedge enclosure ----------------
-bm = bmesh.new()
-pts = rrect(W, H, R, 16)
-bot = [bm.verts.new((x * U, y * U, 0)) for x, y in pts]
-f = bm.faces.new(bot)
-ext = bmesh.ops.extrude_face_region(bm, geom=[f])
-bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, 60 * U))
-cut_z = (FRONT + BACK) / 2 - 1.6                  # plate sits on top of the cut
-n = Vector((0, -math.sin(TILT), math.cos(TILT)))
-r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cut_z * U), plane_no=n, clear_outer=True)
-bmesh.ops.holes_fill(bm, edges=[e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)])
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-me = bpy.data.meshes.new("body"); bm.to_mesh(me); bm.free()
-body = bpy.data.objects.new("body", me); bpy.context.collection.objects.link(body)
-me.materials.append(FRAME); me.materials.append(POLISH)
-for p in me.polygons: p.use_smooth = True
-bv = body.modifiers.new("ch", "BEVEL"); bv.width = 0.8 * U; bv.segments = 1; bv.limit_method = "ANGLE"; bv.angle_limit = math.radians(40); bv.harden_normals = True; bv.material = 1
-
-# ---------------- top assembly (built flat, then tilted) ----------------
-before = set(bpy.data.objects)
-prism("plate", rrect(W - 2.4, H - 2.4, R - 1.2, 16), -1.6, 0, [PLATE], chamfer=0.3, cseg=2)
-prism("gap", rrect(W - 2.0, H - 2.0, R - 1.0, 16), -1.75, -1.0, [GASKET])
-# black inset panel + cobalt pinstripe
-PX0, PX1, PY0, PY1 = -86, 46, -54, 41
-pcx, pcy = (PX0 + PX1) / 2, (PY0 + PY1) / 2
-prism("panel", rrect(PX1 - PX0, PY1 - PY0, 2.5), -0.6, 0.15, [BLACKAL], pcx, pcy, chamfer=0.25, cseg=2)
-prism("stripe", rrect(PX1 - PX0 - 0.6, 1.4, 0.3), 0.15, 0.18, [COB], pcx, PY1 - 0.7)
-# screws
-for sx, sy in ((-86, 56), (86, 56), (-86, -56), (86, -56)):
-    prism("screw", circ(1.8, 32), 0, 0.35, [CHROME], sx, sy, chamfer=0.2, cseg=2)
-    for rot in (0, 90):
-        c = prism("cross", [(-1.0, -0.18), (1.0, -0.18), (1.0, 0.18), (-1.0, 0.18)], 0.3, 0.37, [GASKET], sx, sy, smooth=False); c.rotation_euler.z = math.radians(rot)
-
-# rear rail: jacks + cobalt knurled filter knobs
-for k, lbl in enumerate(("IN", "OUT")):
-    jx = -70 + k * 14
-    prism("jnut", [(math.cos(math.pi * i / 3) * 3.4, math.sin(math.pi * i / 3) * 3.4) for i in range(6)], 0, 1.2, [CHROME], jx, 53, chamfer=0.25)
-    prism("jhole", circ(1.5, 32), 1.2, 1.25, [GASKET], jx, 53)
-    text(lbl, jx, 47.5, 0.01, 2.0, INK)
-for k, (lbl, ang) in enumerate((("LOW CUT", -50), ("HIGH CUT", 70))):
-    kx = 18 + k * 20
-    prism("kskirt", knurl_pts(4.3, 0.2, 90), 0, 6, [COB], kx, 53)
-    prism("kcap", circ(4.0, 64), 6, 7.2, [COB], kx, 53, chamfer=0.45, cseg=3)
-    ind = prism("kind", [(-0.3, 0.8), (0.3, 0.8), (0.3, 3.2), (-0.3, 3.2)], 7.2, 7.23, [INKW], kx, 53, smooth=False); ind.rotation_euler.z = -math.radians(ang)
-    for i in range(9):
-        tt = math.radians(-135 + 270 * i / 8)
-        tk = prism("tick", [(-0.12, 5.4), (0.12, 5.4), (0.12, 6.5), (-0.12, 6.5)], 0, 0.01, [INK], kx, 53, smooth=False); tk.rotation_euler.z = -tt
-    text(lbl, kx, 45.5, 0.01, 2.0, INK)
-
-# repeats LED strip on the panel
-text("REPEATS", -80, 34.5, 0.16, 1.9, INKW, al="LEFT")
-taps = {0: 1.0, 5: 0.6, 10: 0.36, 15: 0.2, 20: 0.11, 25: 0.06}
-for i in range(28):
-    lx = -56 + i * 3.6
-    m = mat("tap%d" % i, (0.05, 0, 0), emit=(1, 0.07, 0.04), es=40 * taps[i]) if i in taps else LED_DIM
-    prism("tapled", rrect(2.2, 1.6, 0.3, 3), 0.1, 0.25, [m], lx, 34.5, smooth=False)
-
-# keycaps with LEDs
-def keycap(x, y, m, legend, ink, led=None, w=10):
-    prism("keywell", rrect(w + 1.4, w + 1.4, 1.8), -0.5, 0.16, [GASKET], x, y)
-    prism("key", rrect(w, w, 1.6), 0.16, 5.0, [m], x, y, chamfer=1.2, cseg=4)
-    text(legend, x, y, 5.02, 1.9, ink)
+def key(x, y, m, lbl, legend=None, legend_m=None, led=None):
+    cutter(rrect(12.2, 12.2, 2.2), x, y)
+    prism("btn", rrect(11.5, 11.5, 1.9), T - 2, T + 1.6, [m], x, y, chamfer=0.8, cseg=3)
+    prism("btnbase", rrect(11.3, 11.3, 1.8), T - 2.3, T - 2.1, [mat("diff", (0.9, 0.9, 0.9), rough=0.7)], x, y)
+    if legend: text(legend, x, y, T + 1.62, 2.4, legend_m)
     if led is not None:
-        prism("kled", rrect(3.2, 1.0, 0.3, 3), 0.1, 0.3, [LED_R if led else LED_DIM], x, y + w / 2 + 2.3, smooth=False)
-keycap(-78, 16, COB, "P-P", INKW, True); keycap(-66, 16, DARKP, "MONO", INKW, False)
-keycap(-78, -12, DARKP, "FREE", INKW, False); keycap(-66, -12, COB, "SYNC", INKW, True)
-text("STEREO", -72, 6, 0.16, 1.7, INKW); text("TIME MODE", -72, -22, 0.16, 1.7, INKW)
+        prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if led else LED_OFF], x + 4.6, y + 7.6, smooth=False)
+    if lbl: text(lbl, x, y - 8.7, TOPZ + 0.01, 2.2, INK)
 
-# LED-slot faders
-for k, (lbl, val, txt) in enumerate((("TIME", 0.42, "350 MS"), ("FEEDBACK", 0.55, "40 %"), ("MIX", 0.25, "25 %"))):
-    fy = 18 - k * 23
-    text(lbl, -54, fy + 5.2, 0.16, 2.0, INKW, al="LEFT")
-    text(txt, 40, fy + 5.2, 0.16, 2.8, SEG_ON, "Doto.ttf", al="RIGHT")
-    prism("slot", rrect(94, 2.6, 1.2), -0.8, 0.16, [GASKET], -7, fy)
-    lw = 92 * val
-    prism("slotled", rrect(lw, 0.9, 0.4, 3), -0.5, -0.35, [LED_R], -53 + lw / 2, fy, smooth=False)
-    for i in range(11):
-        prism("ftick", [(-0.12, -0.6), (0.12, -0.6), (0.12, 0.6), (-0.12, 0.6)], 0.15, 0.16, [INKW], -54 + 9.4 * i, fy - 3.6, smooth=False)
-    cx = -54 + 94 * val
-    prism("fcap", rrect(6, 8.4, 1.1), 0.4, 6.4, [COB], cx, fy, chamfer=0.9, cseg=3)
-    prism("fline", rrect(0.7, 6.4, 0.3), 6.4, 6.43, [INKW], cx, fy, smooth=False)
+def window(cx, cy, w, h):
+    cutter(rrect(w + 0.6, h + 0.6, 1.4), cx, cy)
+    prism("dispwell", rrect(w + 0.6, h + 0.6, 1.4), T - 2.5, T - 0.6, [GASKET], cx, cy)
+    prism("disp", rrect(w, h, 1.2), T - 0.8, T - 0.15, [DISP], cx, cy, chamfer=0.2, cseg=2)
 
-# division keycaps
-text("DIVISION", 70, 33, 0.01, 2.0, INK)
+# ---- repeats window: echo taps decaying along the time line ----
+window(-6, 38, 176, 20)
+text("REPEATS", -92, 51.5, TOPZ + 0.01, 2.2, INK, al="LEFT")
+text("1/8  ·  350 MS  ·  FB 40 %", 82, 51.5, TOPZ + 0.01, 2.2, INK, al="RIGHT")
+for i in range(40):
+    lx = -88 + i * 4.2
+    amp = 0.6 ** (i // 5) if i % 5 == 0 else 0
+    m = mat("tap%d" % i, (0.05, 0, 0), emit=(1, 0.07, 0.03), es=40 * max(amp, 0.05)) if amp else LED_OFF
+    prism("tap", rrect(1.4, 2 + 13 * amp if amp else 1.4, 0.3, 3), T - 0.14, T - 0.12, [m], lx, 38, smooth=False)
+
+# ---- identity + time display ----
+text("ECHO", -92, 14, TOPZ + 0.01, 10, INK, "Doto.ttf", "LEFT")
+text("TAPE-STYLE DELAY  /  STEREO  /  EC-1", -92, 5.5, TOPZ + 0.01, 2.4, INK, al="LEFT")
+prism("famline", rrect(30, 0.9, 0.3), TOPZ, TOPZ + 0.02, [plast("acc", ACC)], -77, 0.5)
+window(50, 12, 40, 12)
+text("350", 50, 12, T - 0.14, 7.2, SEG_ON, "Doto.ttf")
+text("MS", 73, 12, TOPZ + 0.01, 2.4, INK, al="LEFT")
+
+# ---- knobs: same part as PULSE, family colour on the two main ones ----
+GREY = (0.25, 0.25, 0.27)
+for j, (lbl, col, ind, ang) in enumerate((("TIME", ACC, IW, 10), ("FEEDBACK", ACC, IW, 40),
+                                          ("LOW CUT", GREY, IW, -110), ("HIGH CUT", GREY, IW, 90),
+                                          ("MIX", (0.86, 0.86, 0.84), INK, -60))):
+    knob(-80 + j * 17.5, -30, col, ind, lbl, ang)
+
+# ---- keys: same part as PULSE ----
+LIGHT = plast("keyl", (0.86, 0.86, 0.84), 0.45)
+LEG = mat("lk", (0.02, 0.02, 0.02), rough=0.7); LEG_ON = plast("legon", ACC)
 for i, d in enumerate(["1/2", "1/4", "1/8", "1/8D", "1/8T", "1/16"]):
-    kx, ky = 58 + (i % 3) * 12.5, 20 - (i // 3) * 15
     on = d == "1/8"
-    keycap(kx, ky, KEYW, d, COB if on else INK, on)
+    key(28 + (i % 3) * 15, -21 - (i // 3) * 21, LIGHT, "", d, LEG_ON if on else LEG, on)
+text("DIVISION", 43, -52.5, TOPZ + 0.01, 2.2, INK)
+def frost(name, tint): return micro(mat(name, tint, rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
+key(84, -21, frost("pp", (0.45, 0.6, 1.0)), "PING-PONG", "P-P", IW)
+key(84, -42, frost("free", (0.62, 0.63, 0.66)), "FREE", "~", IW)
 
-# identity
-text("ECHO", 54, -28, 0.01, 8.5, INK, "Doto.ttf", "LEFT")
-text("TAPE-STYLE DELAY / EC-1", 54, -36, 0.01, 1.9, INK, al="LEFT")
-prism("idline", rrect(34, 0.8, 0.3), 0, 0.03, [COB], 71, -41)
-prism("iddot", circ(0.9, 24), 0, 0.03, [LED_R], 86, -28, smooth=False)
-
-# tilt the whole top onto the wedge
-bpy.ops.object.empty_add(location=(0, 0, cut_z * U + 1.6 * U)); pivot = bpy.context.object
-for o in set(bpy.data.objects) - before:
-    if o.parent is None and o is not pivot: o.parent = pivot
-pivot.rotation_euler.x = TILT
-
-# feet
-for fx in (-1, 1):
-    for fy in (-1, 1):
-        prism("foot", circ(5, 48), -0.9, 0.2, [RUB], fx * (W / 2 - 16), fy * (H / 2 - 14), chamfer=0.4, cseg=2)
-
-TEXTS = []                                        # labels are checked by eye on this one (tilted parent)
-S2 = SRC[SRC.index("# ================= studio"):].replace("pulse3_", "echo3_")
-S2 = S2.replace("tgt = bpy.context.object", "tgt = bpy.context.object; tgt.location.z = 0.024")
-exec(S2)
+# ---- rest of PULSE: glass booleans, side I/O, feet, sanity, studio, render ----
+REST = SRC[SRC.index("# ================= glass booleans"):]
+REST = REST.replace('print("GRILLE"', '#print("GRILLE"').replace("pulse3_", "echo3_")
+exec(REST)
