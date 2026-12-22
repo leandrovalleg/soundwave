@@ -1,5 +1,5 @@
 # SQUEEZE — compressor (dynamics, orange) from squeeze_plan.py: centre GR meter, THRESHOLD / GAIN either side,
-# ratio keys left, meter-source keys right, MIX on PULSE's side wheel in orange anodized metal.
+# ratio keys left, meter-source keys right in orange anodized metal, MIX knob.
 # python squeeze3.py -- alu front|hero|layer_* SAMPLES PCT
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "squeeze3.py")))
@@ -57,12 +57,12 @@ LIGHT = plast("keyl", (0.86, 0.86, 0.84), 0.45); LEG = mat("lk", (0.02, 0.02, 0.
 for i, r in enumerate(["2:1", "4:1", "8:1", "20:1"]):
     key(-84 + (i % 2) * 15, -16 - (i // 2) * 21, LIGHT, "", r, LEG, r == "4:1")
 text("RATIO", -76.5, -47.5, TOPZ + 0.01, 2.0, INK)
+METAL = anod("kmetal", ACC, 0.42)                     # the metal part: meter keys in orange anodized aluminium
 for i, m in enumerate(["GR", "IN", "OUT"]):
-    key(31 + i * 15, -37, LIGHT, "", m, LEG, m == "GR")
+    key(31 + i * 15, -37, METAL, "", m, IW, m == "GR")
 text("METER", 46, -47.5, TOPZ + 0.01, 2.0, INK)
 
-# ---- MIX on the side wheel: the metal part, orange anodized ----
-side_wheel(anod("worange", ACC, 0.45), "MIX")
+knob(84, -16, (0.86, 0.86, 0.84), INK, "MIX", 67)
 
 BTN_MATS = []
 HIDE = ("ind", "needle", "kled")
