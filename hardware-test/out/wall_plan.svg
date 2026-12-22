@@ -1,314 +1,234 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900.0" height="558.0" viewBox="0 0 900.0 558.0">
 <defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1" dy="2.5" stdDeviation="1.6" flood-opacity=".4"/></filter>
 <filter id="glow"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="drop"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity=".25"/></filter>
 <radialGradient id="jewel" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffd2c8"/><stop offset=".35" stop-color="#ff3b22"/><stop offset="1" stop-color="#7a0a06"/></radialGradient>
 <radialGradient id="chrome" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#b9babd"/><stop offset="1" stop-color="#77787c"/></radialGradient>
-<linearGradient id="bat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d8e92"/><stop offset=".5" stop-color="#f4f4f4"/><stop offset="1" stop-color="#8d8e92"/></linearGradient></defs>
+<linearGradient id="bat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#b8501a"/></linearGradient></defs>
 <rect width="900.0" height="558.0" fill="#e6e6e4"/>
-<rect x="0.0" y="0.0" width="900.0" height="558.0" rx="40.5" fill="#d4d5d7" />
-<rect x="5.8" y="5.8" width="888.3" height="546.3" rx="34.6" fill="#e9e9e7" />
-<text x="36.0" y="54.0" font-family="Doto" font-weight="900" font-size="38.2" text-anchor="start" dominant-baseline="central" fill="#111" letter-spacing=".5">WALL</text>
-<text x="36.0" y="87.8" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="start" dominant-baseline="central" fill="#444" letter-spacing=".5">BRICKWALL LIMITER  /  WL-1</text>
-<rect x="36.0" y="98.5" width="135.0" height="4.0" rx="1.3" fill="#ff7a1a" />
-<circle cx="202.5" cy="47.2" r="4.0" fill="#d71921" />
-<rect x="672.3" y="42.3" width="176.4" height="59.4" rx="7.2" fill="#0a0a0a" />
-<rect x="675.0" y="45.0" width="171.0" height="54.0" rx="6.3" fill="#120f0e" />
-<text x="760.5" y="72.0" font-family="Doto" font-weight="900" font-size="32.4" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">-0.3</text>
-<text x="760.5" y="114.8" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#666" letter-spacing=".5">CEILING DB</text>
-<rect x="33.3" y="145.8" width="590.4" height="68.4" rx="7.2" fill="#0a0a0a" />
-<rect x="36.0" y="148.5" width="585.0" height="63.0" rx="6.3" fill="#120f0e" />
-<rect x="41.4" y="152.1" width="574.2" height="55.8" rx="4.5" fill="#1b1715" />
-<text x="54.0" y="180.0" font-family="Doto" font-weight="900" font-size="9.9" text-anchor="start" dominant-baseline="central" fill="#8f8984" letter-spacing=".5">OUT</text>
-<circle cx="117.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="124.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="132.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="140.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="148.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="156.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="164.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="172.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="180.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="187.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="195.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="203.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="211.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="219.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="227.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="235.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="243.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="250.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="258.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="266.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="274.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="282.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="290.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="298.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="306.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="313.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="321.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="329.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="337.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="345.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="353.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="361.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="369.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="376.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="384.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="392.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="400.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="408.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="416.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="424.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="432.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="439.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="447.8" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="455.6" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="463.5" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="471.4" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="479.2" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="487.1" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="495.0" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="502.9" cy="195.3" r="1.4" fill="#5f5955" />
-<circle cx="510.8" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="518.6" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="526.5" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="534.4" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="542.2" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="550.1" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="558.0" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="565.9" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="573.8" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="581.6" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="589.5" cy="195.3" r="1.4" fill="#d71921" />
-<circle cx="117.0" cy="189.9" r="1.3" fill="#9b9590" />
-<circle cx="117.0" cy="186.3" r="1.3" fill="#9b9590" />
-<circle cx="117.0" cy="182.7" r="1.3" fill="#9b9590" />
-<text x="117.0" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-30</text>
-<circle cx="195.8" cy="189.9" r="1.3" fill="#9b9590" />
-<circle cx="195.8" cy="186.3" r="1.3" fill="#9b9590" />
-<circle cx="195.8" cy="182.7" r="1.3" fill="#9b9590" />
-<text x="195.8" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-20</text>
-<circle cx="274.5" cy="189.9" r="1.3" fill="#9b9590" />
-<circle cx="274.5" cy="186.3" r="1.3" fill="#9b9590" />
-<circle cx="274.5" cy="182.7" r="1.3" fill="#9b9590" />
-<text x="274.5" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-12</text>
-<circle cx="353.2" cy="189.9" r="1.3" fill="#9b9590" />
-<circle cx="353.2" cy="186.3" r="1.3" fill="#9b9590" />
-<circle cx="353.2" cy="182.7" r="1.3" fill="#9b9590" />
-<text x="353.2" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-6</text>
-<circle cx="432.0" cy="189.9" r="1.3" fill="#9b9590" />
-<circle cx="432.0" cy="186.3" r="1.3" fill="#9b9590" />
-<circle cx="432.0" cy="182.7" r="1.3" fill="#9b9590" />
-<text x="432.0" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-3</text>
-<circle cx="510.8" cy="189.9" r="1.3" fill="#d71921" />
-<circle cx="510.8" cy="186.3" r="1.3" fill="#d71921" />
-<circle cx="510.8" cy="182.7" r="1.3" fill="#d71921" />
-<text x="510.8" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">0</text>
-<circle cx="589.5" cy="189.9" r="1.3" fill="#d71921" />
-<circle cx="589.5" cy="186.3" r="1.3" fill="#d71921" />
-<circle cx="589.5" cy="182.7" r="1.3" fill="#d71921" />
-<text x="589.5" y="168.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">+3</text>
-<rect x="464.6" y="201.6" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="194.8" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="188.1" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="181.3" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="174.6" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="167.8" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="161.1" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="464.6" y="154.3" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="33.3" y="226.8" width="590.4" height="68.4" rx="7.2" fill="#0a0a0a" />
-<rect x="36.0" y="229.5" width="585.0" height="63.0" rx="6.3" fill="#120f0e" />
-<rect x="41.4" y="233.1" width="574.2" height="55.8" rx="4.5" fill="#1b1715" />
-<text x="54.0" y="261.0" font-family="Doto" font-weight="900" font-size="9.9" text-anchor="start" dominant-baseline="central" fill="#8f8984" letter-spacing=".5">GR</text>
-<circle cx="117.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="124.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="132.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="140.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="148.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="156.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="164.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="172.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="180.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="187.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="195.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="203.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="211.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="219.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="227.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="235.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="243.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="250.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="258.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="266.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="274.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="282.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="290.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="298.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="306.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="313.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="321.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="329.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="337.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="345.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="353.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="361.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="369.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="376.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="384.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="392.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="400.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="408.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="416.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="424.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="432.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="439.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="447.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="455.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="463.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="471.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="479.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="487.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="495.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="502.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="510.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="518.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="526.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="534.4" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="542.2" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="550.1" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="558.0" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="565.9" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="573.8" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="581.6" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="589.5" cy="276.3" r="1.4" fill="#5f5955" />
-<circle cx="117.0" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="117.0" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="117.0" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="117.0" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">0</text>
-<circle cx="195.8" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="195.8" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="195.8" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="195.8" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">1</text>
-<circle cx="274.5" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="274.5" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="274.5" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="274.5" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">2</text>
-<circle cx="353.2" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="353.2" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="353.2" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="353.2" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">3</text>
-<circle cx="432.0" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="432.0" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="432.0" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="432.0" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">6</text>
-<circle cx="510.8" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="510.8" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="510.8" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="510.8" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">10</text>
-<circle cx="589.5" cy="270.9" r="1.3" fill="#9b9590" />
-<circle cx="589.5" cy="267.3" r="1.3" fill="#9b9590" />
-<circle cx="589.5" cy="263.7" r="1.3" fill="#9b9590" />
-<text x="589.5" y="249.3" font-family="Doto" font-weight="900" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">20</text>
-<rect x="270.9" y="282.6" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="275.8" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="269.1" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="262.3" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="255.6" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="248.8" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="242.1" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<rect x="270.9" y="235.3" width="4.1" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
-<circle cx="702.0" cy="220.5" r="23.4" fill="url(#chrome)" filter="url(#sh)"/>
-<circle cx="702.0" cy="220.5" r="17.6" fill="#3a0604" />
-<circle cx="702.0" cy="220.5" r="16.2" fill="url(#jewel)" filter="url(#glow)"/>
-<line x1="702.0" y1="220.5" x2="716.9" y2="220.5" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<line x1="702.0" y1="220.5" x2="709.4" y2="207.6" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<line x1="702.0" y1="220.5" x2="694.6" y2="207.6" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<line x1="702.0" y1="220.5" x2="687.1" y2="220.5" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<line x1="702.0" y1="220.5" x2="694.6" y2="233.4" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<line x1="702.0" y1="220.5" x2="709.4" y2="233.4" stroke="#ffffff40" stroke-width="0.8" stroke-linecap="round"/>
-<text x="702.0" y="258.8" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">LIMIT</text>
-<circle cx="810.0" cy="220.5" r="16.2" fill="url(#chrome)" filter="url(#sh)"/>
-<circle cx="810.0" cy="220.5" r="9.9" fill="#9a9b9e" />
-<path d="M806.4,220.5 L803.7,177.8 Q810.0,172.8 816.3,177.8 L813.6,220.5 Z" fill="url(#bat)" stroke="#666" stroke-width=".6" filter="url(#sh)"/>
-<text x="810.0" y="160.7" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">OUT</text>
-<text x="810.0" y="251.1" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">IN</text>
-<text x="848.2" y="220.5" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="start" dominant-baseline="central" fill="#111" letter-spacing=".5">METER</text>
-<line x1="165.5" y1="437.5" x2="161.3" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="154.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 154.0 449.0)">0</text>
-<line x1="157.3" y1="424.3" x2="154.3" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="141.9" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 141.9 429.3)"></text>
-<line x1="156.1" y1="408.8" x2="153.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="140.1" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 140.1 406.3)"></text>
-<line x1="162.1" y1="394.4" x2="159.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="149.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 149.0 384.9)">6</text>
-<line x1="173.9" y1="384.3" x2="172.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="166.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 166.5 369.9)"></text>
-<line x1="189.0" y1="380.7" x2="189.0" y2="374.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="189.0" y="364.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">12</text>
-<line x1="204.1" y1="384.3" x2="205.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="211.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 211.5 369.9)"></text>
-<line x1="215.9" y1="394.4" x2="218.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="229.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 229.0 384.9)"></text>
-<line x1="221.9" y1="408.8" x2="225.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="237.9" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 237.9 406.3)">18</text>
-<line x1="220.7" y1="424.3" x2="223.7" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="236.1" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 236.1 429.3)"></text>
-<line x1="212.5" y1="437.5" x2="216.7" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="224.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 224.0 449.0)">24</text>
-<circle cx="189.0" cy="414.0" r="25.2" fill="#ff7a1a" filter="url(#sh)"/>
-<circle cx="189.0" cy="414.0" r="23.6" fill="#ff7a1a" stroke="#0002"/>
-<line x1="183.2" y1="411.6" x2="171.1" y2="406.6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-<text x="189.0" y="477.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">INPUT GAIN</text>
-<line x1="426.5" y1="437.5" x2="422.3" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="415.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 415.0 449.0)">-12</text>
-<line x1="418.3" y1="424.3" x2="415.3" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="402.9" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 402.9 429.3)"></text>
-<line x1="417.1" y1="408.8" x2="414.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="401.1" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 401.1 406.3)">-9</text>
-<line x1="423.1" y1="394.4" x2="420.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="410.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 410.0 384.9)"></text>
-<line x1="434.9" y1="384.3" x2="433.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="427.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 427.5 369.9)">-6</text>
-<line x1="450.0" y1="380.7" x2="450.0" y2="374.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="450.0" y="364.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5"></text>
-<line x1="465.1" y1="384.3" x2="466.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="472.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 472.5 369.9)">-3</text>
-<line x1="476.9" y1="394.4" x2="479.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="490.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 490.0 384.9)"></text>
-<line x1="482.9" y1="408.8" x2="486.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="498.9" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 498.9 406.3)">-1</text>
-<line x1="481.7" y1="424.3" x2="484.7" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="497.1" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 497.1 429.3)"></text>
-<line x1="473.5" y1="437.5" x2="477.7" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="485.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 485.0 449.0)">0</text>
-<circle cx="450.0" cy="414.0" r="25.2" fill="#e3e3e0" filter="url(#sh)"/>
-<circle cx="450.0" cy="414.0" r="23.6" fill="#e3e3e0" stroke="#0002"/>
-<line x1="455.0" y1="417.8" x2="465.5" y2="425.6" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>
-<text x="450.0" y="477.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">CEILING</text>
-<line x1="687.5" y1="437.5" x2="683.3" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="676.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 676.0 449.0)">1</text>
-<line x1="679.3" y1="424.3" x2="676.3" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="663.9" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 663.9 429.3)"></text>
-<line x1="678.1" y1="408.8" x2="675.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="662.1" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 662.1 406.3)">5</text>
-<line x1="684.1" y1="394.4" x2="681.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="671.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 671.0 384.9)"></text>
-<line x1="695.9" y1="384.3" x2="694.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="688.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 688.5 369.9)">20</text>
-<line x1="711.0" y1="380.7" x2="711.0" y2="374.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="711.0" y="364.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5"></text>
-<line x1="726.1" y1="384.3" x2="727.5" y2="381.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="733.5" y="369.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 733.5 369.9)">60</text>
-<line x1="737.9" y1="394.4" x2="740.5" y2="392.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="751.0" y="384.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 751.0 384.9)"></text>
-<line x1="743.9" y1="408.8" x2="747.0" y2="408.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="759.9" y="406.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 759.9 406.3)">150</text>
-<line x1="742.7" y1="424.3" x2="745.7" y2="425.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="758.1" y="429.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 758.1 429.3)"></text>
-<line x1="734.5" y1="437.5" x2="738.7" y2="441.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
-<text x="746.0" y="449.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 746.0 449.0)">500</text>
-<circle cx="711.0" cy="414.0" r="25.2" fill="#0d0d0f" filter="url(#sh)"/>
-<circle cx="711.0" cy="414.0" r="23.6" fill="#0d0d0f" stroke="#0002"/>
-<line x1="706.9" y1="409.2" x2="698.4" y2="399.3" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-<text x="711.0" y="477.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">RELEASE</text>
+<g filter="url(#drop)">
+<rect x="4.5" y="54.0" width="580.5" height="450.0" rx="54.0" fill="#d4d5d7" />
+<circle cx="657.0" cy="279.0" r="234.0" fill="#d4d5d7" />
+</g>
+<g >
+<rect x="10.3" y="59.8" width="574.6" height="438.3" rx="48.1" fill="#e9e9e7" />
+<circle cx="657.0" cy="279.0" r="228.2" fill="#e9e9e7" />
+</g>
+<path d="M513.0,59.8 Q549.0,59.8 567.0,42.3" stroke="#d4d5d7" stroke-width="1" fill="none"/>
+<rect x="653.9" y="100.3" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="672.2" y="101.3" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="690.3" y="104.2" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="708.1" y="108.9" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="725.2" y="115.5" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="741.6" y="123.9" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="757.0" y="133.9" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="771.3" y="145.4" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="784.3" y="158.4" width="6.3" height="6.3" rx="0.7" fill="#d71921" filter="url(#glow)"/>
+<rect x="795.8" y="172.7" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="805.8" y="188.1" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="814.2" y="204.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="820.8" y="221.6" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="825.5" y="239.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="828.4" y="257.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="829.4" y="275.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="828.4" y="294.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="825.5" y="312.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="820.8" y="330.1" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="814.2" y="347.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="805.8" y="363.6" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="795.8" y="379.0" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="784.3" y="393.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="771.3" y="406.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="757.0" y="417.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="741.6" y="427.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="725.2" y="436.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="708.1" y="442.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="690.3" y="447.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="672.2" y="450.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="653.9" y="451.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="635.5" y="450.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="617.4" y="447.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="599.6" y="442.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="582.5" y="436.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="566.1" y="427.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="550.7" y="417.8" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="536.4" y="406.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="523.4" y="393.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="511.9" y="379.0" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="501.9" y="363.6" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="493.5" y="347.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="486.9" y="330.1" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="482.2" y="312.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="479.3" y="294.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="478.3" y="275.9" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="479.3" y="257.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="482.2" y="239.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="486.9" y="221.6" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="493.5" y="204.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="501.9" y="188.1" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="511.9" y="172.7" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="523.4" y="158.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="536.4" y="145.4" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="550.7" y="133.9" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="566.1" y="123.9" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="582.5" y="115.5" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="599.6" y="108.9" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="617.4" y="104.2" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<rect x="635.5" y="101.3" width="6.3" height="6.3" rx="0.7" fill="#b9b6b2" />
+<text x="657.0" y="81.0" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5">0</text>
+<text x="756.0" y="107.5" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(30.0 756.0 107.5)">1</text>
+<text x="828.5" y="180.0" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(60.0 828.5 180.0)">2</text>
+<text x="855.0" y="279.0" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(90.0 855.0 279.0)">3</text>
+<text x="756.0" y="450.5" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(150.0 756.0 450.5)">6</text>
+<text x="558.0" y="450.5" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(210.0 558.0 450.5)">10</text>
+<text x="468.7" y="217.8" font-family="Doto" font-weight="900" font-size="10.8" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5" transform="rotate(288.0 468.7 217.8)">20</text>
+<text x="657.0" y="130.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#777" letter-spacing=".5">GAIN REDUCTION</text>
+<line x1="633.5" y1="302.5" x2="629.3" y2="306.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="622.0" y="314.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 622.0 314.0)">0</text>
+<line x1="625.3" y1="289.3" x2="622.3" y2="290.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="609.9" y="294.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 609.9 294.3)"></text>
+<line x1="624.1" y1="273.8" x2="621.0" y2="273.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="608.1" y="271.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 608.1 271.3)"></text>
+<line x1="630.1" y1="259.4" x2="627.5" y2="257.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="617.0" y="249.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 617.0 249.9)">6</text>
+<line x1="641.9" y1="249.3" x2="640.5" y2="246.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="634.5" y="234.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 634.5 234.9)"></text>
+<line x1="657.0" y1="245.7" x2="657.0" y2="239.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="657.0" y="229.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">12</text>
+<line x1="672.1" y1="249.3" x2="673.5" y2="246.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="679.5" y="234.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 679.5 234.9)"></text>
+<line x1="683.9" y1="259.4" x2="686.5" y2="257.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="697.0" y="249.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 697.0 249.9)"></text>
+<line x1="689.9" y1="273.8" x2="693.0" y2="273.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="705.9" y="271.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 705.9 271.3)">18</text>
+<line x1="688.7" y1="289.3" x2="691.7" y2="290.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="704.1" y="294.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 704.1 294.3)"></text>
+<line x1="680.5" y1="302.5" x2="684.7" y2="306.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="692.0" y="314.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 692.0 314.0)">24</text>
+<circle cx="657.0" cy="279.0" r="25.2" fill="#ff7a1a" filter="url(#sh)"/>
+<circle cx="657.0" cy="279.0" r="23.6" fill="#ff7a1a" stroke="#0002"/>
+<line x1="651.2" y1="276.6" x2="639.1" y2="271.6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<text x="657.0" y="342.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">INPUT GAIN</text>
+<rect x="607.5" y="378.0" width="99.0" height="36.0" rx="18.0" fill="#120f0e" />
+<text x="657.0" y="396.0" font-family="Doto" font-weight="900" font-size="20.7" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">2.4</text>
+<text x="45.0" y="99.0" font-family="Doto" font-weight="900" font-size="38.2" text-anchor="start" dominant-baseline="central" fill="#111" letter-spacing=".5">WALL</text>
+<text x="45.0" y="132.8" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="start" dominant-baseline="central" fill="#444" letter-spacing=".5">BRICKWALL LIMITER  /  WL-1</text>
+<rect x="45.0" y="143.5" width="135.0" height="4.1" rx="1.3" fill="#ff7a1a" />
+<rect x="234.0" y="72.0" width="162.0" height="54.0" rx="27.0" fill="#120f0e" />
+<text x="315.0" y="99.0" font-family="Doto" font-weight="900" font-size="28.8" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">-0.3</text>
+<text x="315.0" y="141.8" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#666" letter-spacing=".5">CEILING DB</text>
+<rect x="45.0" y="189.0" width="351.0" height="54.0" rx="27.0" fill="#120f0e" />
+<text x="67.5" y="216.0" font-family="Doto" font-weight="900" font-size="9.0" text-anchor="start" dominant-baseline="central" fill="#8f8984" letter-spacing=".5">OUT</text>
+<circle cx="108.0" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="115.9" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="123.8" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="131.6" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="139.5" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="147.4" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="155.2" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="163.1" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="171.0" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="178.9" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="186.8" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="194.6" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="202.5" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="210.4" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="218.2" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="226.1" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="234.0" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="241.9" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="249.8" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="257.6" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="265.5" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="273.4" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="281.2" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="289.1" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="297.0" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="304.9" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="312.8" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="320.6" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="328.5" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="336.4" cy="226.8" r="1.4" fill="#5f5955" />
+<circle cx="344.2" cy="226.8" r="1.4" fill="#d71921" />
+<circle cx="352.1" cy="226.8" r="1.4" fill="#d71921" />
+<circle cx="360.0" cy="226.8" r="1.4" fill="#d71921" />
+<circle cx="367.9" cy="226.8" r="1.4" fill="#d71921" />
+<circle cx="375.8" cy="226.8" r="1.4" fill="#d71921" />
+<circle cx="383.6" cy="226.8" r="1.4" fill="#d71921" />
+<text x="108.0" y="205.2" font-family="Doto" font-weight="900" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-24</text>
+<text x="173.2" y="205.2" font-family="Doto" font-weight="900" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-12</text>
+<text x="238.5" y="205.2" font-family="Doto" font-weight="900" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-6</text>
+<text x="303.8" y="205.2" font-family="Doto" font-weight="900" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#cfc9c4" letter-spacing=".5">-3</text>
+<text x="369.0" y="205.2" font-family="Doto" font-weight="900" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#d71921" letter-spacing=".5">0</text>
+<rect x="308.7" y="232.2" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<rect x="308.7" y="225.0" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<rect x="308.7" y="217.8" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<rect x="308.7" y="210.6" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<rect x="308.7" y="203.4" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<rect x="308.7" y="196.2" width="3.6" height="3.6" rx="0.5" fill="#d71921" filter="url(#glow)"/>
+<circle cx="72.0" cy="315.0" r="23.4" fill="url(#chrome)" filter="url(#sh)"/>
+<circle cx="72.0" cy="315.0" r="17.6" fill="#3a0604" />
+<circle cx="72.0" cy="315.0" r="16.2" fill="url(#jewel)" filter="url(#glow)"/>
+<text x="72.0" y="353.2" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">LIMIT</text>
+<rect x="134.6" y="287.6" width="54.9" height="54.9" rx="9.9" fill="#111" />
+<rect x="136.1" y="289.1" width="51.8" height="51.8" rx="8.5" fill="url(#bat)" filter="url(#sh)"/>
+<text x="162.0" y="315.0" font-family="Space Mono" font-weight="700" font-size="10.3" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">OUT</text>
+<circle cx="182.7" cy="280.8" r="3.4" fill="#d71921" filter="url(#glow)"/>
+<rect x="202.0" y="287.6" width="54.9" height="54.9" rx="9.9" fill="#111" />
+<rect x="203.6" y="289.1" width="51.8" height="51.8" rx="8.5" fill="url(#bat)" filter="url(#sh)"/>
+<text x="229.5" y="315.0" font-family="Space Mono" font-weight="700" font-size="10.3" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">IN</text>
+<circle cx="250.2" cy="280.8" r="3.4" fill="#3a3a3a" />
+<text x="195.8" y="353.2" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#666" letter-spacing=".5">METER</text>
+<line x1="66.5" y1="446.5" x2="62.3" y2="450.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="55.0" y="458.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 55.0 458.0)">-12</text>
+<line x1="58.3" y1="433.3" x2="55.3" y2="434.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="42.9" y="438.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 42.9 438.3)"></text>
+<line x1="57.1" y1="417.8" x2="54.0" y2="417.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="41.1" y="415.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 41.1 415.3)"></text>
+<line x1="63.1" y1="403.4" x2="60.5" y2="401.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="50.0" y="393.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 50.0 393.9)"></text>
+<line x1="74.9" y1="393.3" x2="73.5" y2="390.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="67.5" y="378.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 67.5 378.9)">-6</text>
+<line x1="90.0" y1="389.7" x2="90.0" y2="383.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="90.0" y="373.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5"></text>
+<line x1="105.1" y1="393.3" x2="106.5" y2="390.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="112.5" y="378.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 112.5 378.9)"></text>
+<line x1="116.9" y1="403.4" x2="119.5" y2="401.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="130.0" y="393.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 130.0 393.9)"></text>
+<line x1="122.9" y1="417.8" x2="126.0" y2="417.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="138.9" y="415.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 138.9 415.3)">-1</text>
+<line x1="121.7" y1="433.3" x2="124.7" y2="434.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="137.1" y="438.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 137.1 438.3)"></text>
+<line x1="113.5" y1="446.5" x2="117.7" y2="450.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="125.0" y="458.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 125.0 458.0)">0</text>
+<circle cx="90.0" cy="423.0" r="25.2" fill="#e3e3e0" filter="url(#sh)"/>
+<circle cx="90.0" cy="423.0" r="23.6" fill="#e3e3e0" stroke="#0002"/>
+<line x1="95.0" y1="426.8" x2="105.5" y2="434.6" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>
+<text x="90.0" y="486.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">CEILING</text>
+<line x1="219.5" y1="446.5" x2="215.3" y2="450.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="208.0" y="458.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 208.0 458.0)">1</text>
+<line x1="211.3" y1="433.3" x2="208.3" y2="434.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="195.9" y="438.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-108.0 195.9 438.3)"></text>
+<line x1="210.1" y1="417.8" x2="207.0" y2="417.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="194.1" y="415.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-81.0 194.1 415.3)"></text>
+<line x1="216.1" y1="403.4" x2="213.5" y2="401.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="203.0" y="393.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-54.0 203.0 393.9)"></text>
+<line x1="227.9" y1="393.3" x2="226.5" y2="390.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="220.5" y="378.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-27.0 220.5 378.9)">20</text>
+<line x1="243.0" y1="389.7" x2="243.0" y2="383.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="243.0" y="373.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5"></text>
+<line x1="258.1" y1="393.3" x2="259.5" y2="390.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="265.5" y="378.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(27.0 265.5 378.9)"></text>
+<line x1="269.9" y1="403.4" x2="272.5" y2="401.6" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="283.0" y="393.9" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(54.0 283.0 393.9)"></text>
+<line x1="275.9" y1="417.8" x2="279.0" y2="417.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="291.9" y="415.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(81.0 291.9 415.3)">150</text>
+<line x1="274.7" y1="433.3" x2="277.7" y2="434.3" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="290.1" y="438.3" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(108.0 290.1 438.3)"></text>
+<line x1="266.5" y1="446.5" x2="270.7" y2="450.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="278.0" y="458.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 278.0 458.0)">500</text>
+<circle cx="243.0" cy="423.0" r="25.2" fill="#0d0d0f" filter="url(#sh)"/>
+<circle cx="243.0" cy="423.0" r="23.6" fill="#0d0d0f" stroke="#0002"/>
+<line x1="238.9" y1="418.2" x2="230.4" y2="408.3" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<text x="243.0" y="486.0" font-family="Space Mono" font-weight="700" font-size="9.9" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">RELEASE</text>
 </svg>
