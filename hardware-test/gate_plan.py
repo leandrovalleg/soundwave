@@ -3,7 +3,7 @@
 import math
 SRCP = open("wall_plan.py").read()
 exec(SRCP[:SRCP.index("a(f'<svg")])                       # helpers: t, rr, circ, line, screw, knob (numbered)
-ACC = FAMILIES["dynamics"][1]
+ACC = "#f2c22e"
 DOT = dict(font="Doto", w=900)
 def small_knob(x, y, col, ind, lbl, val):                  # same knob part, ticks only
     for i in range(11):

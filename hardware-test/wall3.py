@@ -10,7 +10,7 @@ from colors import FAMILIES
 def lin(h):
     h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
-ACC = lin(FAMILIES["dynamics"][1])
+ACC = lin("#f2c22e")                       # WALL and GATE: yellow (user choice), SQUEEZE stays family orange
 IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 WHITE = plast("whitebody", (0.80, 0.80, 0.78), 0.55)
 GRAPH = anod("graphite", (0.055, 0.056, 0.06), 0.45)

@@ -2,8 +2,8 @@
 # python3 colors.py -> out/color_system.svg (shared by plans and Blender models: import FAMILIES / PLUGIN_FAMILY)
 FAMILIES = {   # key: (name ES, accent hex, plugins)
     "instrument": ("INSTRUMENTOS",       "#e0322b", ["PULSE", "TIDE"]),
-    "dynamics":   ("DINÁMICA",           "#f2c22e", ["SQUEEZE", "WALL", "GATE"]),
-    "eq":         ("EQ / FILTRO",        "#ff7a1a", ["PRISM", "FLUX"]),
+    "dynamics":   ("DINÁMICA",           "#ff7a1a", ["SQUEEZE", "WALL", "GATE"]),
+    "eq":         ("EQ / FILTRO",        "#f2c22e", ["PRISM", "FLUX"]),
     "drive":      ("SATURACIÓN / LO-FI", "#e2407e", ["GLOW", "CRUSH"]),
     "delay":      ("DELAY",              "#2f5fd8", ["ECHO"]),
     "space":      ("REVERB / ESPACIO",   "#14a5b4", ["SPACE", "ROOM"]),
