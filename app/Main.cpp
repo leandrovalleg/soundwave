@@ -99,6 +99,8 @@ namespace launch
 //==============================================================================
 // Engine UI hooks: plugin windows + running render jobs (export).
 // Keys typed while a plugin window has focus still reach SoundWave (space = play, etc.)
+// letter of a shortcut, always upper case: on Linux Ctrl+T arrives as 't' (only Shift makes it 'T')
+static int keyUp (const KeyPress& k) { return (int) CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()); }
 static std::function<bool (const KeyPress&)> appKeys;
 static std::function<bool (bool)> appKeyState;
 struct ForwardKeys : KeyListener
@@ -3304,13 +3306,13 @@ struct PianoRoll : Component
         pruneSel();
         const bool cmd = k.getModifiers().isCommandDown(), shift = k.getModifiers().isShiftDown();
         auto span = [this] { double a = 1e9, b = 0; for (auto* n : sel) { a = jmin (a, n->getStartBeat().inBeats()); b = jmax (b, n->getEndBeat().inBeats()); } return std::pair { a, b }; };
-        if (cmd && k.getKeyCode() == 'A') { sel.clear(); for (auto n : seq().getNotes()) sel.add (n); repaint(); return true; }
-        if (sel.isEmpty()) return cmd && k.getKeyCode() == 'V' && ! noteClipboard.empty() ? (pasteAt (0), true) : false;
+        if (cmd && keyUp (k) == 'A') { sel.clear(); for (auto n : seq().getNotes()) sel.add (n); repaint(); return true; }
+        if (sel.isEmpty()) return cmd && keyUp (k) == 'V' && ! noteClipboard.empty() ? (pasteAt (0), true) : false;
         if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelection(); return true; }
-        if (cmd && k.getKeyCode() == 'C') { copySelection(); return true; }
-        if (cmd && k.getKeyCode() == 'X') { copySelection(); deleteSelection(); return true; }
-        if (cmd && k.getKeyCode() == 'V') { pasteAt (span().second); return true; }
-        if (cmd && k.getKeyCode() == 'D') { copySelection(); pasteAt (span().second); return true; }
+        if (cmd && keyUp (k) == 'C') { copySelection(); return true; }
+        if (cmd && keyUp (k) == 'X') { copySelection(); deleteSelection(); return true; }
+        if (cmd && keyUp (k) == 'V') { pasteAt (span().second); return true; }
+        if (cmd && keyUp (k) == 'D') { copySelection(); pasteAt (span().second); return true; }
         const int dn = k == KeyPress::upKey ? (shift ? 12 : 1) : k == KeyPress::downKey ? (shift ? -12 : -1) : 0;
         const double db = k == KeyPress::rightKey ? grd() : k == KeyPress::leftKey ? -grd() : 0;
         if (dn != 0 || db != 0)
@@ -5188,6 +5190,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         {
             updateTitle();
             if (++ticks % 170 == 0) session.autosave();
+            nameUndoStep();
         };
         titleTimer.startTimer (700);
         appKeyState = [this] (bool d) { return keyStateChanged (d); };
@@ -5217,6 +5220,35 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     }
     // A named project is only saved when you say so; the untitled scratch song is kept for next time
     ~MainComponent() override { if (session.isUntitled()) session.save(); LookAndFeel::setDefaultLookAndFeel (nullptr); }
+    // the engine's undo steps have no names: give each one the time and what was selected, for the history menu
+    void nameUndoStep()
+    {
+        auto& um = session.edit->getUndoManager();
+        if (! um.canUndo() || um.getUndoDescription().isNotEmpty()) return;
+        String what = Session::alive (session.selClip.get()) ? session.selClip->getName() : session.selTrack ? session.selTrack->getName() : String ("Cambio");
+        um.setCurrentTransactionName (Time::getCurrentTime().formatted ("%H:%M:%S") + "   " + what);
+    }
+    void undoHistory()
+    {
+        auto& um = session.edit->getUndoManager();
+        auto undos = um.getUndoDescriptions(), redos = um.getRedoDescriptions();   // newest first / next first
+        PopupMenu m;
+        m.addSectionHeader ("DESHACER HASTA...");
+        for (int i = 0; i < jmin (25, undos.size()); ++i) m.addItem (1 + i, undos[i].isNotEmpty() ? undos[i] : String ("Cambio"));
+        if (undos.isEmpty()) m.addItem (-1, "Nada que deshacer", false);
+        if (! redos.isEmpty())
+        {
+            m.addSectionHeader ("REHACER HASTA...");
+            for (int i = 0; i < jmin (25, redos.size()); ++i) m.addItem (100 + i, redos[i].isNotEmpty() ? redos[i] : String ("Cambio"));
+        }
+        m.showMenuAsync ({}, [this] (int r)
+        {
+            auto& u = session.edit->getUndoManager();
+            for (int i = 0; r >= 1 && r < 100 && i < r; ++i) u.undo();
+            for (int i = 0; r >= 100 && i <= r - 100; ++i) u.redo();
+            if (r > 0) session.changed();
+        });
+    }
     struct TitleTimer : Timer { std::function<void()> fn; void timerCallback() override { fn(); } } titleTimer;
     int ticks = 0;
     void offerRecovery()
@@ -5279,7 +5311,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                       item (2, "Abrir...", "Ctrl+O"); item (3, "Guardar", "Ctrl+S"); }
                     item (4, "Guardar como...", "Ctrl+Shift+S"); item (8, "Guardar como plantilla...", {}); m.addSeparator(); item (5, "Exportar audio...", "Ctrl+Shift+R");
                     item (6, "Ajustes...", "Ctrl+,"); m.addSeparator(); item (7, "Salir", "Alt+F4"); break;
-            case 1: item (10, "Deshacer", "Ctrl+Z"); item (11, "Rehacer", "Ctrl+Y"); m.addSeparator();
+            case 1: item (10, "Deshacer", "Ctrl+Z"); item (11, "Rehacer", "Ctrl+Y"); item (18, "Historial de deshacer...", "Ctrl+Alt+Z"); m.addSeparator();
                     item (15, "Copiar clip", "Ctrl+C"); item (16, "Cortar clip", "Ctrl+X"); item (17, "Pegar clip en el cursor", "Ctrl+V"); m.addSeparator();
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
             case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); item (23, "Retorno nuevo", {}); m.addSeparator();
@@ -5312,6 +5344,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 1: confirmDiscard ([this] { pickFile (false, true, {}); }); break;
             case 2: chooseFile (false, false); break;
             case 3: saveProject(); break;
+            case 18: undoHistory(); break;
             case 4: chooseFile (true, false); break;
             case 5: top.exportBtn.triggerClick(); break;
             case 6: top.settingsBtn.triggerClick(); break;
@@ -5466,18 +5499,19 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (k == KeyPress::tabKey)   { showView (grid.mixerOnly || gridView.isVisible() ? 0 : 1); return true; }
         if (k == KeyPress ('m', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)) { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); return true; }
         if (k == KeyPress ('k', ModifierKeys::commandModifier, 0)) { openFinder(); return true; }
+        if (k == KeyPress ('z', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)) { undoHistory(); return true; }
         if (k == KeyPress::spaceKey) { tc.isPlaying() ? tc.stop (false, false) : tc.play (false); return true; }
         if (k.getTextCharacter() == 'r' && ! c) { top.rec.triggerClick(); return true; }
-        if (c && k.getKeyCode() == 'T') { session.addTrack (k.getModifiers().isShiftDown()); return true; }
-        if (c && k.getKeyCode() == 'N') { menuItemSelected (1, 0); return true; }
-        if (c && k.getKeyCode() == 'O') { menuItemSelected (2, 0); return true; }
-        if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'S') { menuItemSelected (4, 0); return true; }
-        if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'R') { menuItemSelected (5, 0); return true; }
-        if (c && k.getModifiers().isShiftDown() && k.getKeyCode() == 'M') { midiClipAtPlayhead(); return true; }
-        if (c && k.getKeyCode() == 'D') { if (! timeline.duplicateRange()) session.duplicateSelected(); return true; }
-        if (c && k.getKeyCode() == 'C') { session.copyClip (false); return true; }
-        if (c && k.getKeyCode() == 'X') { session.copyClip (true); return true; }
-        if (c && k.getKeyCode() == 'V') { session.pasteClip(); return true; }
+        if (c && keyUp (k) == 'T') { session.addTrack (k.getModifiers().isShiftDown()); return true; }
+        if (c && keyUp (k) == 'N') { menuItemSelected (1, 0); return true; }
+        if (c && keyUp (k) == 'O') { menuItemSelected (2, 0); return true; }
+        if (c && k.getModifiers().isShiftDown() && keyUp (k) == 'S') { menuItemSelected (4, 0); return true; }
+        if (c && k.getModifiers().isShiftDown() && keyUp (k) == 'R') { menuItemSelected (5, 0); return true; }
+        if (c && k.getModifiers().isShiftDown() && keyUp (k) == 'M') { midiClipAtPlayhead(); return true; }
+        if (c && keyUp (k) == 'D') { if (! timeline.duplicateRange()) session.duplicateSelected(); return true; }
+        if (c && keyUp (k) == 'C') { session.copyClip (false); return true; }
+        if (c && keyUp (k) == 'X') { session.copyClip (true); return true; }
+        if (c && keyUp (k) == 'V') { session.pasteClip(); return true; }
         if (c && (k.getKeyCode() == ',' || k.getTextCharacter() == ',')) { top.settingsBtn.triggerClick(); return true; }
         const bool plain = ! k.getModifiers().isAnyModifierKeyDown();
         if (plain && CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()) == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
@@ -5496,18 +5530,18 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             if (kbdKeys.containsChar (ch)) return true;   // played in keyStateChanged
         }
         if (k == KeyPress::homeKey) { tc.setPosition (te::TimePosition()); return true; }
-        if (c && k.getKeyCode() == 'S') { saveProject(); return true; }
-        if (c && k.getKeyCode() == 'L') { top.loop.triggerClick(); return true; }
-        if (c && k.getKeyCode() == 'E' && Session::alive (session.selClip.get()))   // split at the playhead
+        if (c && keyUp (k) == 'S') { saveProject(); return true; }
+        if (c && keyUp (k) == 'L') { top.loop.triggerClick(); return true; }
+        if (c && keyUp (k) == 'E' && Session::alive (session.selClip.get()))   // split at the playhead
         {
             if (auto ct = dynamic_cast<te::ClipTrack*> (session.selClip->getTrack()))
                 if (auto right = ct->splitClip (*session.selClip, tc.getPosition())) { session.select (session.selTrack.get(), right); session.changed(); }
             return true;
         }
-        if (c && k.getKeyCode() == 'Z') { session.edit->getUndoManager().undo(); return true; }
-        if (c && k.getKeyCode() == 'Y') { session.edit->getUndoManager().redo(); return true; }
-        if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'B') { top.browser.triggerClick(); return true; }
-        if (c && k.getModifiers().isAltDown() && k.getKeyCode() == 'L') { top.panel.triggerClick(); return true; }
+        if (c && keyUp (k) == 'Z') { session.edit->getUndoManager().undo(); return true; }
+        if (c && keyUp (k) == 'Y') { session.edit->getUndoManager().redo(); return true; }
+        if (c && k.getModifiers().isAltDown() && keyUp (k) == 'B') { top.browser.triggerClick(); return true; }
+        if (c && k.getModifiers().isAltDown() && keyUp (k) == 'L') { top.panel.triggerClick(); return true; }
         if ((k == KeyPress::deleteKey || k == KeyPress::backspaceKey) && timeline.clearAutomationInRange()) return true;
         if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) { deleteSelected(); return true; }
         return false;
