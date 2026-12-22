@@ -42,8 +42,9 @@ rr(-53, -73, 1, -65, 1.4, "#120f0e")
 for i in range(16): dot(-50 + i * 3.2, -69, BRAND_RED if i < 6 else "#2b2523", i < 6, 1.6)
 t("CUT", -27, -76.5, 1.8, fill="#555")
 circ(40, -68, 7.6, "url(#frostY)", 'filter="url(#sh)"')
-a(f'<path d="M{X(35.8)},{Y(-67)} v{-0*S} a{4.2*S},{4.2*S} 0 0 1 {8.4*S},0" stroke="#fff" stroke-width="{0.9*S}" fill="none" stroke-linecap="round" filter="url(#glow)"/>')
-rr(35.1, -70.8, 36.9, -67, 0.5, "#fff", 'filter="url(#glow)"'); rr(43.1, -70.8, 44.9, -67, 0.5, "#fff", 'filter="url(#glow)"')
+ICON = [(40 + 4.2 * math.cos(math.radians(d)), -67.4 + 4.2 * math.sin(math.radians(d))) for d in range(180, -1, -30)]   # headband
+ICON += [(x_, y_) for x_ in (35.2, 36.7, 43.3, 44.8) for y_ in (-68.9, -70.4)]                               # ear cups
+for x_, y_ in ICON: circ(x_, y_, 0.55, "#fff", 'filter="url(#glow)"')
 t("LISTEN", 40, -78, 1.7, fill="#555")
 a("</svg>")
 open("out/flux_plan.svg", "w").write("\n".join(o))
