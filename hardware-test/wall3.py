@@ -17,7 +17,8 @@ GRAPH = anod("graphite", (0.055, 0.056, 0.06), 0.45)
 FIN = anod("fin", ACC, 0.42)
 LED_DIM = mat("leddim", (0.02, 0.02, 0.022), rough=0.7)
 LED_WH = mat("ledwh", (0.3, 0.3, 0.3), emit=(1, 0.93, 0.85), es=6)
-LED_RD = mat("ledrd", (0.05, 0, 0), emit=(1, 0.03, 0.02), es=4)
+LED_RD = mat("ledrd", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=1.6)   # low strength keeps it red (AgX bleaches strong emission)
+SEG_ON = mat("segon2", (0, 0, 0), emit=(1, 0.0, 0.0), es=2.5)
 
 BX0, BX1 = -40, 40
 BT = 20                     # body height (mm)
@@ -34,28 +35,29 @@ for sx, sy in ((BX0 + 4, 8), (BX1 - 4, 8), (BX0 + 4, -82), (BX1 - 4, -82)):
 # ---- graphite grille block with real holes, LED dies below ----
 blk = prism("block", rrect(80, 62, 5, 16), 0, GT_, [GRAPH, POLISH], 0, 45, chamfer=0.6, cseg=2)
 HOLES = bpy.data.collections.new("holes"); scn.collection.children.link(HOLES)
-cols, rows, P = 12, 9, 6.0
+cols, rows, P = 12, 9, 5.5
+GX0 = -P * (cols - 1) / 2                                   # centred grid, even margins
 lvl = {1: 7, 2: 6, 5: 2, 6: 2, 9: 8, 10: 8}
 for c in range(cols):
     for r in range(rows):
-        x, y = BX0 + 7 + c * P, 14 + 11 + r * P
-        h = prism("hole", circ(1.8, 32), GT_ - 3, GT_ + 2, [], x, y, smooth=False)
+        x, y = GX0 + c * P, 25 + r * P
+        h = prism("hole", circ(1.4, 32), GT_ - 3, GT_ + 2, [], x, y, smooth=False)
         bpy.context.collection.objects.unlink(h); HOLES.objects.link(h); h.hide_render = True; h.hide_viewport = True
         n = lvl.get(c, 0); gr = c in (5, 6)
         on = (r >= rows - n) if gr else (r < n)
         m = (LED_RD if gr or r >= 6 else LED_WH) if on else LED_DIM
-        prism("die", circ(1.5, 24), GT_ - 2.9, GT_ - 2.6, [m], x, y, smooth=False)
+        prism("die", circ(1.2, 24), GT_ - 2.9, GT_ - 2.6, [m], x, y, smooth=False)
 hb = blk.modifiers.new("holes", "BOOLEAN"); hb.operand_type = "COLLECTION"; hb.collection = HOLES; hb.solver = "EXACT"
 blk.modifiers.move(len(blk.modifiers) - 1, 0)
-for x, s in ((-30, "IN"), (0, "GR"), (24, "OUT")): text(s, x, 17.6, GT_ + 0.01, 1.9, IW)
+for x, s in ((GX0 + 1.5 * P, "IN"), (0, "GR"), (GX0 + 9.5 * P, "OUT")): text(s, x, 18.2, GT_ + 0.01, 1.9, IW)
 for cx in (3.5, 7.5):
-    prism("sep", rrect(0.25, 56, 0.1), GT_, GT_ + 0.01, [mat("sepm", (0.25, 0.25, 0.27), rough=0.6)], BX0 + 7 + cx * P, 47)
+    prism("sep", rrect(0.25, 50, 0.1), GT_, GT_ + 0.01, [mat("sepm", (0.25, 0.25, 0.27), rough=0.6)], GX0 + cx * P, 47)
 
 # ---- orange anodized fin behind the left edge, LIMIT jewel on it ----
 fin_pts = [(-36, 62), (-52, 46), (-52, -70)] + [(-46 - 6 * math.cos(a), -70 - 6 * math.sin(a)) for a in [i * math.pi / 16 for i in range(1, 8)]] + [(-46, -76), (-36, -76)]
 prism("fin", fin_pts, 6, 9, [FIN, POLISH], chamfer=0.5, cseg=2)
 prism("lbezel", circ(4.2, 96), 9, 10.6, [CHROME], -46, 8, chamfer=0.5, cseg=3)
-JEWEL = mat("jewel", (0.55, 0.008, 0.006), rough=0.06, trans=0.25, ior=1.55, emit=(1, 0.04, 0.02), es=4)
+JEWEL = mat("jewel", (0.55, 0.008, 0.006), rough=0.06, trans=0.25, ior=1.55, emit=(1, 0.0, 0.0), es=1.2)
 bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=3.0 * U, location=(-46 * U, 8 * U, 10.4 * U))
 jw = bpy.context.object; jw.name = "jewel"; jw.scale.z = 0.55; jw.data.materials.append(JEWEL)
 text("LIMIT", -46, 1.2, 9.01, 1.8, IW)
