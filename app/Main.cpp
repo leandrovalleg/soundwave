@@ -258,6 +258,7 @@ struct Session
     {
         if (edit) edit->getTransport().stop (false, true);   // the app asks about unsaved changes before calling this
         selTrack = nullptr; selClip = nullptr;
+        auto old = std::move (edit);   // kept alive until the UI has let go of its tracks (else they die after their edit: crash)
         editFile = f;
         if (from.existsAsFile())
         {
@@ -268,6 +269,16 @@ struct Session
         else
         edit = f.existsAsFile() ? te::loadEditFromFile (engine, f) : te::createEmptyEdit (engine, f);
         if (! f.existsAsFile()) edit->ensureNumberOfAudioTracks (4);
+        // the engine writes sample paths relative to the song FILE ("../x.wav" from a.swd = beside it) but reads them
+        // relative to its folder, so reopened songs lost their audio. Read them the way they were written.
+        edit->filePathResolver = [e = edit.get()] (const String& path) -> File
+        {
+            if (File::isAbsolutePath (path)) return File (path);
+            const auto song = e->editFileRetriever ? e->editFileRetriever() : File();
+            if (song == File()) return {};
+            if (auto asWritten = song.getChildFile (path); asWritten.existsAsFile()) return asWritten;
+            return song.getSiblingFile (path);
+        };
         prepareSlots();
         ensureAudioDevice();
         static bool clickReady = false;
@@ -275,6 +286,7 @@ struct Session
         edit->getTransport().ensureContextAllocated();
         settings().setValue ("lastProject", f.getFullPathName()); settings().saveIfNeeded();
         changed(); if (onSelect) onSelect();
+        old.reset();
     }
     // Save As: <folder>/<Name>/<Name>.swd, and every sound the song uses is copied to <Name>/Samples,
     // so the project folder can be moved to another computer and still open complete.
@@ -285,6 +297,12 @@ struct Session
         if (dir.getFileName() != name) dir = dir.getChildFile (name);
         dir.createDirectory();
         const auto f = dir.getChildFile (name + ".swd");
+        // pin every sample to its full path first: relative paths would point somewhere else once the song moves
+        for (auto t : te::getAudioTracks (*edit))
+            for (auto c : t->getClips())
+                if (auto* w = dynamic_cast<te::WaveAudioClip*> (c))
+                    if (auto src = w->getSourceFileReference().getFile(); src.existsAsFile())
+                        w->getSourceFileReference().setToFile (src, te::SourceFileReference::PathStyle::alwaysAbsolute, false);
         te::EditFileOperations (*edit).saveAs (f, true, nullptr);
         edit->editFileRetriever = [f] { return f; };   // the engine only writes a copy; from now on the song IS this file
         editFile = f;
@@ -2112,13 +2130,20 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     {
         if (burstT >= 0 && (burstT += 0.06f) > 1) burstT = -1;
         auto& tc = edit().getTransport();   // follow: when the playhead leaves the view, turn the page
+        const float oldScroll = scrollX;
         if (follow.getToggleState() && tc.isPlaying() && ! isMouseButtonDownAnywhere())
         {
             const float x = xFor (tc.getPosition());
             if (x > rulerRight() - 30 || x < headerW) scrollX = jmax (0.0f, (float) (tc.getPosition().inSeconds() * pxPerSec) - 40.0f);
         }
-        repaint();
+        // big songs: a full repaint 30x a second costs a lot. Playing: only the strips under the old and new playhead
+        // (the rest 4x a second, so waveforms still pop in); stopped: 4x a second
+        const int px = roundToInt (xFor (tc.getPosition()));
+        if (tc.isRecording() || burstT >= 0 || isMouseButtonDownAnywhere() || scrollX != oldScroll || ++idleTicks % 8 == 0) repaint();
+        else if (px != lastPx) { repaint (lastPx - 8, 0, 18, getHeight()); repaint (px - 8, 0, 18, getHeight()); }
+        lastPx = px;
     }
+    int idleTicks = 0, lastPx = 0;
 
     // ---- zoom: Z fits the selected range / clip / loop, Shift+Z the whole song
     void zoomTo (te::TimeRange r)
@@ -6156,6 +6181,7 @@ struct SoundWaveApp : JUCEApplication
         Logger::writeToLog ("start: " + SystemStats::getOperatingSystemName() + " args=" + args);
 
         if (args.contains ("--savetest")) { setApplicationReturnValue (saveTest (File (args.fromFirstOccurrenceOf ("--savetest", false, false).trim().unquoted())) ? 0 : 1); quit(); return; }
+        if (args.contains ("--perftest")) { setApplicationReturnValue (perfTest (File (args.fromFirstOccurrenceOf ("--perftest", false, false).trim().unquoted())) ? 0 : 1); quit(); return; }
         if (args.contains ("--selftest")) { setApplicationReturnValue (selfTest (File (args.fromFirstOccurrenceOf ("--selftest", false, false).trim().unquoted())) ? 0 : 1); quit(); return; }
         splash = std::make_unique<Splash>();
         splash->onGone = [this] { splash.reset(); };
@@ -6187,9 +6213,48 @@ struct SoundWaveApp : JUCEApplication
     void shutdown() override { splash.reset(); window.reset(); Logger::writeToLog ("quit"); Logger::setCurrentLogger (nullptr); }
     std::unique_ptr<FileLogger> logger;
 
+    // every test Session starts from an empty song, whatever the user opened last (restored when the test ends)
+    struct FreshSongs
+    {
+        FreshSongs (const File& dir) : last (settings().getValue ("lastProject")), song (dir.getChildFile ("selftest-empty.swd"))
+        { song.deleteFile(); settings().setValue ("lastProject", song.getFullPathName()); }
+        ~FreshSongs() { settings().setValue ("lastProject", last); settings().saveIfNeeded(); song.deleteFile(); }
+        String last; File song;
+    };
+
+    // --perftest <dir>: builds <dir>/perf/perf.swd (100 tracks x 16 clips, an EQ on each) and times build / save / open.
+    // Open that file in the app to check scrolling and playback with a big song.
+    static bool perfTest (const File& dir)
+    {
+        FreshSongs fresh (dir);
+        auto out = dir.getChildFile ("perf"); out.createDirectory();
+        auto wavs = dir.findChildFiles (File::findFiles, false, "*.wav");
+        if (wavs.isEmpty()) return false;
+        auto ms = [] (double t0) { return String (Time::getMillisecondCounterHiRes() - t0, 0) + " ms"; };
+        auto t0 = Time::getMillisecondCounterHiRes();
+        Session s; s.open (out.getChildFile ("perf.swd"));
+        s.edit->ensureNumberOfAudioTracks (102);   // + the 2 returns
+        int i = 0;
+        for (auto t : s.regularTracks())
+        {
+            for (int c = 0; c < 16; ++c) s.addAudioFile (*t, wavs[(i + c) % wavs.size()], te::TimePosition::fromSeconds (c * 4.0), false);
+            if (auto eq = s.edit->getPluginCache().createNewPlugin (te::EqualiserPlugin::xmlTypeName, {})) t->pluginList.insertPlugin (eq, 0, nullptr);
+            ++i;
+        }
+        s.ensureSends();
+        int clips = 0; for (auto t : s.regularTracks()) clips += t->getClips().size();
+        std::cout << "build  " << s.regularTracks().size() << " tracks " << clips << " clips: " << ms (t0) << std::endl;
+        t0 = Time::getMillisecondCounterHiRes(); const bool saved = s.save();
+        std::cout << "save   " << ms (t0) << std::endl;
+        Session s2; t0 = Time::getMillisecondCounterHiRes(); s2.open (out.getChildFile ("perf.swd"));
+        std::cout << "open   " << ms (t0) << " tracks=" << s2.regularTracks().size() << std::endl;
+        return saved && s2.regularTracks().size() >= 100;
+    }
+
     // --savetest <dir>: a song with a sample, Save As <dir>/T/T.swd, add a track, Save: the file has that track, sample in T/Samples
     static bool saveTest (const File& dir)
     {
+        FreshSongs fresh (dir);
         auto out = dir.getChildFile ("savetest-out");
         out.deleteRecursively();
         bool ok = false;
@@ -6237,6 +6302,7 @@ struct SoundWaveApp : JUCEApplication
     // --selftest <dir>: puts every .wav in <dir> on a track, exports WAV + MP3 next to them, checks they decode.
     static bool selfTest (const File& dir)
     {
+        FreshSongs fresh (dir);
         Session s;
         s.edit->ensureNumberOfAudioTracks (1);
         auto wavs = dir.findChildFiles (File::findFiles, false, "*.wav");
@@ -6406,6 +6472,26 @@ struct SoundWaveApp : JUCEApplication
                 f9.deleteFile(); clicks.deleteFile();
                 std::cout << (on9 ? "OK   " : "FAIL ") << "slice to kit slices=" << slices << " hits at " << got9 << std::endl;
                 ok &= on9;
+            }
+            {   // reopen: a saved song finds its samples again (outside the project folder, and in Samples/ after Save As)
+                auto rt = dir.getChildFile ("selftest-rt"); rt.deleteRecursively();
+                File wav = wavs[0];
+                bool found1 = false, found2 = false;
+                {
+                    Session a; a.open (rt.getChildFile ("A").getChildFile ("A.swd"));
+                    a.addAudioFile (*te::getAudioTracks (*a.edit)[0], wav, {}, false);
+                    a.save();
+                    a.saveAs (rt.getChildFile ("B.swd"));   // -> rt/B/B.swd with B/Samples
+                }
+                {
+                    Session r1; r1.open (rt.getChildFile ("A").getChildFile ("A.swd"));
+                    if (auto* w = dynamic_cast<te::WaveAudioClip*> (te::getAudioTracks (*r1.edit)[0]->getClips()[0])) found1 = w->getOriginalFile().existsAsFile();
+                    Session r2; r2.open (rt.getChildFile ("B").getChildFile ("B.swd"));
+                    if (auto* w = dynamic_cast<te::WaveAudioClip*> (te::getAudioTracks (*r2.edit)[0]->getClips()[0])) found2 = w->getOriginalFile().existsAsFile();
+                }
+                rt.deleteRecursively();
+                std::cout << (found1 && found2 ? "OK   " : "FAIL ") << "reopen finds samples outside=" << found1 << " samplesFolder=" << found2 << std::endl;
+                ok &= found1 && found2;
             }
             {   // a muted track stays silent in the export
                 Session s10; s10.edit->ensureNumberOfAudioTracks (1);
