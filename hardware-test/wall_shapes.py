@@ -1,63 +1,97 @@
-# WALL: four silhouette directions on one sheet (rough placement only). python3 wall_shapes.py -> out/wall_shapes.svg
+# WALL: three proposals built on the user's references (modular mic: stacked blocks + side fin + edge buttons;
+# CD sampler: portrait plate, big round hero overhanging, segment readouts, screw clusters).
+# python3 wall_shapes.py -> out/wall_shapes.svg
 import math
 from colors import FAMILIES, BRAND_RED
 ACC = FAMILIES["dynamics"][1]
 o = []; a = o.append
-PW, PH = 450, 300                                       # panel size px
-a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW*2}" height="{PH*2+40}" viewBox="0 0 {PW*2} {PH*2+40}">')
-a('<defs><filter id="d"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-opacity=".22"/></filter>'
-  '<filter id="g"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>')
-a(f'<rect width="{PW*2}" height="{PH*2+40}" fill="#e6e6e4"/>')
-def T(x, y, s, size=11, fill="#111", anchor="middle", font="Space Mono", w=700):
-    a(f'<text x="{x}" y="{y}" font-family="{font}" font-weight="{w}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" dominant-baseline="central" letter-spacing=".6">{s}</text>')
-def knob(x, y, col, r=11):
-    a(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}" stroke="#0003"/><line x1="{x}" y1="{y}" x2="{x-4}" y2="{y-7}" stroke="{"#fff" if col != "#e3e3e0" else "#111"}" stroke-width="2.4" stroke-linecap="round"/>')
-def key(x, y): a(f'<rect x="{x-11}" y="{y-11}" width="22" height="22" rx="4" fill="#ff8a33" stroke="#0004"/>')
-def dots_v(x, y0, y1, lit, w=3):
-    n = int((y1 - y0) / 6)
-    for i in range(n):
-        for k in range(w):
-            on = i >= n - lit
-            a(f'<rect x="{x + k*5 - 2}" y="{y1 - i*6 - 2}" width="4" height="4" rx=".8" fill="{BRAND_RED if on and i > n-4 else ("#f2ede8" if on else "#3a3330")}"/>')
-def win(path): a(f'<path d="{path}" fill="#120f0e"/>')
-def body(path): a(f'<path d="{path}" fill="#d4d5d7" filter="url(#d)"/>'); a(f'<path d="{path}" fill="#e9e9e7" transform="translate(0 0)" stroke="#c9cacc" stroke-width="2"/>')
-def label(px, py, n, title, sub):
-    T(px + 18, py + 22, n, 13, ACC, "start"); T(px + 40, py + 22, title, 12, "#111", "start"); T(px + 40, py + 38, sub, 9.5, "#666", "start", w=400)
-def glass(x, y): T(x, y, "WALL", 15, "#111", "start", "Doto", 900)
+W, H = 900, 640
+a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
+a('''<defs><filter id="d" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-opacity=".22"/></filter>
+<filter id="s"><feDropShadow dx=".6" dy="1.4" stdDeviation="1" flood-opacity=".35"/></filter>
+<filter id="g"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<radialGradient id="disc" cx=".42" cy=".38" r=".75"><stop offset="0" stop-color="#ffb06a"/><stop offset=".55" stop-color="#ff7a1a"/><stop offset="1" stop-color="#b9500f"/></radialGradient>
+<radialGradient id="jw" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffd2c8"/><stop offset=".35" stop-color="#ff3b22"/><stop offset="1" stop-color="#7a0a06"/></radialGradient>
+<linearGradient id="fin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a4a"/><stop offset="1" stop-color="#d9600f"/></linearGradient></defs>''')
+a(f'<rect width="{W}" height="{H}" fill="#e6e6e4"/>')
+def T(x, y, s, size=9, fill="#111", anchor="middle", font="Space Mono", w=700, rot=0):
+    tr = f' transform="rotate({rot} {x} {y})"' if rot else ""
+    a(f'<text x="{x}" y="{y}" font-family="{font}" font-weight="{w}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" dominant-baseline="central" letter-spacing=".5"{tr}>{s}</text>')
+def R(x, y, w, h, r, fill, extra=""): a(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" {extra}/>')
+def C(x, y, r, fill, extra=""): a(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}" {extra}/>')
+def screw(x, y): C(x, y, 3.2, "#b9babd", 'stroke="#8a8b8e"'); a(f'<path d="M{x-1.8},{y} h3.6 M{x},{y-1.8} v3.6" stroke="#555" stroke-width=".9"/>')
+def knob(x, y, col, r=10, lbl=None):
+    for i in range(11):
+        t = math.radians(-135 + 27 * i); a(f'<line x1="{x+math.sin(t)*(r+3)}" y1="{y-math.cos(t)*(r+3)}" x2="{x+math.sin(t)*(r+5.5)}" y2="{y-math.cos(t)*(r+5.5)}" stroke="#333" stroke-width=".8"/>')
+    C(x, y, r, col, 'filter="url(#s)" stroke="#0002"')
+    a(f'<line x1="{x}" y1="{y}" x2="{x-r*0.45}" y2="{y-r*0.7}" stroke="{"#111" if col in ("#e3e3e0",) else "#fff"}" stroke-width="2.2" stroke-linecap="round"/>')
+    if lbl: T(x, y + r + 12, lbl, 6.5)
+def key(x, y, fill="#f1f1ee", leg="", led=None, lf="#222"):
+    R(x - 10, y - 10, 20, 20, 3.5, fill, 'filter="url(#s)" stroke="#0003"'); T(x, y, leg, 6, lf)
+    if led is not None: C(x + 8, y - 14, 1.4, BRAND_RED if led else "#555")
+def seg(x, y, w, txt, cap):
+    R(x, y, w, 16, 2, "#120f0e"); T(x + w / 2, y + 8, txt, 10, BRAND_RED, font="Doto", w=900); T(x + w / 2, y - 7, cap, 5.5, "#555")
+def title(x, y, n, name, sub):
+    T(x, y, n, 13, ACC, "start"); T(x + 18, y, name, 11.5, "#111", "start"); T(x + 18, y + 15, sub, 7.5, "#666", "start", w=400)
 
-# A — FLAT-TOP CAPSULE: a stadium sliced flat on top = the ceiling the limiter never crosses
-px, py = 0, 0; label(px, py, "A", "CAPSULA CORTADA", "techo plano = el ceiling")
-body(f"M{px+105},{py+95} L{px+345},{py+95} A118,118 0 0 1 {px+345},{py+270} L{px+105},{py+270} A118,118 0 0 1 {px+105},{py+95} Z".replace("A118,118 0 0 1", "A88,88 0 0 1"))
-a(f'<line x1="{px+105}" y1="{py+95}" x2="{px+345}" y2="{py+95}" stroke="{BRAND_RED}" stroke-width="3"/>')
-glass(px + 60, py + 120)
-win(f"M{px+150},{py+140} h200 a12,12 0 0 1 0,24 h-200 a12,12 0 0 1 0,-24 Z")
-for i in range(30): a(f'<rect x="{px+160+i*6.4}" y="{py+150}" width="4" height="4" fill="{BRAND_RED if i > 24 else ("#f2ede8" if i < 22 else "#3a3330")}"/>')
-knob(px + 110, py + 215, ACC, 16); knob(px + 225, py + 215, "#e3e3e0"); knob(px + 300, py + 215, "#0d0d0f"); key(px + 360, py + 205)
+# ============ 1. MODULE STACK (from the mic): grille block over a white body, orange side fin, edge keys ============
+ox = 0; title(ox + 22, 28, "1", "MODULO APILADO", "bloque rejilla + cuerpo, aleta lateral")
+# fin behind, left
+a(f'<path d="M{ox+92},{140} L{ox+58},{168} L{ox+58},{318} Q{ox+58},{330} {ox+70},{330} L{ox+96},{330} Z" fill="url(#fin)" filter="url(#d)"/>')
+C(ox + 74, 250, 7.5, "#b9babd", 'filter="url(#s)"'); C(ox + 74, 250, 5.5, "url(#jw)", 'filter="url(#g)"'); T(ox + 74, 266, "LIMIT", 5.5, "#fff")
+# grille block (graphite, meters glow through holes)
+R(ox + 88, 110, 150, 150, 10, "#56575b", 'filter="url(#d)"')
+for c in range(12):
+    for r in range(12):
+        x, y = ox + 100 + c * 11.5, 122 + r * 11.5
+        lvlL, lvlR = 8, 9
+        on = (c in (2, 3) and r >= 12 - lvlL) or (c in (8, 9) and r >= 12 - lvlR) or (c in (5, 6) and r < 3)
+        col = (BRAND_RED if (r < 3 and c in (5, 6)) or (on and r < 5) else "#f2ede8") if on else "#1d1d1f"
+        C(x, y, 3.6, col, 'filter="url(#g)"' if on else "")
+T(ox + 128, 272, "IN", 5.5, "#666"); T(ox + 163, 272, "GR", 5.5, "#666"); T(ox + 198, 272, "OUT", 5.5, "#666")
+# white body below, screws in corners
+R(ox + 88, 262, 150, 205, 10, "#f2f2f0", 'filter="url(#d)" stroke="#d6d6d4"')
+for sx, sy in ((ox + 98, 272), (ox + 228, 272), (ox + 98, 457), (ox + 228, 457)): screw(sx, sy)
+T(ox + 104, 300, "WALL", 18, "#111", "start", "Doto", 900); T(ox + 104, 318, "LIMITER / WL-1", 6, "#555", "start")
+seg(ox + 104, 340, 70, "-0.3", "CEILING")
+knob(ox + 125, 405, ACC, 15, "INPUT"); knob(ox + 195, 395, "#e3e3e0", 9, "CEIL"); knob(ox + 195, 438, "#0d0d0f", 9, "REL")
+# edge keys on the right side (like the mic's side buttons)
+R(ox + 238, 300, 9, 22, 3, ACC, 'filter="url(#s)"'); R(ox + 238, 330, 9, 22, 3, "#e3e3e0", 'filter="url(#s)"')
+T(ox + 262, 311, "OUT", 5.5, "#555"); T(ox + 260, 341, "IN", 5.5, "#555")
 
-# B — STANDING MONOLITH: the wall itself, upright; meters run its height
-px, py = PW, 0; label(px, py, "B", "MONOLITO VERTICAL", "el muro de pie, medidores a lo alto")
-body(f"M{px+170},{py+60} h110 a18,18 0 0 1 18,18 v200 a18,18 0 0 1 -18,18 h-110 a18,18 0 0 1 -18,-18 v-200 a18,18 0 0 1 18,-18 Z")
-T(px + 225, py + 80, "WALL", 13, "#111", "middle", "Doto", 900)
-win(f"M{px+180},{py+95} h90 v100 h-90 Z")
-dots_v(px + 190, py + 100, py + 190, 12); dots_v(px + 235, py + 100, py + 190, 14)
-knob(px + 200, py + 225, ACC, 14); knob(px + 252, py + 225, "#e3e3e0", 9); knob(px + 252, py + 258, "#0d0d0f", 9); key(px + 200, py + 262)
+# ============ 2. DISC PLATE (from the CD sampler): portrait plate, orange GR platter overhanging ============
+ox = 300; title(ox + 22, 28, "2", "PLATO", "placa vertical, disco GR que sobresale")
+R(ox + 55, 80, 190, 400, 8, "#cfd0d2", 'filter="url(#d)"'); R(ox + 57, 82, 186, 396, 7, "#e4e5e6")
+for sx, sy in ((ox + 66, 92), (ox + 76, 92), (ox + 66, 102), (ox + 224, 92), (ox + 234, 92), (ox + 234, 102)): screw(sx, sy)
+# platter: orange anodized disc partly outside the plate, dot ring = GR, spins with gain reduction
+C(ox + 178, 190, 82, "#1a1a1a", 'filter="url(#d)"'); C(ox + 178, 190, 78, "url(#disc)")
+for i in range(48):
+    t = 2 * math.pi * i / 48; lit = i < 8
+    C(ox + 178 + math.sin(t) * 64, 190 - math.cos(t) * 64, 2.1, BRAND_RED if lit else "#ffd2b0", 'filter="url(#g)"' if lit else "")
+C(ox + 178, 190, 20, "#e9e9e7", 'stroke="#b9babd" stroke-width="3"'); C(ox + 178, 190, 6, "#56575b")
+T(ox + 178, 140, "GAIN REDUCTION", 5.5, "#fff")
+T(ox + 70, 128, "WALL", 15, "#111", "start", "Doto", 900, rot=-90) if False else T(ox + 72, 290, "WALL", 16, "#111", "start", "Doto", 900)
+T(ox + 72, 306, "LIMITER / WL-1", 6, "#555", "start")
+seg(ox + 70, 335, 50, "-12", "IN"); seg(ox + 125, 335, 50, "2.4", "GR"); seg(ox + 180, 335, 50, "-0.3", "OUT")
+knob(ox + 95, 400, ACC, 14, "INPUT"); knob(ox + 155, 400, "#e3e3e0", 10, "CEILING"); knob(ox + 210, 400, "#0d0d0f", 10, "RELEASE")
+key(ox + 95, 452, "#f1f1ee", "OUT", True); key(ox + 122, 452, "#f1f1ee", "IN", False)
+C(ox + 210, 452, 8, "#b9babd", 'filter="url(#s)"'); C(ox + 210, 452, 6, "url(#jw)", 'filter="url(#g)"'); T(ox + 180, 452, "LIMIT", 5.5)
 
-# C — TERRACE: a raised ridge across the back (the wall) holding the meter, low deck for the controls
-px, py = 0, PH + 20; label(px, py, "C", "TERRAZA", "cresta elevada detras con el medidor")
-body(f"M{px+50},{py+120} q0,-30 30,-30 h290 q30,0 30,30 v120 q0,22 -22,22 h-306 q-22,0 -22,-22 Z")
-a(f'<path d="M{px+50},{py+150} h350" stroke="#bfc0c2" stroke-width="3"/>'); a(f'<path d="M{px+50},{py+153} h350" stroke="#ffffff" stroke-width="1.5"/>')
-win(f"M{px+120},{py+102} h250 a8,8 0 0 1 0,16 h-250 a8,8 0 0 1 0,-16 Z")
-for i in range(38): a(f'<rect x="{px+128+i*6.3}" y="{py+108}" width="4" height="4" fill="{BRAND_RED if i > 32 else ("#f2ede8" if i < 28 else "#3a3330")}"/>')
-glass(px + 64, py + 110)
-knob(px + 110, py + 205, ACC, 18); knob(px + 200, py + 205, "#e3e3e0"); knob(px + 260, py + 205, "#0d0d0f"); key(px + 330, py + 198); key(px + 360, py + 198)
-
-# D — DAM / TRAPEZOID: wide base, leaning sides, flat crest
-px, py = PW, PH + 20; label(px, py, "D", "PRESA", "trapecio: base ancha, cresta plana")
-body(f"M{px+120},{py+80} h210 q14,0 18,14 l42,160 q4,16 -12,16 h-314 q-16,0 -12,-16 l42,-160 q4,-14 18,-14 Z")
-T(px + 225, py + 100, "WALL", 13, "#111", "middle", "Doto", 900)
-win(f"M{px+140},{py+118} h170 l6,30 h-182 Z")
+# ============ 3. OFFSET SLABS (mic block logic, landscape): graphite meter slab riding on a white base ============
+ox = 600; title(ox + 22, 28, "3", "LOSAS DESPLAZADAS", "losa grafito sobre base blanca")
+R(ox + 28, 200, 250, 250, 12, "#f2f2f0", 'filter="url(#d)" stroke="#d6d6d4"')                       # white base
+R(ox + 78, 120, 210, 150, 12, "#2a2b2e", 'filter="url(#d)"')                                         # graphite slab, offset up-right
 for r in range(3):
-    for i in range(26): a(f'<rect x="{px+142+i*6.6}" y="{py+124+r*7}" width="4" height="4" fill="{BRAND_RED if i > 21 else ("#f2ede8" if i < 18 - r*3 else "#3a3330")}"/>')
-knob(px + 150, py + 215, "#e3e3e0"); knob(px + 225, py + 210, ACC, 18); knob(px + 300, py + 215, "#0d0d0f"); key(px + 120, py + 250); key(px + 330, py + 250)
+    for i in range(28):
+        lit = i < [22, 19, 24][r]
+        R(ox + 96 + i * 6.4, 150 + r * 12, 4.2, 6, 1, (BRAND_RED if i > 22 else "#f2ede8") if lit else "#3a3a3d", 'filter="url(#g)"' if lit else "")
+T(ox + 92, 140, "IN", 5.5, "#888", "end"); T(ox + 92, 152, "", 5); T(ox + 92, 166, "GR", 5.5, "#888", "end")
+seg(ox + 96, 205, 70, "-0.3", "CEILING")
+T(ox + 182, 213, "WALL", 18, "#e9e9e7", "start", "Doto", 900)
+for sx, sy in ((ox + 88, 130), (ox + 278, 130), (ox + 88, 260), (ox + 278, 260)): screw(sx, sy)
+knob(ox + 75, 330, ACC, 17, "INPUT GAIN"); knob(ox + 150, 320, "#e3e3e0", 10, "CEILING"); knob(ox + 205, 320, "#0d0d0f", 10, "RELEASE")
+key(ox + 150, 395, "#ff8a33", "OUT", True, "#fff"); key(ox + 178, 395, "#ff8a33", "IN", False, "#fff")
+C(ox + 235, 395, 8, "#b9babd", 'filter="url(#s)"'); C(ox + 235, 395, 6, "url(#jw)", 'filter="url(#g)"'); T(ox + 235, 413, "LIMIT", 5.5)
+T(ox + 40, 435, "LIMITER / WL-1", 6, "#555", "start")
 a("</svg>")
 open("out/wall_shapes.svg", "w").write("\n".join(o))
