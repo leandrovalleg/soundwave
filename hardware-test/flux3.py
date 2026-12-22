@@ -53,13 +53,13 @@ text("CUT", -27, -76.5, T + 0.01, 1.8, INK)
 # LISTEN: frosted translucent button in a tight pocket, dot-matrix headphone icon glowing below
 BX, BY = 40, -68
 recess(circ(7.75, 128), BX, BY)
-prism("btnbase", circ(7.7, 128), T - 2.9, T - 2.7, [mat("obase", (0.8, 0.77, 0.68), rough=0.6, emit=(1, 0.85, 0.5), es=1.5)], BX, BY)
-ICON = mat("oicon", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=10)   # red glow inside the yellow frost
+prism("btnbase", circ(7.7, 128), T - 2.9, T - 2.7, [mat("obase", (0.8, 0.77, 0.68), rough=0.6, emit=(1, 0.85, 0.5), es=0.7)], BX, BY)
+ICON = mat("oicon", lin("#d71921"), rough=0.5)   # icon painted in brand red on top of the frost   # red glow inside the yellow frost
 DOTS = [(BX + 2.7 * math.cos(math.radians(d)), BY + 0.8 + 2.7 * math.sin(math.radians(d))) for d in range(180, -1, -30)]
 DOTS += [(BX + dx, BY + dy) for dx in (-3.1, -2.1, 2.1, 3.1) for dy in (-0.2, -1.2)]
-for x_, y_ in DOTS: prism("btnsym", circ(0.38, 24), T - 2.7, T - 2.3, [ICON], x_, y_)
+for x_, y_ in DOTS: prism("btnsym", circ(0.42, 24), T + 1.6, T + 1.63, [ICON], x_, y_)
 FR = micro(mat("ofrost", (1.0, 0.8, 0.3), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
-prism("obtn", circ(7.6, 128), T - 2.0, T + 2.6, [FR], BX, BY, chamfer=0.9, cseg=4)
+prism("obtn", circ(7.6, 128), T - 2.0, T + 1.6, [FR], BX, BY, chamfer=0.9, cseg=4)
 text("LISTEN", BX, -78, T + 0.01, 1.7, INK)
 exec(open(os.path.join(HERE, "hwkit.py")).read().split("def key(")[0].split("def knob(")[1].join(["def knob(", ""]))   # knob part only
 def numbers(kx, ky, labels):
