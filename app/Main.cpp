@@ -502,6 +502,16 @@ struct Session
     }
 
     // Instruments go first in the chain and get the MIDI keyboard; effects go before the volume.
+    // sidechain: the source track feeds the plugin's second input, and its "Key" switch moves to Sidechain
+    static void setSidechain (te::Plugin& p, te::Track* source)
+    {
+        p.setSidechainSourceID (source ? source->itemID : te::EditItemID());
+        if (source && p.getNumWires() == 0) p.guessSidechainRouting();   // track in -> plugin in, source -> sidechain pins
+        for (auto* prm : p.getAutomatableParameters())
+            if (prm->getParameterName() == "Key") prm->setNormalisedParameter (source ? 1.0f : 0.0f, sendNotification);
+        p.edit.restartPlayback();   // the routing is part of the playback graph
+    }
+
     // replaces one plugin in the chain, keeping its slot and its on/off state
     void swapPlugin (te::AudioTrack& t, te::Plugin& old, const PluginDescription& d)
     {
@@ -3608,6 +3618,14 @@ struct DeviceChain : Component, DragAndDropTarget
                     byType[pluginType (types[i])].addItem (1000 + i, types[i].name.startsWith ("SW ") ? types[i].name.substring (3) : types[i].name);
             for (auto& [ty, sub] : byType) swapMenu.addSubMenu (ty, sub);
             m.addSubMenu ("Cambiar por...", swapMenu, ! byType.empty());
+            if (plugin->canSidechain())   // another track's sound decides when this one compresses / opens
+            {
+                PopupMenu sc; const auto cur = plugin->getSidechainSourceID();
+                sc.addItem (299, "Ninguna", true, ! cur.isValid());
+                for (int i = 0; i < others.size(); ++i)
+                    if (others[i] != track.get()) sc.addItem (300 + i, others[i]->getName(), true, cur == others[i]->itemID);
+                m.addSubMenu ("Sidechain desde...", sc);
+            }
             m.addSeparator();
             m.addItem (4, "Mover a la izquierda"); m.addItem (5, "Mover a la derecha");
             m.addSeparator();
@@ -3615,6 +3633,7 @@ struct DeviceChain : Component, DragAndDropTarget
             m.showMenuAsync ({}, [this, others, types] (int r)
             {
                 if (r >= 1000) { session.swapPlugin (*track, *plugin, types[r - 1000]); return; }
+                if (r == 299 || (r >= 300 && r < 400)) { Session::setSidechain (*plugin, r == 299 ? nullptr : others[r - 300]); session.changed(); return; }
                 if (r == 1) duplicate();
                 else if (r == 2) session.pluginClipboard = plugin->state.createCopy();
                 else if (r == 3) session.insertPluginCopy (*track, session.pluginClipboard, track->pluginList.indexOf (plugin.get()) + 1);
@@ -3645,7 +3664,10 @@ struct DeviceChain : Component, DragAndDropTarget
             g.setFont (sw::display (17.0f));
             g.drawText (plugin->getName().toUpperCase(), r.reduced (12, 8).removeFromTop (20).toNearestInt(), Justification::centredLeft);
             g.setColour (plugin->isSynth() ? sw::colour::accent : sw::colour::text2); g.setFont (sw::label (10.0f));
-            g.drawText (plugin->isSynth() ? "INSTRUMENTO" : "EFECTO", r.reduced (12, 8).withTrimmedTop (21).removeFromTop (13).toNearestInt(), Justification::centredLeft);
+            String kind = plugin->isSynth() ? "INSTRUMENTO" : "EFECTO";
+            if (auto sc = plugin->getSidechainSourceID(); sc.isValid())   // "SC < KICK": who drives the sidechain
+                if (auto* src = te::findTrackForID (session.edit.get() ? *session.edit : plugin->edit, sc)) { kind = "SC < " + src->getName().toUpperCase(); g.setColour (sw::colour::accent); }
+            g.drawText (kind, r.reduced (12, 8).withTrimmedTop (21).removeFromTop (13).toNearestInt(), Justification::centredLeft);
         }
         void resized() override
         {
@@ -5468,6 +5490,38 @@ struct SoundWaveApp : JUCEApplication
             const bool lgood = s.midiLearn->ccOf (*vol) == 21 && vol->getCurrentNormalisedValue() < 0.01f;
             std::cout << (lgood ? "OK   " : "FAIL ") << "midi learn cc=" << s.midiLearn->ccOf (*vol) << " value=" << vol->getCurrentNormalisedValue() << std::endl;
             ok &= lgood;
+            {   // sidechain: SQUEEZE on the pad, keyed by a loud second track, must turn the pad down
+                auto& kl = s.engine.getPluginManager().knownPluginList;
+                PluginDescription sq; for (auto& d : kl.getTypes()) if (d.name == "SW Squeeze") sq = d;
+                if (sq.name.isEmpty()) { std::cout << "SKIP sidechain (SW Squeeze not scanned)" << std::endl; }
+                else
+                {
+                    Session s2; s2.edit->ensureNumberOfAudioTracks (3);
+                    auto a = te::getAudioTracks (*s2.edit)[0], b = te::getAudioTracks (*s2.edit)[1], quiet = te::getAudioTracks (*s2.edit)[2];
+                    for (auto& f : wavs) if (f.getFileName().containsIgnoreCase ("PAD")) { s2.addAudioFile (*a, f, {}, false); s2.addAudioFile (*b, f, {}, false); }
+                    s2.insertPlugin (*a, sq);
+                    te::Plugin* comp = nullptr; for (auto p : a->pluginList) if (p->getName() == "SW Squeeze") comp = p;
+                    for (auto* prm : comp->getAutomatableParameters())
+                    { if (prm->getParameterName() == "Threshold") prm->setNormalisedParameter (0.0f, sendNotification);
+                      if (prm->getParameterName() == "Ratio") prm->setNormalisedParameter (1.0f, sendNotification); }
+                    auto level = [&]
+                    {
+                        auto f = dir.getChildFile ("selftest-sc.wav"); ExportOptions o; o.wav = true; o.normalise = 0;
+                        renderEdit (*s2.edit, f, o);
+                        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f)); float hi = 0;
+                        if (r) { Range<float> lv[2]; r->readMaxLevels (0, r->lengthInSamples, lv, 2); hi = jmax (lv[0].getEnd(), -lv[0].getStart()); }
+                        f.deleteFile(); return hi;
+                    };
+                    // both renders hear the pad twice (tracks a and b); only the key changes: an empty track vs. b
+                    Session::setSidechain (*comp, quiet);
+                    const float before = level();
+                    Session::setSidechain (*comp, b);
+                    const float after = level();
+                    const bool sgood = comp->canSidechain() && after < before * 0.75f;
+                    std::cout << (sgood ? "OK   " : "FAIL ") << "sidechain peak " << before << " -> " << after << " canSidechain=" << comp->canSidechain() << std::endl;
+                    ok &= sgood;
+                }
+            }
         }
         s.edit->getUndoManager().clearUndoHistory();
         return ok;
