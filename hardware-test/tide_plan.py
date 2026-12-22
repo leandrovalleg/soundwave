@@ -1,10 +1,10 @@
 # TIDE plan (proposal 2 "strips"): one white module per section, joined like a rack, cube depth.
-# OSC A/B carry the metal part: POSITION faders with red anodized caps. Frosted keys for every choice.
-# mm. python3 tide_plan.py && node snap2.js tide_plan 950 1770
+# OSC A/B carry the metal part: red anodized POSITION knobs (same knob form). No faders. Frosted keys for every choice.
+# mm. python3 tide_plan.py && node snap2.js tide_plan 950 1830
 import math
 SRCP = open("wall_plan.py").read()
 exec(SRCP[:SRCP.index("a(f'<svg")])
-W, H = 354, 190
+W, H = 366, 190
 ACC = "#e0322b"
 DOT = dict(font="Doto", w=900)
 a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W*S}" height="{H*S}" viewBox="0 0 {W*S} {H*S}">')
@@ -12,7 +12,7 @@ a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropS
 <filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-opacity=".25"/></filter>
 <filter id="glow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58a84"/><stop offset=".5" stop-color="#e0322b"/><stop offset="1" stop-color="#7a120e"/></linearGradient>
-<linearGradient id="frost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#d9dad8" stop-opacity=".95"/></linearGradient></defs>''')
+<radialGradient id="mknob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f58a84"/><stop offset=".6" stop-color="#e0322b"/><stop offset="1" stop-color="#7a120e"/></radialGradient><linearGradient id="frost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#d9dad8" stop-opacity=".95"/></linearGradient></defs>''')
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
 Y0, Y1 = -86, 78
 def strip(x0, w, name, tabcol, num):
@@ -41,17 +41,17 @@ def wavescreen(x0, y0, x1, y1, pos, bank):                  # dot waterfall: fra
             cur = abs(m - pos) < 0.11
             dot(bx + p * (x1 - x0 - 10), by + 2.4 + v * 2.0, True if cur else (i % 2 == 0), cur)
 K = lambda n: [""] * 11 if n is None else n
-xs = []; x = -174
-for w_ in (46, 46, 40, 46, 64, 46, 40): xs.append(x); x += w_ + 3
+xs = []; x = -180
+for w_ in (46, 46, 40, 46, 76, 46, 40): xs.append(x); x += w_ + 3
 
 # ---- OSC A / OSC B ----
 for k, (lbl, bank, pos, semi) in enumerate((("OSC A", 0, 0.6, 0.5), ("OSC B", 2, 0.3, 0.62))):
     x0 = xs[k]; strip(x0, 46, lbl, ACC, f"0{k+1}"); cx = x0 + 23
     wavescreen(x0 + 4, 40, x0 + 42, 57, pos, bank)
     for i, s in enumerate("BHVCD"): fkey(x0 + 6.2 + i * 8.4, 32, s, i == bank, 7.4)
-    fader(x0 + 11, -78, 18, pos); t("POS", x0 + 11, -82.5, 1.8)
-    knob(x0 + 31, 6, "#e3e3e0", "#111", "LEVEL", 0.8, K(None))
-    knob(x0 + 31, -26, "#55565a", "#fff", "SEMI", semi, K(["-24", "", "", "", "", "0", "", "", "", "", "+24"]))
+    knob(x0 + 23, 2, "url(#mknob)", "#fff", "POSITION", pos, K(["0", "", "", "", "", "", "", "", "", "", "1"]))   # red anodized metal
+    knob(x0 + 12, -40, "#e3e3e0", "#111", "LEVEL", 0.8, K(None))
+    knob(x0 + 34, -40, "#55565a", "#fff", "SEMI", semi, K(["-24", "", "", "", "", "", "", "", "", "", "+24"]))
     knob(x0 + 31, -58, "#0d0d0f", "#fff", "FINE", 0.5, K(None)) if False else None
 # ---- VOICE: unison, detune, spread, noise, volume ----
 x0 = xs[2]; strip(x0, 40, "VOICE", "#3a3b3e", "03"); cx = x0 + 20
@@ -69,20 +69,22 @@ for i in range(30):                                          # dot response curv
 knob(cx, 16, ACC, "#fff", "CUTOFF", 0.55, K(["20", "", "", "", "", "1K", "", "", "", "", "20K"]))
 knob(cx - 11, -22, "#e3e3e0", "#111", "RES", 0.3, K(None)); knob(cx + 11, -22, "#55565a", "#fff", "ENV", 0.6, K(None))
 knob(cx, -56, "#0d0d0f", "#fff", "KEY TRK", 0.5, K(None))
-# ---- ENV: amp + filter ADSR as short faders, each with a dot envelope ----
-x0 = xs[4]; strip(x0, 64, "ENV", "#3a3b3e", "05")
+# ---- ENV: amp + filter ADSR as knob rows, each with its dot envelope ----
+x0 = xs[4]; strip(x0, 76, "ENV", "#3a3b3e", "05")
 for h, (name, vals) in enumerate((("AMP", (0.05, 0.4, 0.8, 0.35)), ("FILTER", (0.1, 0.5, 0.3, 0.4)))):
-    hx = x0 + 3 + h * 30
-    screen(hx + 1, 42, hx + 28, 56); a_, d_, s_, r_ = vals
-    pts = [(0, 0), (a_ * 6 + 1, 1), (a_ * 6 + 1 + d_ * 7, s_), (19, s_), (19 + r_ * 8, 0)]
-    for i in range(26):                                      # sample the ADSR polyline as dots
-        u = i / 25 * pts[-1][0]
+    hx = x0 + 3 + h * 36
+    screen(hx + 1, 42, hx + 34, 56); a_, d_, s_, r_ = vals
+    pts = [(0, 0), (a_ * 8 + 1, 1), (a_ * 8 + 1 + d_ * 9, s_), (23, s_), (23 + r_ * 10, 0)]
+    for i in range(30):
+        u = i / 29 * pts[-1][0]
         for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
             if u0 <= u <= u1: v = v0 + (v1 - v0) * (u - u0) / max(u1 - u0, 1e-6); break
         dot(hx + 3 + u, 44 + v * 9.5, True, h == 0)
-    t(name, hx + 14.5, 37, 1.8, fill="#555")
+for r, (name, vals, col) in enumerate((("AMP", (0.05, 0.4, 0.8, 0.35), "#e3e3e0"), ("FILTER", (0.1, 0.5, 0.3, 0.4), "#55565a"))):
+    y = 14 - r * 48
+    t(name, x0 + 38, y + 14, 1.8, fill="#555")
     for i, (l, v) in enumerate(zip("ADSR", vals)):
-        fader(hx + 4.5 + i * 6.7, -76, 28, v, "#c9cacd" if h else "#e3e3e0", 5.2, 4.2); t(l, hx + 4.5 + i * 6.7, -81, 1.8)
+        knob(x0 + 11.5 + i * 17.7, y, col, "#111" if r == 0 else "#fff", l, v, K(None))
 # ---- LFO ----
 x0 = xs[5]; strip(x0, 46, "LFO", "#3a3b3e", "06"); cx = x0 + 23
 for i, s in enumerate(("SIN", "TRI", "SAW", "SQR", "RND")): fkey(x0 + 6.2 + i * 8.4, 54, s, i == 0, 7.4)
