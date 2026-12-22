@@ -2037,6 +2037,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             auto& c = p->getCurve();
             auto* um = &edit().getUndoManager();
             const int hit = autoPointAt (r, t, e.position);
+            if (hit < 0 && ! e.mods.isAnyModifierKeyDown())   // click a grey curve: it becomes the one you edit
+            {
+                const auto tm0 = timeAt ((float) e.x);
+                const float activeY = autoY (r, p->valueRange.convertTo0to1 (c.getNumPoints() ? c.getValueAt (tm0, p->getCurrentValue()) : p->getCurrentValue()));
+                if (std::abs (e.y - activeY) >= 8)
+                    for (auto* o : ghostParams (t, p))
+                        if (std::abs (e.y - autoY (r, o->valueRange.convertTo0to1 (o->getCurve().getValueAt (tm0, o->getCurrentValue())))) < 6)
+                        { t.state.setProperty ("swAutoParam", o->getFullName(), nullptr); repaint(); return; }
+            }
             if (hit >= 0 && (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)) { c.removePoint (hit, um); repaint(); return; }
             if (e.mods.isPopupMenu()) return;
             autoRow = r; autoCurveSeg = -1; autoDraw = false;
@@ -2427,11 +2436,19 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         for (auto* p : t.getAllAutomatableParams()) if (p->getFullName() == want) return p;
         return t.getVolumePlugin() ? t.getVolumePlugin()->volParam.get() : nullptr;
     }
+    static String es (const String& n)   // the engine's built-in names, in Spanish
+    {
+        if (n == "Volume & Pan Plugin") return "Pista";
+        if (n.startsWith ("Aux Send #")) return String::fromUTF8 ("Envío ") + String::charToString ((juce_wchar) ('A' + n.getTrailingIntValue() - 1));
+        if (n == "Send level") return "Nivel";
+        if (n == "Volume") return "Volumen";
+        return n;
+    }
     static String autoName (te::AutomatableParameter& p)
     {
-        auto plug = p.getPlugin() ? p.getPlugin()->getName() : String();
+        auto plug = p.getPlugin() ? es (p.getPlugin()->getName()) : String();
         if (dynamic_cast<te::VolumeAndPanPlugin*> (p.getPlugin())) plug = {};
-        return (plug.isNotEmpty() ? plug + " · " : String()) + p.getParameterName();
+        return (plug.isNotEmpty() ? plug + " · " : String()) + es (p.getParameterName());
     }
     Rectangle<int> autoLabel (int row) const { return rowBounds (row).withTrimmedLeft (headerW + 6).withHeight (18).translated (0, 3).withWidth (240); }
     float autoY (int row, float norm) const { auto r = rowBounds (row).reduced (0, 8).withTrimmedTop (12); return r.getBottom() - norm * r.getHeight(); }
@@ -2443,10 +2460,10 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         for (auto* p : t.getAllAutomatableParams())
         {
             if (dynamic_cast<te::AuxSendPlugin*> (p->getPlugin()) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (p->getPlugin())) continue;
-            const auto plug = p->getPlugin() ? p->getPlugin()->getName() : String ("Pista");
+            const auto plug = p->getPlugin() ? es (p->getPlugin()->getName()) : String ("Pista");
             if (plug != lastPlug) { m.addSectionHeader (plug.toUpperCase()); lastPlug = plug; }
             ps.add (p);
-            m.addItem (ps.size(), p->getParameterName() + (p->hasAutomationPoints() ? String::fromUTF8 ("  ●") : String()), true, p == autoParam (t));
+            m.addItem (ps.size(), es (p->getParameterName()) + (p->hasAutomationPoints() ? String::fromUTF8 ("  ●") : String()), true, p == autoParam (t));
         }
         m.showMenuAsync ({}, [this, ps, tr = te::AudioTrack::Ptr (&t)] (int r)
         { if (r > 0) { tr->state.setProperty ("swAutoParam", ps[r - 1]->getFullName(), nullptr); repaint(); } });
@@ -2456,6 +2473,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         auto* p = autoParam (t); if (! p) return;
         auto lane = rowBounds (row).withTrimmedLeft (headerW).toFloat();
         g.setColour (sw::colour::bg.withAlpha (0.55f)); g.fillRect (lane);   // clips fade back while editing automation
+        for (auto* o : ghostParams (t, p))   // the track's other automations, grey behind the active one
+        {
+            g.setColour (sw::colour::text2.withAlpha (0.5f)); g.strokePath (curvePath (row, *o, lane.getRight()), PathStrokeType (1.2f));
+            const float y0 = autoY (row, o->valueRange.convertTo0to1 (o->getCurve().getValueAt (timeAt ((float) headerW + 250), o->getCurrentValue())));
+            g.setFont (sw::label (9.0f)); g.drawText (autoName (*o).toUpperCase(), Rectangle<float> ((float) headerW + 260, y0 - 14, 300, 12), Justification::centredLeft);
+        }
         auto& curve = p->getCurve();
         auto norm = [p] (float v) { return p->valueRange.convertTo0to1 (v); };
         Path line;
@@ -2483,6 +2506,22 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         g.setColour (sw::colour::accent); g.fillRoundedRectangle (lab.toFloat().withWidth ((float) GlyphArrangement::getStringWidthInt (sw::label (9.0f), autoName (*p).toUpperCase()) + 30), 9.0f);
         g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
         g.drawText (autoName (*p).toUpperCase() + String::fromUTF8 ("  ▾"), lab.withTrimmedLeft (10), Justification::centredLeft);
+    }
+    Array<te::AutomatableParameter*> ghostParams (te::AudioTrack& t, te::AutomatableParameter* active)
+    {
+        Array<te::AutomatableParameter*> out;
+        for (auto* o : t.getAllAutomatableParams()) if (o != active && o->hasAutomationPoints()) out.add (o);
+        return out;
+    }
+    Path curvePath (int row, te::AutomatableParameter& p, float right)
+    {
+        Path path;
+        for (float x = (float) headerW; x <= right; x += 3)
+        {
+            const float y = autoY (row, p.valueRange.convertTo0to1 (p.getCurve().getValueAt (timeAt (x), p.getCurrentValue())));
+            if (x == (float) headerW) path.startNewSubPath (x, y); else path.lineTo (x, y);
+        }
+        return path;
     }
     bool clearAutomationInRange()   // automation mode + a time range selected: Delete clears its points
     {
