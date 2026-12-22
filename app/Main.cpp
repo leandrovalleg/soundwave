@@ -1644,6 +1644,22 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             g.setColour (sw::colour::text2); g.setFont (sw::mono (10.0f));
             g.drawText (String (bar + 1), (int) x + 4, ovH + loopH, 40, rulerH - ovH - loopH, Justification::centredLeft);
         }
+        {   // tempo and time signature changes after bar 1: dark tags like "140 BPM" / "3/4" on the bar line
+            auto& tsq = edit().tempoSequence;
+            auto tag = [&] (te::BeatPosition b, const String& txt, int row)
+            {
+                const float x = xFor (tsq.toTime (b));
+                if (x < headerW || x > rulerRight()) return;
+                g.setFont (sw::label (9.0f));
+                const float w = GlyphArrangement::getStringWidth (g.getCurrentFont(), txt) + 12;
+                auto pill = row == 0 ? Rectangle<float> (x + 2, (float) ovH + 1, w, (float) loopH - 2)          // tempo: in the loop row
+                                     : Rectangle<float> (x + 26, (float) (ovH + loopH + 4), w, 15.0f);           // time signature: after the bar number
+                g.setColour (sw::colour::text); g.fillRoundedRectangle (pill, 6.0f);
+                g.setColour (sw::colour::card); g.drawText (txt, pill.toNearestInt(), Justification::centred);
+            };
+            for (int i = 1; i < tsq.getNumTempos(); ++i) tag (tsq.getTempo (i)->getStartBeat(), String (tsq.getTempo (i)->getBpm(), 0) + " BPM", 0);
+            for (int i = 1; i < tsq.getTimeSigs().size(); ++i) tag (tsq.getTimeSig (i)->getStartBeat() + te::BeatDuration::fromBeats (0.0001), tsq.getTimeSig (i)->getStringTimeSig(), 1);
+        }
         for (auto v : markers())   // red flag: a line down the song and the name on a pill in the ruler
         {
             const float x = xFor (te::TimePosition::fromSeconds ((double) v["t"]));
@@ -1893,15 +1909,57 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (std::abs (x - xFor (te::TimePosition::fromSeconds ((double) m.getChild (i)["t"]))) < 6) return i;
         return -1;
     }
+    // index of the tempo (or time signature) change drawn near x; the first one (bar 1) is the song's own and can't be removed
+    int changeAt (int x, bool tempo)
+    {
+        auto& ts = edit().tempoSequence;
+        const int n = tempo ? ts.getNumTempos() : ts.getTimeSigs().size();
+        for (int i = 1; i < n; ++i)
+        {
+            const auto b = tempo ? ts.getTempo (i)->getStartBeat() : ts.getTimeSig (i)->getStartBeat();
+            if (std::abs (x - xFor (ts.toTime (b))) < 30) return i;
+        }
+        return -1;
+    }
     void markerMenu (int x)
     {
         const int i = markerAt (x);
         PopupMenu menu;
         if (i < 0) menu.addItem (1, String::fromUTF8 ("Añadir marcador aquí"));
         else { menu.addItem (2, "Renombrar"); menu.addItem (3, "Borrar marcador"); }
+        // tempo and time signature changes start on a bar line
+        auto& ts = edit().tempoSequence;
+        const auto bar = ts.toBarsAndBeats (timeAt ((float) x)).bars;
+        const auto barT = ts.toTime (te::tempo::BarsAndBeats { .bars = bar });
+        menu.addSeparator();
+        menu.addItem (4, String::fromUTF8 ("Cambio de tempo en el compás ") + String (bar + 1) + "...");
+        menu.addItem (5, String::fromUTF8 ("Cambio de compás en el compás ") + String (bar + 1) + "...");
+        const int tempoHit = changeAt (x, true), sigHit = changeAt (x, false);
+        if (tempoHit > 0) menu.addItem (6, "Borrar cambio de tempo");
+        if (sigHit > 0) menu.addItem (7, String::fromUTF8 ("Borrar cambio de compás"));
         const auto t = snapBeat (timeAt ((float) x), false);
-        menu.showMenuAsync ({}, [this, i, t] (int r)
+        menu.showMenuAsync ({}, [this, i, t, barT, tempoHit, sigHit] (int r)
         {
+            auto& tsq = edit().tempoSequence;
+            if (r == 6) { tsq.removeTempo (tempoHit, false); session.changed(); repaint(); return; }
+            if (r == 7) { tsq.removeTimeSig (sigHit); session.changed(); repaint(); return; }
+            if (r == 4 || r == 5)
+            {
+                const bool tempo = r == 4;
+                auto* w = new AlertWindow (tempo ? "Cambio de tempo" : String::fromUTF8 ("Cambio de compás"),
+                                           tempo ? String::fromUTF8 ("BPM desde este compás") : String::fromUTF8 ("Compás desde aquí (p. ej. 3/4, 6/8)"), MessageBoxIconType::NoIcon);
+                w->addTextEditor ("v", tempo ? String (tsq.getTempoAt (barT).getBpm(), 1) : tsq.getTimeSigAt (barT).getStringTimeSig());
+                w->addButton ("OK", 1, KeyPress (KeyPress::returnKey)); w->addButton ("Cancelar", 0, KeyPress (KeyPress::escapeKey));
+                w->enterModalState (true, ModalCallbackFunction::create ([this, w, tempo, barT] (int ok)
+                {
+                    if (! ok) return;
+                    auto& sq = edit().tempoSequence; const auto v = w->getTextEditorContents ("v").trim();
+                    if (tempo) { const double bpm = v.getDoubleValue(); if (bpm >= 20 && bpm <= 400) { if (auto tp = sq.insertTempo (barT)) tp->setBpm (bpm); } }
+                    else if (v.containsChar ('/') && v.getIntValue() > 0) { if (auto sg = sq.insertTimeSig (barT)) sg->setStringTimeSig (v); }
+                    session.changed(); repaint();
+                }), true);
+                return;
+            }
             auto m = markers(); auto* um = &edit().getUndoManager();
             if (r == 1) addMarker (t);
             if (r == 3 && i >= 0) { m.removeChild (i, um); edit().markAsChanged(); repaint(); }
@@ -5490,6 +5548,16 @@ struct SoundWaveApp : JUCEApplication
             const bool lgood = s.midiLearn->ccOf (*vol) == 21 && vol->getCurrentNormalisedValue() < 0.01f;
             std::cout << (lgood ? "OK   " : "FAIL ") << "midi learn cc=" << s.midiLearn->ccOf (*vol) << " value=" << vol->getCurrentNormalisedValue() << std::endl;
             ok &= lgood;
+            {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
+                Session s3; auto& ts = s3.edit->tempoSequence;
+                ts.getTempo (0)->setBpm (120.0);
+                if (auto tp = ts.insertTempo (ts.toTime (te::tempo::BarsAndBeats { .bars = 1 }))) tp->setBpm (60.0);
+                if (auto sg = ts.insertTimeSig (ts.toTime (te::tempo::BarsAndBeats { .bars = 2 }))) sg->setStringTimeSig ("3/4");
+                const double t3 = ts.toTime (te::tempo::BarsAndBeats { .bars = 2 }).inSeconds(), t4 = ts.toTime (te::tempo::BarsAndBeats { .bars = 3 }).inSeconds();
+                const bool tgood = std::abs (t3 - 6.0) < 0.01 && std::abs (t4 - 9.0) < 0.01;   // bar 3 in 3/4 at 60 BPM lasts 3 s
+                std::cout << (tgood ? "OK   " : "FAIL ") << "tempo changes bar3=" << t3 << "s bar4=" << t4 << "s" << std::endl;
+                ok &= tgood;
+            }
             {   // sidechain: SQUEEZE on the pad, keyed by a loud second track, must turn the pad down
                 auto& kl = s.engine.getPluginManager().knownPluginList;
                 PluginDescription sq; for (auto& d : kl.getTypes()) if (d.name == "SW Squeeze") sq = d;
