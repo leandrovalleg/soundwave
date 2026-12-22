@@ -321,9 +321,18 @@ struct Session
         auto* ct = dynamic_cast<te::ClipTrack*> (keep.getTrack());
         if (! ct) return;
         const auto r = keep.getPosition().time;
+        auto* xa = dynamic_cast<te::AudioClipBase*> (&keep);
         for (auto c : ct->getClips())
             if (c != &keep && c->getPosition().time.overlaps (r))
-                ct->deleteRegionOfClip (c, c->getPosition().time.getIntersectionWith (r), nullptr);
+            {
+                // crossfade on: two audio clips may overlap and fade into each other, but only at their edges
+                auto* xb = dynamic_cast<te::AudioClipBase*> (c);
+                const auto o = c->getPosition().time.getIntersectionWith (r);
+                if (xa && xb && xa->getAutoCrossfade() && ! r.contains (c->getPosition().time) && ! c->getPosition().time.contains (r))
+                { xb->setAutoCrossfade (true); continue; }
+                ct->deleteRegionOfClip (c, o, nullptr);
+            }
+        if (xa && xa->getAutoCrossfade()) xa->updateAutoCrossfadesAsync (true);
     }
     void duplicateSelected()
     {
@@ -1695,6 +1704,25 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     Graphics::ScopedSaveState ss (g);
                     if (rev) g.addTransform (AffineTransform::scale (-1.0f, 1.0f, b.getCentreX(), 0.0f));
                     waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (15), this);
+                    if (auto* a = dynamic_cast<te::AudioClipBase*> (c))
+                    {
+                        auto body = b.reduced (2, 3).withTrimmedTop (15);
+                        const float fi = jmin (body.getWidth(), (float) (a->getFadeIn().inSeconds() * pxPerSec)), fo = jmin (body.getWidth(), (float) (a->getFadeOut().inSeconds() * pxPerSec));
+                        Path shade;   // the faded part of the sound is veiled, under a straight fade line
+                        if (fi > 1) { shade.startNewSubPath (body.getX(), body.getY()); shade.lineTo (body.getX() + fi, body.getY()); shade.lineTo (body.getX(), body.getBottom()); shade.closeSubPath(); }
+                        if (fo > 1) { shade.startNewSubPath (body.getRight(), body.getY()); shade.lineTo (body.getRight() - fo, body.getY()); shade.lineTo (body.getRight(), body.getBottom()); shade.closeSubPath(); }
+                        g.setColour (sw::colour::bg.withAlpha (0.75f)); g.fillPath (shade);
+                        g.setColour (sw::colour::text2);
+                        if (fi > 1) g.drawLine (body.getX(), body.getBottom(), body.getX() + fi, body.getY(), 1.2f);
+                        if (fo > 1) g.drawLine (body.getRight() - fo, body.getY(), body.getRight(), body.getBottom(), 1.2f);
+                        if (c == selected || fi > 1 || fo > 1)
+                            for (bool in : { true, false })
+                            {
+                                auto h = fadeHandle (b, *a, in);
+                                g.setColour (sw::colour::card); g.fillEllipse (h.x - 4, h.y - 4, 8, 8);
+                                g.setColour (sw::colour::text); g.drawEllipse (h.x - 4, h.y - 4, 8, 8, 1.4f);
+                            }
+                    }
                 }
                 if (auto tc = Session::trackColour (*t); ! tc.isTransparent())
                 { g.setColour (tc); g.fillRoundedRectangle (b.withHeight (4.0f).reduced (6.0f, 0).translated (0, 2.0f), 2.0f); }
@@ -2076,8 +2104,19 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (e.mods.isPopupMenu())
             {
                 PopupMenu m; m.addItem (1, "Borrar clip");
+                auto* ac = dynamic_cast<te::AudioClipBase*> (selected);
+                if (ac)
+                {
+                    m.addItem (2, String::fromUTF8 ("Crossfade al solaparse con otro clip"), true, ac->getAutoCrossfade());
+                    m.addItem (3, "Quitar fades", ac->getFadeIn() > te::TimeDuration() || ac->getFadeOut() > te::TimeDuration());
+                }
                 m.showMenuAsync ({}, [this, c = te::Clip::Ptr (selected)] (int res)
-                    { if (res == 1) { c->removeFromParent(); selected = nullptr; session.changed(); } });
+                {
+                    auto* a = dynamic_cast<te::AudioClipBase*> (c.get());
+                    if (res == 1) { c->removeFromParent(); selected = nullptr; session.changed(); }
+                    if (res == 2 && a) { a->setAutoCrossfade (! a->getAutoCrossfade()); if (! a->getAutoCrossfade()) { a->setFadeIn ({}); a->setFadeOut ({}); } a->updateAutoCrossfadesAsync (true); repaint(); }
+                    if (res == 3 && a) { a->setAutoCrossfade (false); a->setFadeIn ({}); a->setFadeOut ({}); repaint(); }
+                });
                 return;
             }
             edit().getTransport().setPosition (timeAt ((float) e.x));   // like Ableton: clicking a clip also moves the playhead there
@@ -2088,7 +2127,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 mc->setLoopRangeBeats ({ 0_bp, mc->getLengthInBeats() });   // from now on the clip repeats when stretched
             dragRow = row; edited = false;
             auto b = clipBounds (row, *selected);
-            dragMode = e.x - b.getX() < 7 ? trimLeft : b.getRight() - e.x < 7 ? trimRight : moveClip;
+            const int fh = fadeHit (b, *selected, e.position);
+            dragMode = fh == 1 ? fadeIn : fh == 2 ? fadeOut : e.x - b.getX() < 7 ? trimLeft : b.getRight() - e.x < 7 ? trimRight : moveClip;
             return;
         }
         if (e.x < headerW) return;
@@ -2275,6 +2315,18 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             repaint(); return;
         }
         if (! selected || e.mods.isPopupMenu()) return;
+        if (dragMode == fadeIn || dragMode == fadeOut)
+        {
+            if (auto* a = dynamic_cast<te::AudioClipBase*> (selected))
+            {
+                auto b = clipBounds (dragRow, *selected);
+                const double px = dragMode == fadeIn ? e.position.x - b.getX() - 8 : b.getRight() - 8 - e.position.x;
+                const auto len = te::TimeDuration::fromSeconds (jlimit (0.0, selected->getPosition().getLength().inSeconds(), px / pxPerSec));
+                if (dragMode == fadeIn) a->setFadeIn (len); else a->setFadeOut (len);
+                repaint();
+            }
+            return;
+        }
         auto from = dragMode == trimRight ? dragEnd : dragStart;
         auto t = te::TimePosition::fromSeconds (jmax (0.0, from.inSeconds() + e.getDistanceFromDragStartX() / pxPerSec));
         if (! e.mods.isAltDown())   // snap to 1/16 unless Alt
@@ -2308,7 +2360,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     void mouseMove (const MouseEvent& e) override
     {
         int row; auto c = clipAt (e.getPosition(), row);
-        auto edge = c && (e.x - clipBounds (row, *c).getX() < 7 || clipBounds (row, *c).getRight() - e.x < 7);
+        auto edge = c && (e.x - clipBounds (row, *c).getX() < 7 || clipBounds (row, *c).getRight() - e.x < 7 || fadeHit (clipBounds (row, *c), *c, e.position) != 0);
         if (e.y < rulerH && e.x >= headerW && e.x < rulerRight())
         {
             auto lr = edit().getTransport().getLoopRange();
@@ -2419,7 +2471,22 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     float scrollX = 0;
     te::Clip* selected = nullptr;
     te::TimePosition dragStart, dragEnd;
-    enum { moveClip, trimLeft, trimRight } dragMode = moveClip;
+    enum { moveClip, trimLeft, trimRight, fadeIn, fadeOut } dragMode = moveClip;
+    // fade handles: two dots on the top edge of an audio clip, at the end of its fade in / start of its fade out
+    static constexpr float fadeBand = 14.0f;
+    Point<float> fadeHandle (Rectangle<float> b, te::AudioClipBase& a, bool in) const
+    {
+        const float w = (float) ((in ? a.getFadeIn() : a.getFadeOut()).inSeconds() * pxPerSec);
+        return { in ? jmin (b.getRight() - 8, b.getX() + 8 + w) : jmax (b.getX() + 8, b.getRight() - 8 - w), b.getY() + 7 };
+    }
+    int fadeHit (Rectangle<float> b, te::Clip& c, Point<float> p) const
+    {
+        auto* a = dynamic_cast<te::AudioClipBase*> (&c);
+        if (! a || p.y > b.getY() + fadeBand) return 0;
+        if (fadeHandle (b, *a, true).getDistanceFrom (p) < 8) return 1;
+        if (fadeHandle (b, *a, false).getDistanceFrom (p) < 8) return 2;
+        return 0;
+    }
     te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
@@ -5587,6 +5654,32 @@ struct SoundWaveApp : JUCEApplication
             const bool lgood = s.midiLearn->ccOf (*vol) == 21 && vol->getCurrentNormalisedValue() < 0.01f;
             std::cout << (lgood ? "OK   " : "FAIL ") << "midi learn cc=" << s.midiLearn->ccOf (*vol) << " value=" << vol->getCurrentNormalisedValue() << std::endl;
             ok &= lgood;
+            {   // fades and crossfade: fade in silences the start; with crossfade on, an overlapping clip is kept
+                Session s4; s4.edit->ensureNumberOfAudioTracks (1);
+                auto tr = te::getAudioTracks (*s4.edit)[0];
+                File pad; for (auto& f : wavs) if (f.getFileName().containsIgnoreCase ("PAD")) pad = f;
+                s4.addAudioFile (*tr, pad, {}, false);
+                auto* a = dynamic_cast<te::AudioClipBase*> (tr->getClips()[0]);
+                a->setFadeIn (te::TimeDuration::fromSeconds (2.0));
+                auto f = dir.getChildFile ("selftest-fade.wav"); ExportOptions o; o.wav = true; o.normalise = 0;
+                renderEdit (*s4.edit, f, o);
+                float early = 0, late = 0;
+                if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f)); r)
+                {
+                    Range<float> lv[2]; const auto sr = (int64) r->sampleRate;
+                    r->readMaxLevels (0, sr / 20, lv, 2); early = jmax (lv[0].getEnd(), -lv[0].getStart());
+                    r->readMaxLevels (sr * 2, sr / 2, lv, 2); late = jmax (lv[0].getEnd(), -lv[0].getStart());
+                }
+                f.deleteFile();
+                a->setAutoCrossfade (true);
+                s4.addAudioFile (*tr, pad, {}, false);
+                auto* b = tr->getClips()[1];
+                b->setStart (a->getPosition().getEnd() - te::TimeDuration::fromSeconds (0.5), false, true);
+                Session::makeRoom (*a);
+                const bool fgood = early < late * 0.1f && tr->getClips().size() == 2 && tr->getClips()[1]->getPosition().getStart() < a->getPosition().getEnd();
+                std::cout << (fgood ? "OK   " : "FAIL ") << "fade in start=" << early << " later=" << late << " crossfade clips=" << tr->getClips().size() << std::endl;
+                ok &= fgood;
+            }
             {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
                 Session s3; auto& ts = s3.edit->tempoSequence;
                 ts.getTempo (0)->setBpm (120.0);
