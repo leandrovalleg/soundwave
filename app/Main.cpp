@@ -2684,7 +2684,7 @@ struct PianoRoll : Component
     {
         grid.addItemList (gridNames, 1); grid.setSelectedId (3, dontSendNotification);
         grid.onChange = [this] { repaint(); };
-        length.addItemList ({ "1 BAR", "2 BARS", "4 BARS", "8 BARS" }, 1);
+        length.addItemList ({ String::fromUTF8 ("1 COMPÁS"), "2 COMPASES", "4 COMPASES", "8 COMPASES" }, 1);
         length.onChange = [this] { if (clip) { auto bars = std::array { 1, 2, 4, 8 }[(size_t) length.getSelectedItemIndex()];
                                                setClipBars (bars); } };
         quantise.onClick = [this] { quantiseAll(); };
@@ -2696,6 +2696,11 @@ struct PianoRoll : Component
         listen.setClickingTogglesState (true); listen.setToggleState (true, dontSendNotification);
         listen.setTooltip (String::fromUTF8 ("Escuchar las notas al pulsarlas"));
         addAndMakeVisible (listen);
+        lane.addItemList ({ "Velocidad", "Pitch bend", String::fromUTF8 ("Modulación (CC1)"), String::fromUTF8 ("Expresión (CC11)"), "Volumen (CC7)", "Sustain (CC64)" }, 1);
+        lane.setSelectedId (1, dontSendNotification);
+        lane.setTooltip (String::fromUTF8 ("Carril de abajo: dibuja la velocidad de las notas o un controlador. Clic derecho borra un punto."));
+        lane.onChange = [this] { repaint(); };
+        addAndMakeVisible (lane);
         setWantsKeyboardFocus (true);
     }
 
@@ -2721,8 +2726,72 @@ struct PianoRoll : Component
     te::MidiList& seq() { return clip->getSequence(); }
     juce::UndoManager* um() { return &session.edit->getUndoManager(); }
 
-    static constexpr int keysW = 46, rowH = 11, toolH = 34;
-    Rectangle<int> rollArea() const { return getLocalBounds().withTrimmedTop (toolH).withTrimmedLeft (keysW); }
+    static constexpr int keysW = 46, rowH = 11, toolH = 34, laneH = 78;
+    Rectangle<int> rollArea() const { return getLocalBounds().withTrimmedTop (toolH).withTrimmedLeft (keysW).withTrimmedBottom (laneH + 6); }
+
+    // ---- lane under the notes: velocity, or one controller (pitch bend, CC); draw with the mouse
+    Rectangle<int> laneArea() const { return getLocalBounds().withTrimmedLeft (keysW).removeFromBottom (laneH).reduced (0, 4); }
+    int laneCC() const { static const int t[] { -1, te::MidiControllerEvent::pitchWheelType, 1, 11, 7, 64 }; return t[jlimit (0, 5, lane.getSelectedItemIndex())]; }
+    float laneY (float norm) const { auto r = laneArea().toFloat(); return r.getBottom() - norm * r.getHeight(); }
+    float laneNorm (float y) const { auto r = laneArea().toFloat(); return jlimit (0.0f, 1.0f, (r.getBottom() - y) / r.getHeight()); }
+    static constexpr int ccMax = 127 << 7;   // the engine keeps controller values 14-bit
+    void paintLane (Graphics& g)
+    {
+        auto r = laneArea();
+        g.setColour (sw::colour::bg); g.fillRoundedRectangle (r.toFloat(), 6.0f);
+        g.setColour (sw::colour::line); g.drawHorizontalLine ((int) laneY (0.5f), (float) r.getX(), (float) r.getRight());
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
+        static const char* shortName[] { "VEL", "PB", "CC1", "CC11", "CC7", "CC64" };
+        g.drawText (shortName[jlimit (0, 5, lane.getSelectedItemIndex())], getLocalBounds().removeFromBottom (laneH).withWidth (keysW - 2).reduced (2, 6), Justification::topLeft);
+        if (laneCC() < 0)
+        {
+            for (auto n : seq().getNotes())
+            {
+                const float x = xFor (n->getStartBeat().inBeats()), y = laneY (n->getVelocity() / 127.0f);
+                g.setColour (sel.contains (n) ? sw::colour::text : sw::colour::accent);
+                g.fillRect (x, y, 3.0f, (float) r.getBottom() - y);
+                g.fillEllipse (x - 2.0f, y - 2.5f, 7.0f, 7.0f);
+            }
+            return;
+        }
+        Path p; bool first = true; float lastY = laneY (te::MidiControllerEvent::getControllerDefautValue (laneCC()) / (float) ccMax);
+        g.setColour (sw::colour::accent);
+        for (auto ev : seq().getControllerEvents())
+        {
+            if (ev->getType() != laneCC()) continue;
+            const float x = xFor (ev->getBeatPosition().inBeats()), y = laneY (ev->getControllerValue() / (float) ccMax);
+            if (first) { p.startNewSubPath ((float) r.getX(), lastY); first = false; }
+            p.lineTo (x, lastY); p.lineTo (x, y); lastY = y;   // MIDI controllers hold their value until the next one
+            g.fillEllipse (x - 3.0f, y - 3.0f, 6.0f, 6.0f);
+        }
+        if (! first) { p.lineTo ((float) r.getRight(), lastY); g.strokePath (p, PathStrokeType (1.5f)); }
+    }
+    bool laneMouse (const MouseEvent& e, bool down)
+    {
+        if (! clip || (down && ! laneArea().contains (e.getPosition()))) return false;
+        const float x = e.position.x, norm = laneNorm (e.position.y);
+        if (laneCC() < 0)   // velocity: every note started under the mouse (selected ones together)
+        {
+            for (auto n : seq().getNotes())
+                if (std::abs (xFor (n->getStartBeat().inBeats()) - x) < 5)
+                {
+                    const int v = jlimit (1, 127, roundToInt (norm * 127));
+                    if (sel.contains (n)) for (auto* o : sel) o->setVelocity (v, um()); else n->setVelocity (v, um());
+                }
+            repaint(); return true;
+        }
+        const auto beat = te::BeatPosition::fromBeats (snap (beatAt (x)));
+        for (auto ev : seq().getControllerEvents())   // one value per grid step: replace what is there
+            if (ev->getType() == laneCC() && std::abs (ev->getBeatPosition().inBeats() - beat.inBeats()) < 1e-6)
+            {
+                if (e.mods.isPopupMenu()) seq().removeControllerEvent (*ev, um());
+                else ev->setControllerValue (roundToInt (norm * ccMax), um());
+                repaint(); return true;
+            }
+        if (! e.mods.isPopupMenu()) seq().addControllerEvent (beat, laneCC(), roundToInt (norm * ccMax), um());
+        repaint(); return true;
+    }
+    bool laneDrag = false;
     float xFor (double beat) const { auto r = rollArea(); return r.getX() + (float) (beat / lenBeats()) * r.getWidth(); }
     double beatAt (float x) const { auto r = rollArea(); return jmax (0.0, (x - r.getX()) / r.getWidth() * lenBeats()); }
     float yFor (int note) const { return (float) (rollArea().getY() + (topNote - note) * rowH); }
@@ -2772,6 +2841,7 @@ struct PianoRoll : Component
             g.setColour (sw::colour::card.withAlpha (0.5f));
             g.fillRect (nb.removeFromLeft (3.0f).reduced (0, 2));   // velocity-ish tick
         }
+        paintLane (g);
         if (! marquee.isEmpty())   // drag on an empty spot selects every note it touches
         {
             g.setColour (sw::colour::accent.withAlpha (0.08f)); g.fillRect (marquee);
@@ -2824,6 +2894,7 @@ struct PianoRoll : Component
 
     void mouseDown (const MouseEvent& e) override
     {
+        if ((laneDrag = laneMouse (e, true))) return;
         if (! clip || ! rollArea().contains (e.getPosition())) return;
         pruneSel();
         grabKeyboardFocus();
@@ -2850,6 +2921,7 @@ struct PianoRoll : Component
     }
     void mouseDrag (const MouseEvent& e) override
     {
+        if (laneDrag) { laneMouse (e, false); return; }
         if (pendingAdd)
         {
             if (e.getDistanceFromDragStart() < 4) return;
@@ -2882,6 +2954,7 @@ struct PianoRoll : Component
     }
     void mouseUp (const MouseEvent& e) override
     {
+        if (laneDrag) { laneDrag = false; return; }
         if (pendingAdd && marquee.isEmpty() && clip)   // a plain click on an empty spot draws a note
         {
             auto start = snap (beatAt (e.position.x));
@@ -2982,14 +3055,16 @@ struct PianoRoll : Component
         labels[1]->setBounds (t.removeFromLeft (56)); length.setBounds (t.removeFromLeft (96)); t.removeFromLeft (10);
         quantise.setBounds (t.removeFromLeft (92)); t.removeFromLeft (6);
         octDown.setBounds (t.removeFromLeft (64)); t.removeFromLeft (4); octUp.setBounds (t.removeFromLeft (64)); t.removeFromLeft (10);
-        listen.setBounds (t.removeFromLeft (56));
+        listen.setBounds (t.removeFromLeft (56)); t.removeFromLeft (10);
+        lane.setBounds (t.removeFromLeft (150));
     }
 
     Session& session;
     te::MidiClip::Ptr clip;
     ComboBox grid, length;
-    Pill quantise { "QUANTISE" }, octUp { "OCT +" }, octDown { "OCT -" };
+    Pill quantise { "CUANTIZAR" }, octUp { "OCT +" }, octDown { "OCT -" };
     Pill listen { "OIR" };
+    ComboBox lane;
     OwnedArray<Label> labels;
     int topNote = 84;
     te::MidiNote* dragNote = nullptr;
