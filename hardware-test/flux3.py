@@ -45,7 +45,7 @@ for i in range(44):
         on = r < n
         prism("seg", rrect(1.5, 1.5, 0.2), T + 0.1, T + 0.3, [(LED_RD if hi else LED_WH) if on else LED_DIM], -51 + p * 102, 29 + r * 3.6, smooth=False)
 text("2.4 KHZ . CUT -6.0 DB", 34, 61, T + 0.12, 2.2, SEG_ON, "Doto.ttf")
-text("FLUX", -48, 18, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("DYNAMIC EQ  /  FX-1", -48, 12, T + 0.01, 1.8, INK, al="LEFT")
+text("FLUX", -48, 18, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("DYNAMIC EQ  /  FL-1", -48, 12, T + 0.01, 1.8, INK, al="LEFT")
 # cut meter
 prism("cutm", rrect(54, 8, 1.4), T - 0.5, T + 0.1, [DISP], -26, -69, chamfer=0.2, cseg=2)
 for i in range(16): prism("seg", rrect(1.6, 1.6, 0.2), T + 0.1, T + 0.3, [LED_RD if i < 6 else LED_DIM], -50 + i * 3.2, -69, smooth=False)
@@ -69,12 +69,12 @@ def numbers(kx, ky, labels):
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, GRY, BLK = (0.86, 0.86, 0.84), (0.16, 0.16, 0.17), (0.025, 0.025, 0.028)
-for kx, ky, col, ind, lbl, ang, nums in ((0, -4, ACC, IW, "FREQ", 27, N("20", "1K", "20K")),
+for kx, ky, col, ind, lbl, ang, nums in ((0, -4, ACC, IW, "FREQ", 27, N("40", "1K", "16K")),
                                          (-36, -4, LGT, INK, "Q", -27, N("0.3", "", "10")),
                                          (36, -4, GRY, IW, "THRESH", 0, N("-60", "-30", "0")),
-                                         (-45, -38, LGT, INK, "RATIO", -54, N("1", "", "20")),
+                                         (-45, -38, LGT, INK, "RATIO", -54, N("1", "", "10")),
                                          (-15, -38, LGT, INK, "RANGE", 0, N("0", "", "-24")),
-                                         (15, -38, BLK, IW, "ATTACK", -81, N("0.1", "", "100")),
+                                         (15, -38, BLK, IW, "ATTACK", -81, N("0.5", "", "100")),
                                          (45, -38, BLK, IW, "RELEASE", -27, N("10", "", "1K"))):
     knob(kx, ky, col, ind, lbl, ang, metal=(lbl == "FREQ")); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U

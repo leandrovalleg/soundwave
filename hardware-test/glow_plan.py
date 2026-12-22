@@ -27,12 +27,12 @@ for ring in range(5):
 circ(PX, PY, 1.2, BRAND_RED, 'filter="url(#glow)"')
 t("HEAT", PX, PY - 37, 1.8, fill="#555")
 # ---- name + right column ----
-t("GLOW", 22, 54, 6, "start", **DOT); t("TUBE DRIVE  /  FX-2", 22, 48.5, 1.8, "start", "#555")
+t("GLOW", 22, 54, 6, "start", **DOT); t("TUBE DRIVE  /  GL-1", 22, 48.5, 1.8, "start", "#555")
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
-knob(42, 26, "url(#mknob)", "#fff", "DRIVE", 0.6, N("0", "", "10"))
-knob(42, -6, "#e3e3e0", "#111", "WARMTH", 0.4, N("0", "", "10"))
+knob(42, 26, "url(#mknob)", "#fff", "DRIVE", 0.6, N("0", "", "36"))
+knob(42, -6, "#e3e3e0", "#111", "WARMTH", 0.4, N("0", "", "100"))
 # ---- bottom row ----
-for i, (l, c, v, n_) in enumerate((("TONE", "#e3e3e0", 0.5, N("DARK", "", "BRIGHT")), ("MIX", "#0d0d0f", 1.0, N("0", "", "100")), ("OUTPUT", "#0d0d0f", 0.5, N("-12", "0", "+12")))):
+for i, (l, c, v, n_) in enumerate((("TONE", "#e3e3e0", 0.5, N("1K", "", "20K")), ("MIX", "#0d0d0f", 1.0, N("0", "", "100")), ("OUTPUT", "#0d0d0f", 0.5, N("-24", "", "+12")))):
     knob(-48 + i * 30, -42, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 BX, BY = 46, -42
 circ(BX, BY, 7.6, "url(#frostP)", 'filter="url(#sh)"')

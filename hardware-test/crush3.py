@@ -39,7 +39,7 @@ HOT = mat("hot", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=14)
 PINKFR = micro(mat("pfrost", (1.0, 0.6, 0.7), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 PXON = mat("pxon", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=1.5)          # lit pixel: red light under the frost
 PXOFF = mat("pxoff", (0.85, 0.7, 0.74), rough=0.6, emit=(1, 0.6, 0.7), es=0.6)
-text("CRUSH", -44, 66, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("BIT CRUSHER  /  FX-3", -44, 60.5, T + 0.01, 1.8, INK, al="LEFT")
+text("CRUSH", -44, 66, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("BIT CRUSHER  /  CR-1", -44, 60.5, T + 0.01, 1.8, INK, al="LEFT")
 # 8x6 frosted pixel grid (JUCE redraws the quantized wave)
 for c in range(8):
     v = round((math.sin((c + 0.5) / 8 * 2 * math.pi) * 0.5 + 0.5) * 5)
@@ -67,10 +67,10 @@ def numbers(kx, ky, labels):
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, GRY, BLK = (0.86, 0.86, 0.84), (0.16, 0.16, 0.17), (0.025, 0.025, 0.028)
 for kx, ky, col, ind, lbl, ang, nums in ((-36, -24, ACC, IW, "BITS", -27, N("1", "", "16")),
-                                         (0, -24, LGT, INK, "RATE", 27, N("1K", "", "48K")),
+                                         (0, -24, LGT, INK, "RATE", 27, N("200", "", "48K")),
                                          (36, -24, GRY, IW, "JITTER", -81, N("0", "", "100")),
                                          (-36, -58, BLK, IW, "MIX", 135, N("0", "", "100")),
-                                         (-6, -58, BLK, IW, "OUTPUT", 0, N("-12", "0", "+12"))):
+                                         (-6, -58, BLK, IW, "OUTPUT", 0, N("-24", "", "+12"))):
     knob(kx, ky, col, ind, lbl, ang, metal=(lbl == "BITS")); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
 for fx, fy in ((-54, 69), (54, 69), (-54, -75), (54, -75)):

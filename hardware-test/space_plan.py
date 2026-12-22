@@ -17,7 +17,7 @@ a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
 rr(-64, -78, 64, 66, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
 for sx, sy in ((-60, 62), (60, 62), (-60, -74), (60, -74)): screw(sx, sy)
 # ---- name left, dome right ----
-t("SPACE", -56, 52, 6, "start", **DOT); t("REVERB  /  FX-4", -56, 46.5, 1.8, "start", "#555")
+t("SPACE", -56, 52, 6, "start", **DOT); t("REVERB  /  SP-1", -56, 46.5, 1.8, "start", "#555")
 DX, DY = 24, 22
 circ(DX, DY, 34, "url(#dome)", 'filter="url(#sh)"')
 for ring in range(5):
@@ -27,7 +27,7 @@ for ring in range(5):
         circ(DX + math.cos(t_) * rr_, DY + math.sin(t_) * rr_, 0.7, BRAND_RED if hot else "#7fbfc6", 'filter="url(#glow)"' if hot else "")
 circ(DX, DY, 1.1, BRAND_RED, 'filter="url(#glow)"')
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
-knob(-38, 14, "url(#mknob)", "#fff", "SIZE", 0.55, N("S", "", "XL"))
+knob(-38, 14, "url(#mknob)", "#fff", "SIZE", 0.55, N("0", "", "100"))
 # ---- rows ----
 for i, (l, c, v, n_) in enumerate((("DAMP", "#e3e3e0", 0.4, N("0", "", "100")), ("WIDTH", "#e3e3e0", 0.8, N("0", "", "100")),
                                    ("PRE", "#0d0d0f", 0.2, N("0", "", "200")), ("LOW CUT", "#0d0d0f", 0.3, N("20", "", "1K")))):

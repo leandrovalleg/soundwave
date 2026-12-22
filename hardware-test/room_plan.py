@@ -15,7 +15,7 @@ a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropS
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
 rr(-74, -66, 74, 62, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
 for sx, sy in ((-70, 58), (70, 58), (-70, -62), (70, -62)): screw(sx, sy)
-t("ROOM", -64, 50, 6, "start", **DOT); t("CONVOLUTION  /  FX-5", -64, 44.5, 1.8, "start", "#555")
+t("ROOM", -64, 50, 6, "start", **DOT); t("CONVOLUTION  /  RM-1", -64, 44.5, 1.8, "start", "#555")
 PLANS = {"ROOM": [(i, j) for i in range(4) for j in range(4) if i in (0, 3) or j in (0, 3)],
          "HALL": [(i, j) for i in range(7) for j in range(3) if i in (0, 6) or j in (0, 2)],
          "PLATE": [(i, 0) for i in range(7)] + [(i, 1) for i in range(7)],
@@ -50,7 +50,7 @@ t("IR", 34, 7.5, 1.6, fill="#555")
 # ---- knob row ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 for i, (l, c, v, n_) in enumerate((("PRE", "#e3e3e0", 0.2, N("0", "", "200")), ("LOW CUT", "#e3e3e0", 0.3, N("20", "", "1K")),
-                                   ("HIGH CUT", "#e3e3e0", 0.7, N("2K", "", "20K")), ("MIX", "#0d0d0f", 0.35, N("0", "", "100")))):
+                                   ("HIGH CUT", "#e3e3e0", 0.7, N("1K", "", "20K")), ("MIX", "#0d0d0f", 0.35, N("0", "", "100")))):
     knob(-51 + i * 34, -40, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 a("</svg>")
 open("out/room_plan.svg", "w").write("\n".join(o))

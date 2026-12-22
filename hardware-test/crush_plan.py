@@ -15,7 +15,7 @@ a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropS
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
 rr(-62, -83, 62, 77, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
 for sx, sy in ((-58, 73), (58, 73), (-58, -79), (58, -79)): screw(sx, sy)
-t("CRUSH", -44, 66, 6, "start", **DOT); t("BIT CRUSHER  /  FX-3", -44, 60.5, 1.8, "start", "#555")
+t("CRUSH", -44, 66, 6, "start", **DOT); t("BIT CRUSHER  /  CR-1", -44, 60.5, 1.8, "start", "#555")
 # ---- pixel grid ----
 for c in range(8):
     v = round((math.sin((c + 0.5) / 8 * 2 * math.pi) * 0.5 + 0.5) * 5)
@@ -25,10 +25,10 @@ for c in range(8):
 # ---- knobs ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 knob(-36, -24, "url(#mknob)", "#fff", "BITS", 0.4, N("1", "", "16"))
-knob(0, -24, "#e3e3e0", "#111", "RATE", 0.6, N("1K", "", "48K"))
+knob(0, -24, "#e3e3e0", "#111", "RATE", 0.6, N("200", "", "48K"))
 knob(36, -24, "#55565a", "#fff", "JITTER", 0.2, N("0", "", "100"))
 knob(-36, -58, "#0d0d0f", "#fff", "MIX", 1.0, N("0", "", "100"))
-knob(-6, -58, "#0d0d0f", "#fff", "OUTPUT", 0.5, N("-12", "0", "+12"))
+knob(-6, -58, "#0d0d0f", "#fff", "OUTPUT", 0.5, N("-24", "", "+12"))
 BX, BY = 36, -58
 circ(BX, BY, 7.6, "url(#frostP)", 'filter="url(#sh)"')
 for k in range(9): circ(BX - 3.6 + k * 0.9, BY - 2.2 + (k // 2) * 1.1, 0.38, BRAND_RED, 'filter="url(#glow)"')

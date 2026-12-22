@@ -39,7 +39,7 @@ HOT = mat("hot", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=14)
 COOL = mat("cool", (0.1, 0.6, 0.66), emit=(0.08, 0.65, 0.72), es=2.5)
 TFR = micro(mat("tfrost", (0.62, 0.92, 0.95), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BASE = mat("tbase", (0.75, 0.85, 0.86), rough=0.6, emit=(0.8, 0.95, 1.0), es=0.8)
-text("SPACE", -56, 52, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("REVERB  /  FX-4", -56, 46.5, T + 0.01, 1.8, INK, al="LEFT")
+text("SPACE", -56, 52, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("REVERB  /  SP-1", -56, 46.5, T + 0.01, 1.8, INK, al="LEFT")
 # dome: frosted teal hemisphere seated in a tight pocket; dot rings ride just under its skin (JUCE spreads them with SIZE)
 DX, DY, DR, DH = 24, 22, 34, 13
 recess(circ(DR + 0.05, 192), DX, DY)
@@ -86,7 +86,7 @@ def numbers(kx, ky, labels):
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, BLK = (0.86, 0.86, 0.84), (0.025, 0.025, 0.028)
-for kx, ky, col, ind, lbl, ang, nums in ((-38, 14, ACC, IW, "SIZE", 13, N("S", "", "XL")),
+for kx, ky, col, ind, lbl, ang, nums in ((-38, 14, ACC, IW, "SIZE", 13, N("0", "", "100")),
                                          (-45, -26, LGT, INK, "DAMP", -27, N("0", "", "100")),
                                          (-15, -26, LGT, INK, "WIDTH", 81, N("0", "", "100")),
                                          (15, -26, BLK, IW, "PRE", -81, N("0", "", "200")),

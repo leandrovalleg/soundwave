@@ -50,7 +50,7 @@ for ring in range(5):
 prism("heat", circ(1.2, 32), T + 1.15, T + 1.45, [HOT], PX, PY)
 prism("port", circ(31, 192), T - 2.0, T + 1.6, [PINKFR], PX, PY, chamfer=1.2, cseg=4)
 text("HEAT", PX, PY - 37, T + 0.01, 1.8, INK)
-text("GLOW", 22, 54, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("TUBE DRIVE  /  FX-2", 22, 48.5, T + 0.01, 1.8, INK, al="LEFT")
+text("GLOW", 22, 54, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("TUBE DRIVE  /  GL-1", 22, 48.5, T + 0.01, 1.8, INK, al="LEFT")
 # BYPASS: frosted pink button, red dot flame glowing inside
 BX, BY = 46, -42
 recess(circ(7.75, 128), BX, BY)
@@ -67,11 +67,11 @@ def numbers(kx, ky, labels):
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, BLK = (0.86, 0.86, 0.84), (0.025, 0.025, 0.028)
-for kx, ky, col, ind, lbl, ang, nums in ((42, 26, ACC, IW, "DRIVE", 27, N("0", "", "10")),
-                                         (42, -6, LGT, INK, "WARMTH", -27, N("0", "", "10")),
-                                         (-48, -42, LGT, INK, "TONE", 0, N("DARK", "", "BRIGHT")),
+for kx, ky, col, ind, lbl, ang, nums in ((42, 26, ACC, IW, "DRIVE", 27, N("0", "", "36")),
+                                         (42, -6, LGT, INK, "WARMTH", -27, N("0", "", "100")),
+                                         (-48, -42, LGT, INK, "TONE", 0, N("1K", "", "20K")),
                                          (-18, -42, BLK, IW, "MIX", 135, N("0", "", "100")),
-                                         (12, -42, BLK, IW, "OUTPUT", 0, N("-12", "0", "+12"))):
+                                         (12, -42, BLK, IW, "OUTPUT", 0, N("-24", "", "+12"))):
     knob(kx, ky, col, ind, lbl, ang, metal=(lbl == "DRIVE")); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
 for fx, fy in ((-58, 58), (58, 58), (-58, -62), (58, -62)):

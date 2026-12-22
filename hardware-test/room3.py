@@ -41,7 +41,7 @@ WH = mat("whon", (1, 1, 1), emit=(1, 0.98, 0.95), es=5)
 ROOMLED = mat("roomled", (1, 1, 1), emit=(1, 0.98, 0.95), es=8)   # room plans are LED dots: active lit red, others dark
 GREYINK = mat("greyink", (0.18, 0.18, 0.17), rough=0.6)
 LED_GR = mat("ledgr", (0.05, 0.045, 0.04), emit=(1, 0.93, 0.85), es=0.25)
-text("ROOM", -64, 50, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("CONVOLUTION  /  FX-5", -64, 44.5, T + 0.01, 1.8, INK, al="LEFT")
+text("ROOM", -64, 50, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("CONVOLUTION  /  RM-1", -64, 44.5, T + 0.01, 1.8, INK, al="LEFT")
 PLANS = {"ROOM": [(i, j) for i in range(4) for j in range(4) if i in (0, 3) or j in (0, 3)],
          "HALL": [(i, j) for i in range(7) for j in range(3) if i in (0, 6) or j in (0, 2)],
          "PLATE": [(i, 0) for i in range(7)] + [(i, 1) for i in range(7)],
@@ -90,7 +90,7 @@ N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, BLK = (0.86, 0.86, 0.84), (0.025, 0.025, 0.028)
 for kx, ky, col, ind, lbl, ang, nums in ((-51, -40, LGT, INK, "PRE", -81, N("0", "", "200")),
                                          (-17, -40, LGT, INK, "LOW CUT", -54, N("20", "", "1K")),
-                                         (17, -40, LGT, INK, "HIGH CUT", 54, N("2K", "", "20K")),
+                                         (17, -40, LGT, INK, "HIGH CUT", 54, N("1K", "", "20K")),
                                          (51, -40, BLK, IW, "MIX", -40, N("0", "", "100"))):
     knob(kx, ky, col, ind, lbl, ang); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U

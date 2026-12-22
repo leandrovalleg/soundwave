@@ -33,15 +33,15 @@ for k, (lbl, on) in enumerate((("CLASSIC", True), ("ENSEMBLE", False), ("VIBRATO
     circ(x - 9.5, 3.5, 0.9, BRAND_RED if on else "#8a78c9", 'filter="url(#glow)"' if on else "")
     t(lbl, x + 1.5, 2.4, 2.0, fill="#3a2a70")
 # ---- right column: name + bypass ----
-t("SWIRL", 33, 47, 5.2, "start", **DOT); t("CHORUS  /  FX-6", 33, 42, 1.7, "start", "#555")
+t("SWIRL", 33, 47, 5.2, "start", **DOT); t("CHORUS  /  SW-1", 33, 42, 1.7, "start", "#555")
 BX, BY = 50, 22
 circ(BX, BY, 7.6, "url(#frostV)", 'filter="url(#sh)"')
 for k in range(11): a_ = k * 0.62; r_ = 0.8 + k * 0.33; circ(BX + math.cos(a_) * r_, BY + math.sin(a_) * r_, 0.38, "#fff", 'filter="url(#glow)"')
 t("BYPASS", BX, BY - 10, 1.7, fill="#555")
 # ---- knob row ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
-for i, (l, c, v, n_) in enumerate((("RATE", "url(#mknob)", 0.3, N("0.1", "", "10")), ("DEPTH", "#e3e3e0", 0.75, N("0", "", "100")),
-                                   ("DELAY", "#e3e3e0", 0.3, N("5", "", "30")), ("FEEDBACK", "#0d0d0f", 0.5, N("-90", "0", "+90")), ("MIX", "#0d0d0f", 0.8, N("0", "", "100")))):
+for i, (l, c, v, n_) in enumerate((("RATE", "url(#mknob)", 0.12, N("0.05", "", "5")), ("DEPTH", "#e3e3e0", 0.35, N("0", "", "100")),
+                                   ("DELAY", "#e3e3e0", 0.3, N("5", "", "30")), ("FEEDBK", "#0d0d0f", 0.0, N("0", "", "50")), ("MIX", "#0d0d0f", 0.5, N("0", "", "100")))):
     knob(-56 + i * 28, -26, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 a("</svg>")
 open("out/swirl_plan.svg", "w").write("\n".join(o))

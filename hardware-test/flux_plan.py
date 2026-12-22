@@ -27,15 +27,15 @@ for i in range(44):
     for r in range(9):
         on = r < n; dot(-51 + p * 102, 29 + r * 3.6, (BRAND_RED if hi else "#f2ede8") if on else "#2b2523", on, 1.5)
 t("2.4 KHZ  .  CUT -6.0 DB", 34, 61, 1.7, fill=BRAND_RED, **DOT)
-t("FLUX", -48, 18, 6, "start", **DOT); t("DYNAMIC EQ  /  FX-1", -48, 12, 1.8, "start", "#555")
+t("FLUX", -48, 18, 6, "start", **DOT); t("DYNAMIC EQ  /  FL-1", -48, 12, 1.8, "start", "#555")
 # ---- band row ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
-knob(0, -4, "url(#mknob)", "#fff", "FREQ", FQ, N("20", "1K", "20K"))
+knob(0, -4, "url(#mknob)", "#fff", "FREQ", FQ, N("40", "1K", "16K"))
 knob(-36, -4, "#e3e3e0", "#111", "Q", 0.4, N("0.3", "", "10"))
 knob(36, -4, "#55565a", "#fff", "THRESH", 0.5, N("-60", "-30", "0"))
 # ---- dynamics row ----
-for i, (l, c, v, n_) in enumerate((("RATIO", "#e3e3e0", 0.3, N("1", "", "20")), ("RANGE", "#e3e3e0", 0.5, N("0", "", "-24")),
-                                   ("ATTACK", "#0d0d0f", 0.2, N("0.1", "", "100")), ("RELEASE", "#0d0d0f", 0.4, N("10", "", "1K")))):
+for i, (l, c, v, n_) in enumerate((("RATIO", "#e3e3e0", 0.3, N("1", "", "10")), ("RANGE", "#e3e3e0", 0.5, N("0", "", "-24")),
+                                   ("ATTACK", "#0d0d0f", 0.2, N("0.5", "", "100")), ("RELEASE", "#0d0d0f", 0.4, N("10", "", "1K")))):
     knob(-45 + i * 30, -38, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 # ---- cut meter + LISTEN ----
 rr(-53, -73, 1, -65, 1.4, "#120f0e")
