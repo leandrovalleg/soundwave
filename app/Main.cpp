@@ -5101,6 +5101,81 @@ struct Splash : Component, Timer
     }
 };
 
+//==============================================================================
+// Command finder (Ctrl+K): type a few letters, Enter runs it. Every menu command plus the keys-only shortcuts, with their keys
+struct CommandFinder : Component, KeyListener
+{
+    struct Entry { String name, keys; std::function<void()> run; };
+    std::vector<Entry> all, shown; int sel = 0;
+    TextEditor search;
+    static constexpr int rowH = 30, w = 620, rows = 12;
+    CommandFinder()
+    {
+        addAndMakeVisible (search);
+        search.setFont (sw::mono (14.0f)); search.setJustification (Justification::centredLeft); search.setIndents (12, 0); search.setTextToShowWhenEmpty ("Busca un comando o un atajo...", sw::colour::text2);
+        search.onTextChange = [this] { filter(); };
+        search.onEscapeKey = [this] { setVisible (false); };
+        search.onReturnKey = [this] { runSelected(); };
+        search.addKeyListener (this);
+    }
+    void open (std::vector<Entry> e) { all = std::move (e); search.clear(); filter(); setVisible (true); toFront (true); search.grabKeyboardFocus(); }
+    void filter()
+    {
+        shown.clear();
+        StringArray words; words.addTokens (search.getText().toLowerCase(), " ", {});
+        for (auto& e : all)
+        {
+            const auto hay = (e.name + " " + e.keys).toLowerCase();
+            bool ok = true; for (auto& wd : words) ok &= hay.contains (wd);
+            if (ok) shown.push_back (e);
+        }
+        sel = 0; repaint();
+    }
+    void runSelected()
+    {
+        if (! isPositiveAndBelow (sel, (int) shown.size())) return;
+        auto run = shown[(size_t) sel].run; setVisible (false);
+        if (run) run();
+    }
+    bool keyPressed (const KeyPress& k, Component*) override
+    {
+        const int n = (int) shown.size(), top = jmax (0, sel - rows + 1);
+        ignoreUnused (top);
+        if (k == KeyPress::downKey) { sel = jmin (n - 1, sel + 1); repaint(); return true; }
+        if (k == KeyPress::upKey) { sel = jmax (0, sel - 1); repaint(); return true; }
+        return false;
+    }
+    Rectangle<int> box() const { return Rectangle<int> (w, 70 + rows * rowH).withCentre ({ getWidth() / 2, 0 }).withY (90); }
+    int first() const { return jmax (0, sel - rows + 1); }
+    void resized() override { search.setBounds (box().reduced (16).removeFromTop (38)); }
+    void paint (Graphics& g) override
+    {
+        g.fillAll (Colours::black.withAlpha (0.15f));
+        auto b = box().toFloat();
+        sw::paintCard (g, b, 18.0f);
+        auto list = box().reduced (16).withTrimmedTop (48);
+        for (int i = first(), y = list.getY(); i < (int) shown.size() && y + rowH <= list.getBottom() + 1; ++i, y += rowH)
+        {
+            auto r = Rectangle<int> (list.getX(), y, list.getWidth(), rowH - 2);
+            if (i == sel) { g.setColour (sw::colour::text); g.fillRoundedRectangle (r.toFloat(), 8.0f); }
+            const auto& e = shown[(size_t) i];
+            g.setColour (i == sel ? sw::colour::card : e.run ? sw::colour::text : sw::colour::text2); g.setFont (sw::mono (12.0f));
+            g.drawText (e.name, r.reduced (12, 0), Justification::centredLeft, true);
+            g.setColour (i == sel ? sw::colour::card : sw::colour::accent); g.setFont (sw::label (10.0f));
+            g.drawText (e.keys, r.reduced (12, 0), Justification::centredRight);
+        }
+        if (shown.empty()) { g.setColour (sw::colour::text2); g.setFont (sw::mono (12.0f)); g.drawText ("Nada con ese nombre", list.removeFromTop (rowH), Justification::centred); }
+    }
+    void mouseDown (const MouseEvent& e) override
+    {
+        if (! box().contains (e.getPosition())) { setVisible (false); return; }
+        auto list = box().reduced (16).withTrimmedTop (48);
+        if (list.contains (e.getPosition())) { sel = first() + (e.y - list.getY()) / rowH; runSelected(); }
+    }
+    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override
+    { sel = jlimit (0, jmax (0, (int) shown.size() - 1), sel + (w.deltaY < 0 ? 1 : -1)); repaint(); }
+};
+
 struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 {
     MainComponent()
@@ -5159,6 +5234,30 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     }
 
     // ---- menu bar (ARCHIVO, EDICIÓN, ...), same actions as the buttons and shortcuts
+    void openFinder()
+    {
+        std::vector<CommandFinder::Entry> e;
+        auto names = getMenuBarNames();
+        for (int i = 0; i < names.size(); ++i)   // every menu item, named "MENU > item"
+        {
+            auto m = getMenuForIndex (i, names[i]);
+            for (PopupMenu::MenuItemIterator it (m, true); it.next();)
+            {
+                auto& item = it.getItem();
+                if (item.itemID <= 0 || item.subMenu || ! item.isEnabled || item.itemID == 50) continue;
+                e.push_back ({ names[i] + "  >  " + item.text, item.shortcutKeyDescription, [this, id = item.itemID] { menuItemSelected (id, 0); } });
+            }
+        }
+        auto u = [] (const char* t) { return String::fromUTF8 (t); };
+        // shortcuts that live only on the keyboard or the mouse (shown greyed: they are done in place)
+        for (auto [n, k] : std::initializer_list<std::pair<const char*, const char*>> {
+                 { "Zoom a la selección", "Z" }, { "Zoom a toda la canción", "Shift+Z" }, { "Seguir la reproducción", "F" },
+                 { "Añadir marcador", "K" }, { "Ir al marcador anterior / siguiente", "Alt+← / →" }, { "Cambiar a vista MIXER", "Ctrl+Alt+M" },
+                 { "Zoom horizontal", "Ctrl + rueda" }, { "Altura de pistas", "Alt + rueda" }, { "Mover sin ajustar a la rejilla", "Alt al arrastrar" },
+                 { "Clip MIDI nuevo", "Doble clic en pista vacía" }, { "Bajar / subir octava (teclado como piano)", "Z / X" } })
+            e.push_back ({ u (n), u (k), nullptr });
+        finder.open (std::move (e));
+    }
     StringArray getMenuBarNames() override
     {
         StringArray names;
@@ -5200,7 +5299,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                       const char* n[] { "Normal (100 %)", "Grande (115 %)", "Muy grande (130 %)" };
                       for (int i = 0; i < 3; ++i) sizes.addItem (470 + i, n[i], true, cur == i);
                       m.addSubMenu (String::fromUTF8 ("Tamaño del texto"), sizes); } break;
-            case 5: item (53, "Novedades de esta versión", ""); item (52, "Tour de bienvenida", ""); item (50, "Atajos de teclado", ""); item (51, "Acerca de SoundWave", ""); break;
+            case 5: item (53, String::fromUTF8 ("Novedades de esta versión"), ""); item (52, "Tour de bienvenida", ""); item (50, "Buscar comando / atajos de teclado", "Ctrl+K"); item (51, "Acerca de SoundWave", ""); break;
             default: break;
         }
         return m;
@@ -5265,11 +5364,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 43: timeline.ioToggle.triggerClick(); break;
             case 44: top.setEditing (! top.editing); break;
             case 45: top.resetLayout(); break;
-            case 50: AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "ATAJOS",
-                        String::fromUTF8 ("Espacio  play / pausa\nR  grabar\nTab  TIMELINE / GRID\nCtrl+T  nueva pista\nCtrl+E  cortar clip en el cursor\n"
-                        "Ctrl+D  duplicar clip\nSupr  borrar clip\nCtrl+L  loop\nCtrl+Z / Ctrl+Y  deshacer / rehacer\nCtrl+S  guardar\n"
-                        "Ctrl+Alt+B  navegador\nCtrl+Alt+L  panel inferior\nCtrl + rueda  zoom horizontal\nAlt + rueda  altura de pistas\n"
-                        "Alt al arrastrar  mover sin ajustar a la rejilla\nDoble clic en una pista vacía  clip MIDI")); break;
+            case 50: openFinder(); break;
             case 51: AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "SOUNDWAVE",
                         "SoundWave " + JUCEApplication::getInstance()->getApplicationVersion() + String::fromUTF8 ("\nCódigo abierto (GPLv3).\n"
                         "Motor: Tracktion Engine. Interfaz: JUCE. MP3: LAME.")); break;
@@ -5370,6 +5465,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (top.editing && (k == KeyPress::returnKey || k == KeyPress::escapeKey)) { menuItemSelected (44, 0); return true; }
         if (k == KeyPress::tabKey)   { showView (grid.mixerOnly || gridView.isVisible() ? 0 : 1); return true; }
         if (k == KeyPress ('m', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)) { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); return true; }
+        if (k == KeyPress ('k', ModifierKeys::commandModifier, 0)) { openFinder(); return true; }
         if (k == KeyPress::spaceKey) { tc.isPlaying() ? tc.stop (false, false) : tc.play (false); return true; }
         if (k.getTextCharacter() == 'r' && ! c) { top.rec.triggerClick(); return true; }
         if (c && k.getKeyCode() == 'T') { session.addTrack (k.getModifiers().isShiftDown()); return true; }
@@ -5479,7 +5575,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         splitter.setVisible (detail.isVisible());
         timeline.setBounds (r); gridView.setBounds (r);   // GRID scrolls up/down when the window is short
         grid.setSize (r.getWidth() - (grid.neededHeight() > r.getHeight() ? gridView.getScrollBarThickness() : 0), jmax (r.getHeight(), grid.neededHeight()));
-        tour.setBounds (getLocalBounds()); tour.resized();
+        tour.setBounds (getLocalBounds()); tour.resized(); finder.setBounds (getLocalBounds());
         whatsNew.setBounds (getLocalBounds()); whatsNew.resized();
     }
 
@@ -5510,7 +5606,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
               [=, this] { return area (top.grid); }, {}, DotButton::grid },
             { u ("EXPORTAR"), u ("Cuando acabes, exporta tu canción a WAV o MP3. ¡A hacer música!"),
               [=, this] { return area (top.exportBtn); }, {}, DotButton::exportUp } };
-        addChildComponent (tour);
+        addChildComponent (tour); addChildComponent (finder);
         tour.onDone = [] { settings().setValue ("tourDone", true); };
         addChildComponent (whatsNew);
         // first open of a new version: what's new, once; then (first install only) the tour
@@ -5555,6 +5651,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     Timeline timeline { session };
     ClipGrid grid { session };
     Viewport gridView;
+    CommandFinder finder;
     DetailPanel detail { session };
 };
 
