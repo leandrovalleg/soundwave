@@ -1582,7 +1582,24 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     }
 
     te::Edit& edit() { return *session.edit; }
-    Array<te::AudioTrack*> tracks() { return session.orderedTracks(); }
+    // folded groups hide the tracks that play into them (at any depth)
+    Array<te::AudioTrack*> tracks()
+    {
+        Array<te::AudioTrack*> out;
+        for (auto t : session.orderedTracks())
+        {
+            bool hidden = false;
+            for (auto* d = t->getOutput().getDestinationTrack(); d && ! hidden; d = d->getOutput().getDestinationTrack()) hidden = (bool) d->state["swFolded"];
+            if (! hidden) out.add (t);
+        }
+        return out;
+    }
+    int groupSize (te::AudioTrack& g)
+    {
+        int n = 0; for (auto t : session.orderedTracks()) n += t->getOutput().getDestinationTrack() == &g;
+        return n;
+    }
+    Rectangle<int> foldBox (int row) const { auto h = rowBounds (row).withWidth (headerW).reduced (8, 6); return { h.getRight() - 50, h.getY() + 8, 40, 18 }; }
 
     float xFor (te::TimePosition t) const { return headerW + (float) (t.inSeconds() * pxPerSec) - scrollX; }
     te::TimePosition timeAt (float x) const { return te::TimePosition::fromSeconds (jmax (0.0, (x - headerW + scrollX) / pxPerSec)); }
@@ -1800,6 +1817,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             {
                 g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
                 g.drawText (inst->getName().toUpperCase().substring (0, 10), titleRow.removeFromRight (58), Justification::centredRight);
+            }
+            if (Session::isGroup (*t))   // fold / unfold the group's tracks
+            {
+                const bool folded = t->state["swFolded"];
+                g.setColour (folded ? sw::colour::accent : sel ? sw::colour::card.withAlpha (0.14f) : sw::colour::subtle);
+                g.fillRoundedRectangle (foldBox (i).toFloat(), 9.0f);
+                g.setColour (folded ? sw::colour::card : ink); g.setFont (sw::mono (10.0f));
+                g.drawText (String::fromUTF8 (folded ? "▸ " : "▾ ") + String (groupSize (*t)), foldBox (i), Justification::centred);
+                titleRow.removeFromRight (46);
             }
             g.setColour (ink); g.setFont (sw::display (16.0f));
             g.drawText ((rb >= 0 ? String ("RET") : String (i + 1).paddedLeft ('0', 2)) + "  " + t->getName().toUpperCase(),
@@ -2049,6 +2075,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             auto* t = trs[r];
             session.select (t, nullptr);
             const bool ret = Session::returnBus (*t) >= 0;
+            if (Session::isGroup (*t) && foldBox (r).contains (e.getPosition()))
+            { t->state.setProperty ("swFolded", ! (bool) t->state["swFolded"], nullptr); session.changed(); repaint(); return; }
             if (muteBox (r).contains (e.getPosition())) t->setMute (! t->isMuted (false));
             else if (soloBox (r).contains (e.getPosition())) t->setSolo (! t->isSolo (false));
             else if (fxBox (r).contains (e.getPosition()) || e.mods.isPopupMenu()) trackMenu (*t);
