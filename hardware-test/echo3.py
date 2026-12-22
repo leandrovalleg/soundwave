@@ -32,7 +32,7 @@ def key(x, y, m, lbl, legend=None, legend_m=None, led=None):
     cutter(rrect(12.2, 12.2, 2.2), x, y)
     prism("btn", rrect(11.5, 11.5, 1.9), T - 2, T + 1.6, [m], x, y, chamfer=0.8, cseg=3)
     prism("btnbase", rrect(11.3, 11.3, 1.8), T - 2.3, T - 2.1, [mat("diff", (0.9, 0.9, 0.9), rough=0.7)], x, y)
-    if legend: text(legend, x, y, T + 1.62, 2.4, legend_m)
+    if legend: text(legend, x, y, T + 1.62, 2.4, legend_m).name = "btnleg"   # moves with the key in layer_pressed
     if led is not None:
         prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if led else LED_OFF], x + 4.6, y + 7.6, smooth=False)
     if lbl: text(lbl, x, y - 8.7, TOPZ + 0.01, 2.2, INK)
@@ -69,16 +69,20 @@ for j, (lbl, col, ind, ang) in enumerate((("TIME", ACC, IW, 10), ("FEEDBACK", AC
 
 # ---- keys: same part as PULSE ----
 LIGHT = plast("keyl", (0.86, 0.86, 0.84), 0.45)
-LEG = mat("lk", (0.02, 0.02, 0.02), rough=0.7); LEG_ON = plast("legon", ACC)
+LEG = mat("lk", (0.02, 0.02, 0.02), rough=0.7)
 for i, d in enumerate(["1/2", "1/4", "1/8", "1/8D", "1/8T", "1/16"]):
     on = d == "1/8"
-    key(28 + (i % 3) * 15, -21 - (i // 3) * 21, LIGHT, "", d, LEG_ON if on else LEG, on)
+    key(28 + (i % 3) * 15, -21 - (i // 3) * 21, LIGHT, "", d, LEG, on)
 text("DIVISION", 43, -52.5, TOPZ + 0.01, 2.2, INK)
 def frost(name, tint): return micro(mat(name, tint, rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
-key(84, -21, frost("pp", (0.45, 0.6, 1.0)), "PING-PONG", "P-P", IW)
-key(84, -42, frost("free", (0.62, 0.63, 0.66)), "FREE", "~", IW)
+BTN_MATS = [frost("pp", (0.45, 0.6, 1.0)), frost("free", (0.62, 0.63, 0.66))]   # lit in layer_lit
+key(84, -21, BTN_MATS[0], "PING-PONG", "P-P", IW)
+key(84, -42, BTN_MATS[1], "FREE", "~", IW)
 
 # ---- rest of PULSE: glass booleans, side I/O, feet, sanity, studio, render ----
 REST = SRC[SRC.index("# ================= glass booleans"):]
 REST = REST.replace('print("GRILLE"', '#print("GRILLE"').replace("pulse3_", "echo3_")
+# layers: everything that changes is drawn by the plugin (taps, readouts, key LEDs, indicators)
+REST = REST.replace('("ind", "t_120.0", "t_VOICE")', '("ind", "tap", "t_350", "t_1/8  ", "kled")')
+REST = REST.replace("(1, 0.12, 0.08, 1) if k == 0", "(0.2, 0.4, 1, 1) if k == 0")
 exec(REST)
