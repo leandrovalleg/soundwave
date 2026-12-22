@@ -245,7 +245,7 @@ WX, WY, WR = W / 2 - 5, -2.5, 12
 cutter(rrect(7.4, 26.5, 1.5), WX, WY, z0=-5, z1=40)
 fcut = frame.modifiers.new("slot", "BOOLEAN"); fcut.object = CUT.objects[-1]; fcut.solver = "EXACT"
 frame.modifiers.move(len(frame.modifiers) - 1, 0)
-wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("worange", (0.85, 0.16, 0.015), 0.34)], chamfer=0.4)
+wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("wred", RED, 0.34)], chamfer=0.4)
 wh.rotation_euler = (0, math.radians(90), 0); wh.location = (WX * U, WY * U, (T - 9) * U)
 prism("wslotfloor", rrect(7.2, 26, 1.4), 2, 2.1, [GASKET], WX, WY)
 text("VOL", WX, WY + 15.5, TOPZ + 0.01, 2.0, INK)
@@ -335,13 +335,13 @@ elif SHOT.startswith("layer"):
             o.hide_render = True  # every hole identical; the plugin lights them
         if n.startswith(("ind", "t_120.0", "t_VOICE")): o.hide_render = True
         if SHOT == "layer_lit" and n.startswith("btnsym"):
-            o.data.materials.clear(); o.data.materials.append(mat("symon", (1, 1, 1), emit=(1, 0.95, 0.9), es=30))
+            o.data.materials.clear(); o.data.materials.append(mat("symon" + n, RED if n == "btnsym" else (1, 1, 1), emit=(1, 0.03, 0.02) if n == "btnsym" else (1, 0.95, 0.9), es=6 if n == "btnsym" else 30))
         if SHOT == "layer_pressed" and n.startswith(("pad", "btn")) and not n.startswith("padx"):
             o.location.z -= 1.2 * U
 if SHOT == "layer_lit":
     for k, m in enumerate(BTN_MATS):
         b = m.node_tree.nodes["Principled BSDF"]
-        b.inputs["Emission Color"].default_value = (1, 0.03, 0.02, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 1.5
+        b.inputs["Emission Color"].default_value = (1, 0.03, 0.02, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 0.5 if k == 0 else 1.5
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8
