@@ -60,6 +60,10 @@ jobs:
           Get-Content $log -ErrorAction SilentlyContinue
           if (-not $ok) { $p.Kill(); throw "selftest hung" }
           if ($p.ExitCode -ne 0) { throw "selftest failed, exit code $($p.ExitCode)" }
+          $p = Start-Process $exe -ArgumentList "--savetest `"$PWD\demo-samples`"" -PassThru
+          $ok = $p.WaitForExit(120000)
+          if (-not $ok) { $p.Kill(); throw "savetest hung" }
+          if ($p.ExitCode -ne 0) { throw "savetest failed: Save As / Save lost data" }
           $p = Start-Process $exe -ArgumentList "--smoketest" -PassThru
           $ok = $p.WaitForExit(90000)
           Get-Content $log -ErrorAction SilentlyContinue
@@ -137,6 +141,7 @@ jobs:
           gtimeout 180 "$exe" --selftest "$PWD/demo-samples"; r=$?
           cat ~/Library/Application\ Support/SoundWave/SoundWave.log 2>/dev/null | tail -40 || true
           [ $r -eq 0 ] || exit 1
+          gtimeout 120 "$exe" --savetest "$PWD/demo-samples" || exit 1
           gtimeout 90 "$exe" --smoketest || exit 1
           rm -f demo-samples/selftest*
 

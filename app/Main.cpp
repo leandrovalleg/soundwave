@@ -185,6 +185,7 @@ struct Session
         dir.createDirectory();
         const auto f = dir.getChildFile (name + ".swd");
         te::EditFileOperations (*edit).saveAs (f, true, nullptr);
+        edit->editFileRetriever = [f] { return f; };   // the engine only writes a copy; from now on the song IS this file
         editFile = f;
         collectSamples();
         settings().setValue ("lastProject", f.getFullPathName()); settings().saveIfNeeded();
@@ -2520,6 +2521,7 @@ struct PianoRoll : Component
     {
         auto r = rollArea();
         g.setColour (sw::colour::card); g.fillRect (getLocalBounds().withTrimmedTop (toolH));
+        const_cast<PianoRoll*> (this)->pruneSel();
         if (! clip) { sw::paintCaption (g, "DOUBLE-CLICK AN EMPTY SPOT ON A TRACK TO MAKE A MIDI CLIP", r, Justification::centred); return; }
         // rows
         for (int n = topNote; yFor (n) < r.getBottom(); --n)
@@ -2586,6 +2588,14 @@ struct PianoRoll : Component
     struct Orig { te::MidiNote* n; double start, len; int note; };
     std::vector<Orig> orig;
     Rectangle<float> marquee; bool pendingAdd = false; Point<float> downPos;
+    // undo/redo can delete notes behind our back: drop selected pointers that are no longer in the clip
+    void pruneSel()
+    {
+        if (! clip) { sel.clear(); return; }
+        Array<te::MidiNote*> live; for (auto n : seq().getNotes()) live.add (n);
+        sel.removeIf ([&] (te::MidiNote* n) { return ! live.contains (n); });
+        if (dragNote && ! live.contains (dragNote)) dragNote = nullptr;
+    }
     void keepOrig() { orig.clear(); for (auto* n : sel) orig.push_back ({ n, n->getStartBeat().inBeats(), n->getLengthBeats().inBeats(), n->getNoteNumber() }); }
 
     // hear what you draw (the headphones toggle): a short note on the clip's track
@@ -2603,6 +2613,7 @@ struct PianoRoll : Component
     void mouseDown (const MouseEvent& e) override
     {
         if (! clip || ! rollArea().contains (e.getPosition())) return;
+        pruneSel();
         grabKeyboardFocus();
         auto* n = noteUnder (e.position);
         dragNote = n; pendingAdd = false; marquee = {}; downPos = e.position; downBeat = beatAt (e.position.x);
@@ -2709,6 +2720,7 @@ struct PianoRoll : Component
     bool keyPressed (const KeyPress& k) override
     {
         if (! clip) return false;
+        pruneSel();
         const bool cmd = k.getModifiers().isCommandDown(), shift = k.getModifiers().isShiftDown();
         auto span = [this] { double a = 1e9, b = 0; for (auto* n : sel) { a = jmin (a, n->getStartBeat().inBeats()); b = jmax (b, n->getEndBeat().inBeats()); } return std::pair { a, b }; };
         if (cmd && k.getKeyCode() == 'A') { sel.clear(); for (auto n : seq().getNotes()) sel.add (n); repaint(); return true; }
@@ -4819,6 +4831,7 @@ struct SoundWaveApp : JUCEApplication
         SystemStats::setApplicationCrashHandler ([] (void*) { Logger::writeToLog ("CRASH\n" + SystemStats::getStackBacktrace()); });
         Logger::writeToLog ("start: " + SystemStats::getOperatingSystemName() + " args=" + args);
 
+        if (args.contains ("--savetest")) { setApplicationReturnValue (saveTest (File (args.fromFirstOccurrenceOf ("--savetest", false, false).trim().unquoted())) ? 0 : 1); quit(); return; }
         if (args.contains ("--selftest")) { setApplicationReturnValue (selfTest (File (args.fromFirstOccurrenceOf ("--selftest", false, false).trim().unquoted())) ? 0 : 1); quit(); return; }
         splash = std::make_unique<Splash>();
         splash->onGone = [this] { splash.reset(); };
@@ -4849,6 +4862,32 @@ struct SoundWaveApp : JUCEApplication
     }
     void shutdown() override { splash.reset(); window.reset(); Logger::writeToLog ("quit"); Logger::setCurrentLogger (nullptr); }
     std::unique_ptr<FileLogger> logger;
+
+    // --savetest <dir>: a song with a sample, Save As <dir>/T/T.swd, add a track, Save: the file has that track, sample in T/Samples
+    static bool saveTest (const File& dir)
+    {
+        auto out = dir.getChildFile ("savetest-out");
+        out.deleteRecursively();
+        bool ok = false;
+        {
+            Session s;
+            s.open (out.getChildFile ("start.swd"));
+            auto t = te::getAudioTracks (*s.edit)[0];
+            auto wav = dir.findChildFiles (File::findFiles, false, "*.wav")[0];
+            s.addAudioFile (*t, wav, te::TimePosition(), false);
+            s.saveAs (out.getChildFile ("T.swd"));
+            s.addTrack (false);
+            s.save();
+            const auto f = out.getChildFile ("T").getChildFile ("T.swd");
+            auto xml = parseXML (f);
+            int tracks = 0; if (xml) for (auto* c : xml->getChildIterator()) tracks += c->hasTagName ("TRACK");
+            const bool copied = f.getSiblingFile ("Samples").getChildFile (wav.getFileName()).existsAsFile();
+            ok = xml != nullptr && tracks == te::getAudioTracks (*s.edit).size() && copied;   // the track added after Save As is in the file
+            std::cout << (ok ? "OK   " : "FAIL ") << "savetest tracks=" << tracks << " samples=" << copied << std::endl;
+        }
+        out.deleteRecursively();
+        return ok;
+    }
 
     // --selftest <dir>: puts every .wav in <dir> on a track, exports WAV + MP3 next to them, checks they decode.
     static bool selfTest (const File& dir)
