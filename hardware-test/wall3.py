@@ -21,8 +21,8 @@ LED_RD = mat("ledrd", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=1.6)   # low strength
 SEG_ON = mat("segon2", (0, 0, 0), emit=(1, 0.0, 0.0), es=2.5)
 
 BX0, BX1 = -40, 40
-BT = 20                     # body height (mm)
-GT_ = 24                    # grille block height: stands taller than the body
+BT = 42                     # body height (mm): deep, cube-like
+GT_ = 48                    # grille block height: stands taller than the body
 T = BT; TOPZ = BT           # knob()/key() from hwkit sit on the body top
 
 # ---- white body ----
@@ -55,12 +55,13 @@ for cx in (3.5, 7.5):
 
 # ---- orange anodized fin behind the left edge, LIMIT jewel on it ----
 fin_pts = [(-36, 62), (-52, 46), (-52, -70)] + [(-46 - 6 * math.cos(a), -70 - 6 * math.sin(a)) for a in [i * math.pi / 16 for i in range(1, 8)]] + [(-46, -76), (-36, -76)]
-prism("fin", fin_pts, 6, 9, [FIN, POLISH], chamfer=0.5, cseg=2)
-prism("lbezel", circ(4.2, 96), 9, 10.6, [CHROME], -46, 8, chamfer=0.5, cseg=3)
+FZ = BT / 2 - 1.5
+prism("fin", fin_pts, FZ, FZ + 3, [FIN, POLISH], chamfer=0.5, cseg=2)
+prism("lbezel", circ(4.2, 96), FZ + 3, FZ + 4.6, [CHROME], -46, 8, chamfer=0.5, cseg=3)
 JEWEL = mat("jewel", (0.55, 0.008, 0.006), rough=0.06, trans=0.25, ior=1.55, emit=(1, 0.0, 0.0), es=1.2)
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=3.0 * U, location=(-46 * U, 8 * U, 10.4 * U))
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=3.0 * U, location=(-46 * U, 8 * U, (FZ + 4.4) * U))
 jw = bpy.context.object; jw.name = "jewel"; jw.scale.z = 0.55; jw.data.materials.append(JEWEL)
-text("LIMIT", -46, 1.2, 9.01, 1.8, IW)
+text("LIMIT", -46, 1.2, FZ + 3.01, 1.8, IW)
 
 # ---- body face: identity, ceiling display, knobs ----
 text("WALL", -33, 1, BT + 0.01, 8.5, INK, "Doto.ttf", "LEFT")
@@ -86,7 +87,7 @@ for kx, ky, col, ind, lbl, ang, nums in ((-18, -50, ACC, IW, "INPUT", -68, ["0",
 for k, (lbl, m, on) in enumerate((("OUT", plast("kout", ACC, 0.45), True), ("IN", plast("kin", (0.86, 0.86, 0.84), 0.45), False))):
     ky = 2 - k * 15
     kb = prism("edgekey", rrect(11.5, 11.5, 1.9), 0, 4.2, [m], chamfer=0.8, cseg=3)
-    kb.rotation_euler = (0, math.radians(90), 0); kb.location = (BX1 * U, ky * U, 10 * U)
+    kb.rotation_euler = (0, math.radians(90), 0); kb.location = (BX1 * U, ky * U, BT / 2 * U)
     text(lbl, BX1 - 3.5, ky, BT + 0.01, 1.9, INK, al="RIGHT")
     prism("kled", circ(0.7, 24), BT, BT + 0.03, [LED_R if on else LED_OFF], BX1 - 2.2, ky + 4.4, smooth=False)
 text("METER", BX1 - 3.5, -20, BT + 0.01, 1.7, INK, al="RIGHT")
