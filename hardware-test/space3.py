@@ -56,16 +56,18 @@ sd = dome.modifiers.new("shell", "SOLIDIFY"); sd.thickness = 1.6 * U; sd.offset 
 glow_ = dome.copy(); glow_.data = me.copy(); bpy.context.collection.objects.link(glow_)   # lit inner skin: backlight right under the frost
 glow_.modifiers.clear(); glow_.scale = ((DR - 2.6) / DR, (DR - 2.6) / DR, (DH - 2.6) / DH)
 glow_.data.materials[0] = mat("dlight", (0.7, 0.9, 0.92), rough=0.6, emit=(0.75, 0.95, 1.0), es=0.9)
+RED_ON = mat("whon", (1, 1, 1), emit=(1, 0.98, 0.95), es=5)   # user: white dots glowing in the translucent teal dome
+def surf(r): return T - 2.6 + DH * math.sqrt(max(0.0, 1 - (r / DR) ** 2))
 def skin(r): return T - 2.6 + DH * math.sqrt(max(0.0, 1 - (r / DR) ** 2)) - 1.9
 for ring in range(5):
     n = 10 + ring * 6; rr_ = 5 + ring * 6
     for k in range(n):
-        t_ = 2 * math.pi * k / n; z = skin(rr_)
-        prism("ring", circ(0.7, 24), z - 0.3, z, [HOT if ring < 3 else COOL], DX + math.cos(t_) * rr_, DY + math.sin(t_) * rr_)
-z = skin(0); prism("ring", circ(1.1, 32), z - 0.3, z, [HOT], DX, DY)
+        t_ = 2 * math.pi * k / n; z = skin(rr_) + 0.6 if ring < 3 else skin(rr_)
+        prism("ring", circ(0.7, 24), z - 0.3, z, [RED_ON if ring < 3 else COOL], DX + math.cos(t_) * rr_, DY + math.sin(t_) * rr_)
+z = skin(0) + 0.6; prism("ring", circ(1.1, 32), z - 0.3, z, [RED_ON], DX, DY)
 # DECAY readout
 prism("disp", rrect(56, 9, 1.4), T - 0.5, T + 0.1, [DISP], 0, -59.5, chamfer=0.2, cseg=2)
-text("DECAY 3.2 S", 0, -60.6, T + 0.12, 2.6, SEG_ON, "Doto.ttf")
+text("DECAY 3.2 S", 0, -59.5 - 0.6, T + 0.12, 2.6, SEG_ON, "Doto.ttf")
 # BYPASS: frosted teal button, red dot ripple glowing inside
 BX, BY = 45, -60
 recess(circ(7.75, 128), BX, BY)
