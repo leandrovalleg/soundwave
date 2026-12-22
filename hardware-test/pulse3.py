@@ -102,6 +102,10 @@ def prism(name, pts, z0, z1, mats, x=0, y=0, chamfer=0.0, cseg=1, smooth=True):
 def knurl_pts(r, depth, n):
     return [((r - (depth if i % 2 else 0)) * math.cos(2 * math.pi * i / n), (r - (depth if i % 2 else 0)) * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
+def knurl_soft(r, depth, ridges, n=1440):   # rounded ridges (sine profile): no razor edges to sparkle on metal
+    return [((r - depth * (0.5 + 0.5 * math.cos(ridges * 2 * math.pi * i / n))) * math.cos(2 * math.pi * i / n),
+             (r - depth * (0.5 + 0.5 * math.cos(ridges * 2 * math.pi * i / n))) * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
 def circ(r, n=64): return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
 TEXTS = []
@@ -245,7 +249,7 @@ WX, WY, WR = W / 2 - 5, -2.5, 12
 cutter(rrect(7.4, 26.5, 1.5), WX, WY, z0=-5, z1=40)
 fcut = frame.modifiers.new("slot", "BOOLEAN"); fcut.object = CUT.objects[-1]; fcut.solver = "EXACT"
 frame.modifiers.move(len(frame.modifiers) - 1, 0)
-wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("wred", RED, 0.34)], chamfer=0.4)
+wh = prism("wheel", knurl_soft(WR, 0.3, 90), -3, 3, [anod("wred", RED, 0.45)], chamfer=0.4)
 wh.rotation_euler = (0, math.radians(90), 0); wh.location = (WX * U, WY * U, (T - 9) * U)
 prism("wslotfloor", rrect(7.2, 26, 1.4), 2, 2.1, [GASKET], WX, WY)
 text("VOL", WX, WY + 15.5, TOPZ + 0.01, 2.0, INK)
@@ -345,6 +349,7 @@ if SHOT == "layer_lit":
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8
+scn.cycles.sample_clamp_indirect = 3   # kills fireflies on metal
 scn.view_settings.view_transform = "AgX"; scn.view_settings.look = "AgX - Medium High Contrast"
 r.filepath = os.path.join(OUT, f"pulse3_{THEME}_{SHOT}.png")
 bpy.ops.render.render(write_still=True)
