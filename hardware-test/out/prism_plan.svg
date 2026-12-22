@@ -17,8 +17,7 @@
 <circle cx="1070.0" cy="830.0" r="8.5" fill="#b9babd" stroke="#8a8b8e"/>
 <line x1="1065.5" y1="830.0" x2="1074.5" y2="830.0" stroke="#555" stroke-width="1" stroke-linecap="round"/>
 <line x1="1070.0" y1="834.5" x2="1070.0" y2="825.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
-<polygon points="110.0,300.0 250.0,300.0 180.0,175.0" fill="#2a2620"/>
-<polygon points="115.0,295.0 245.0,295.0 180.0,180.0" fill="url(#frost)" stroke="#0002" filter="url(#sh)"/>
+<polygon points="115.0,295.0 245.0,295.0 180.0,180.0" fill="url(#frost)" filter="url(#sh)"/>
 <rect x="150.5" y="263.0" width="4.0" height="4.0" rx="0.5" fill="#c9a640" />
 <rect x="162.5" y="267.5" width="4.0" height="4.0" rx="0.5" fill="#c9a640" />
 <rect x="174.5" y="272.0" width="4.0" height="4.0" rx="0.5" fill="#c9a640" />

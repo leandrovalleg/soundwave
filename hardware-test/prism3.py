@@ -40,8 +40,7 @@ for sx, sy in ((-102, 56), (102, 56), (-102, -80), (102, -80)): screw(sx, sy, T)
 for fx, fy in ((-92, 48), (92, 48), (-92, -72), (92, -72)): prism("foot", circ(4, 48), -0.9, 0.2, [RUB], fx, fy, chamfer=0.4, cseg=2)
 # ---- frosted triangular PRISM lamp (ACTIVE button): light enters, fans out as dots; red ray glows ----
 TRI = [(-90, 26), (-62, 26), (-76, 51)]
-recess([(-91.2, 25.3), (-60.8, 25.3), (-76, 52.2)])
-prism("trecess", [(-91.2, 25.3), (-60.8, 25.3), (-76, 52.2)], T - 3.1, T - 2.95, [GASKET], smooth=False)
+recess([(-90.4, 25.6), (-61.6, 25.6), (-76, 51.5)])          # tight pocket: the shape itself is the edge, no dark ring
 prism("btnbase", TRI, T - 2.9, T - 2.7, [mat("tbase", (0.8, 0.77, 0.68), rough=0.6, emit=(1, 0.72, 0.1), es=2.5)], smooth=False)   # warm backlight behind the frost
 RAY = mat("ray", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=30)
 WARM = mat("warm", (0.35, 0.28, 0.1), emit=(1, 0.75, 0.3), es=0.6)

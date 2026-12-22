@@ -52,7 +52,7 @@ knob(-19, 38, "url(#mknob)", "#fff", "THRESHOLD", 0.5, ["-80", "", "", "", "", "
 knob(-19, 9, "#e3e3e0", "#111", "RATIO", 0.35, ["1", "", "", "", "", "", "", "", "", "", "50"])
 knob(-19, -20, "#55565a", "#fff", "ATTACK", 0.2, ["0.1", "", "", "", "", "", "", "", "", "", "50"])
 knob(-19, -49, "#0d0d0f", "#fff", "RELEASE", 0.4, ["5", "", "", "", "", "", "", "", "", "", "1K"])
-circ(-19, -77, 8.8, "#1a1817"); circ(-19, -77, 7.6, "url(#frostY)", 'filter="url(#sh)" stroke="#0002"')
+circ(-19, -77, 7.6, "url(#frostY)", 'filter="url(#sh)"')
 for dx in (-2.6, 2.6): rr(-19 + dx - 0.45, -80.2, -19 + dx + 0.45, -73.8, 0.2, "#fff8e8", 'filter="url(#glow)"')
 for dx in (-4.2, -1.2, 1.2, 4.2): circ(-19 + dx, -77, 0.55, "#fff8e8", 'filter="url(#glow)"')
 # status dots under the meter

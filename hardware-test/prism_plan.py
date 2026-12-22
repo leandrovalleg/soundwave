@@ -15,8 +15,7 @@ P = lambda pts: " ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in pts)
 rr(-106, -84, 106, 60, 6, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
 for sx, sy in ((-102, 56), (102, 56), (-102, -80), (102, -80)): screw(sx, sy)
 # ---- frosted prism lamp (ACTIVE): triangle with backlit spectrum rays ----
-a(f'<polygon points="{P([(-90, 26), (-62, 26), (-76, 51)])}" fill="#2a2620"/>')
-a(f'<polygon points="{P([(-89, 27), (-63, 27), (-76, 50)])}" fill="url(#frost)" stroke="#0002" filter="url(#sh)"/>')
+a(f'<polygon points="{P([(-89, 27), (-63, 27), (-76, 50)])}" fill="url(#frost)" filter="url(#sh)"/>')
 for k in range(5):                                   # light in from the left, fanned out to the right: dots
     for i in range(4):
         yy = 34 + (k - 2) * (0.5 + i * 0.45); rr(-81.5 + i * 2.4 - 0.4, yy - 0.4, -81.5 + i * 2.4 + 0.4, yy + 0.4, 0.1, BRAND_RED if k == 2 else "#c9a640")

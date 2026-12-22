@@ -100,7 +100,7 @@ for r in range(16):
     for c in range(2):
         y = 7 + r * 3.2; dot(cx - 2.5 + c * 5, y, r < 11, r >= 13 and r < 11)
 knob(cx, -16, ACC, "#fff", "VOLUME", 0.7, K(["-INF", "", "", "", "", "-12", "", "", "", "", "0"]))
-circ(cx, -58, 9.2, "#1a1817"); circ(cx, -58, 8, "#f6dcd8", 'filter="url(#sh)" stroke="#0002"')
+circ(cx, -58, 8, "#f6dcd8", 'filter="url(#sh)"')
 for i in range(13):                                          # icon: sine of dots, lit red through the frost
     p = i / 12; dot(cx - 4.8 + p * 9.6, -58 + math.sin(2 * math.pi * p) * 2.2, True, True)
 t("AUDITION", cx, -70.5, 1.8, fill="#555")
