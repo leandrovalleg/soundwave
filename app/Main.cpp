@@ -170,6 +170,64 @@ struct Session
     File editFile = untitledFile();
     bool isUntitled() const { return editFile == untitledFile() || ! editFile.hasFileExtension ("swd"); }
     std::function<void()> onChange;   // structure changed (tracks/clips/plugins)
+
+    // ---- MIDI learn: a knob follows a controller (CC) of any MIDI keyboard/controller.
+    // Mappings live in the song (SWMIDIMAP), so each song keeps its own.
+    struct MidiLearn : te::PhysicalMidiInputDevice::Listener, Timer
+    {
+        Session& s;
+        std::vector<std::shared_ptr<te::MidiInputDevice>> attached;
+        te::AutomatableParameter::Ptr learning;   // next CC that arrives gets this knob
+        std::function<void (int)> onLearnt;
+        MidiLearn (Session& ss) : s (ss) { startTimer (2000); }
+        ~MidiLearn() override { for (auto& d : attached) if (auto* p = dynamic_cast<te::PhysicalMidiInputDevice*> (d.get())) p->removeListener (this); }
+        void timerCallback() override   // keyboards can be plugged in at any time
+        {
+            for (auto& d : s.engine.getDeviceManager().getMidiInDevices())
+                if (auto* p = dynamic_cast<te::PhysicalMidiInputDevice*> (d.get()); p && std::find (attached.begin(), attached.end(), d) == attached.end())
+                { p->addListener (this); attached.push_back (d); }
+        }
+        void handleIncomingMidiMessage (const MidiMessage& m) override   // MIDI thread
+        {
+            if (! m.isController()) return;
+            MessageManager::callAsync ([this, cc = m.getControllerNumber(), ch = m.getChannel(), v = m.getControllerValue()] { onCC (ch, cc, v); });
+        }
+        ValueTree maps() { return s.edit->state.getOrCreateChildWithName ("SWMIDIMAP", nullptr); }
+        static String key (te::AutomatableParameter& p)
+        {
+            auto* t = p.getTrack();
+            return (t ? t->itemID.toString() : String()) + "|" + p.getFullName();
+        }
+        te::AutomatableParameter* find (const String& k)
+        {
+            for (auto t : te::getAudioTracks (*s.edit))
+                for (auto* p : t->getAllAutomatableParams()) if (key (*p) == k) return p;
+            return nullptr;
+        }
+        int ccOf (te::AutomatableParameter& p) { for (auto m : maps()) if (m["param"].toString() == key (p)) return m["cc"]; return -1; }
+        void forget (te::AutomatableParameter& p)
+        {
+            auto mm = maps();
+            for (int i = mm.getNumChildren(); --i >= 0;) if (mm.getChild (i)["param"].toString() == key (p)) mm.removeChild (i, nullptr);
+            s.edit->markAsChanged();
+        }
+        void onCC (int ch, int cc, int v)
+        {
+            if (! s.edit) return;
+            if (learning)
+            {
+                forget (*learning);
+                ValueTree m ("MAP"); m.setProperty ("cc", cc, nullptr); m.setProperty ("ch", ch, nullptr); m.setProperty ("param", key (*learning), nullptr);
+                maps().appendChild (m, nullptr);
+                learning = nullptr; s.edit->markAsChanged();
+                if (onLearnt) onLearnt (cc);
+            }
+            for (auto m : maps())
+                if ((int) m["cc"] == cc && (int) m["ch"] == ch)
+                    if (auto* p = find (m["param"].toString())) p->setNormalisedParameter (v / 127.0f, sendNotification);
+        }
+    };
+    std::unique_ptr<MidiLearn> midiLearn;
     std::function<void()> onSelect;   // selected track/clip changed
     te::AudioTrack::Ptr selTrack;
     te::Clip::Ptr selClip;
@@ -183,6 +241,7 @@ struct Session
 
     Session()
     {
+        midiLearn = std::make_unique<MidiLearn> (*this);
         if (File last (settings().getValue ("lastProject")); last.existsAsFile()) editFile = last;
         editFile.getParentDirectory().createDirectory();
         open (editFile);
@@ -698,7 +757,7 @@ struct Session
         return ! found.isEmpty() && root.writeTo (out);
     }
 
-    ~Session() { stopScan = true; if (scanThread) scanThread->join(); }
+    ~Session() { midiLearn.reset(); stopScan = true; if (scanThread) scanThread->join(); }
     std::atomic<bool> stopScan { false };
     std::unique_ptr<std::thread> scanThread;
 
@@ -3469,8 +3528,14 @@ struct DeviceChain : Component, DragAndDropTarget
                     for (int j = 0; j < lfos.size(); ++j) m.addItem (1 + j, "Modular con LFO " + String (j + 1));
                     m.addItem (50, "Modular con un LFO nuevo");
                     m.addItem (60, String::fromUTF8 ("Quitar modulación"), ! param->getAssignments().isEmpty());
+                    m.addSeparator();
+                    const int cc = session.midiLearn->ccOf (*param);
+                    m.addItem (70, String::fromUTF8 ("Aprender MIDI: mueve un control de tu teclado"));
+                    if (cc >= 0) m.addItem (71, "Quitar MIDI (CC " + String (cc) + ")");
                     m.showMenuAsync ({}, [this, param, lfos] (int r)
                     {
+                        if (r == 70) { session.midiLearn->learning = param; session.midiLearn->onLearnt = [&s = session] (int) { s.changed(); }; return; }
+                        if (r == 71) { session.midiLearn->forget (*param); session.changed(); return; }
                         te::LFOModifier* l = r >= 1 && r <= lfos.size() ? lfos[r - 1] : r == 50 ? session.addLFO (*track) : nullptr;
                         if (l) param->addModifier (*l, 0.5f);
                         if (r == 60) for (auto a : param->getAssignments()) param->removeModifier (*a);
@@ -5395,6 +5460,14 @@ struct SoundWaveApp : JUCEApplication
             const bool mgood = wrote && notes == 4;
             std::cout << (mgood ? "OK   " : "FAIL ") << "midi notes=" << notes << std::endl;
             ok &= mgood; mid.deleteFile();
+            // MIDI learn: learn CC 21 on the track volume, then CC 21 = 0 moves it to the bottom
+            auto* vol = t2->getVolumePlugin()->volParam.get();
+            s.midiLearn->learning = vol;
+            s.midiLearn->onCC (1, 21, 127);
+            s.midiLearn->onCC (1, 21, 0);
+            const bool lgood = s.midiLearn->ccOf (*vol) == 21 && vol->getCurrentNormalisedValue() < 0.01f;
+            std::cout << (lgood ? "OK   " : "FAIL ") << "midi learn cc=" << s.midiLearn->ccOf (*vol) << " value=" << vol->getCurrentNormalisedValue() << std::endl;
+            ok &= lgood;
         }
         s.edit->getUndoManager().clearUndoHistory();
         return ok;
