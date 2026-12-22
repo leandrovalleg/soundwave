@@ -160,11 +160,19 @@ struct Session
     }
 
     // Opens (or creates, if the file doesn't exist) a project; everything else re-reads session.edit.
-    void open (const File& f)
+    // `from`: load another file's contents into this project (crash recovery); saves still go to f
+    void open (const File& f, const File& from = {})
     {
         if (edit) edit->getTransport().stop (false, true);   // the app asks about unsaved changes before calling this
         selTrack = nullptr; selClip = nullptr;
         editFile = f;
+        if (from.existsAsFile())
+        {
+            edit = te::loadEditFromFile (engine, from);
+            edit->editFileRetriever = [f] { return f; };
+            edit->markAsChanged();
+        }
+        else
         edit = f.existsAsFile() ? te::loadEditFromFile (engine, f) : te::createEmptyEdit (engine, f);
         if (! f.existsAsFile()) edit->ensureNumberOfAudioTracks (4);
         prepareSlots();
@@ -321,7 +329,18 @@ struct Session
     {
         if (! isUntitled()) collectSamples();
         te::EditFileOperations (*edit).save (false, true, false);
-        return ! edit->hasChangedSinceSaved();
+        const bool ok = ! edit->hasChangedSinceSaved();
+        if (ok) autosaveFile().deleteFile();
+        return ok;
+    }
+    // ---- autosave: a hidden copy next to the song every couple of minutes while there are unsaved changes.
+    // It is deleted when you save or close normally, so finding one at start means the app did not close well.
+    File autosaveFile() const { return editFile.getSiblingFile ("." + editFile.getFileNameWithoutExtension() + ".autosave.swd"); }
+    void autosave() { if (hasUnsavedChanges()) te::EditFileOperations (*edit).writeToFile (autosaveFile(), false); }
+    bool hasRecovery() const
+    {
+        auto a = autosaveFile();
+        return a.existsAsFile() && (! editFile.existsAsFile() || a.getLastModificationTime() >= editFile.getLastModificationTime());   // >=: same-second saves on coarse filesystems
     }
     bool hasUnsavedChanges() const { return edit && edit->hasChangedSinceSaved(); }
     void changed() { if (onChange) onChange(); }
@@ -395,6 +414,21 @@ struct Session
     }
 
     // Instruments go first in the chain and get the MIDI keyboard; effects go before the volume.
+    // replaces one plugin in the chain, keeping its slot and its on/off state
+    void swapPlugin (te::AudioTrack& t, te::Plugin& old, const PluginDescription& d)
+    {
+        auto p = edit->getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, d);
+        if (! p) return;
+        const int at = t.pluginList.indexOf (&old);
+        const bool on = old.isEnabled();
+        te::Plugin::Ptr keep (&old);
+        old.deleteFromParent();
+        t.pluginList.insertPlugin (p, at, nullptr);
+        p->setEnabled (on);
+        if (d.isInstrument) routeMidiTo (t);
+        changed();
+    }
+
     void insertPlugin (te::AudioTrack& t, const PluginDescription& d)
     {
         auto p = edit->getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, d);
@@ -688,6 +722,20 @@ struct Session
         return nullptr;
     }
 
+    // return buses: A reverb and B delay always exist; C, D... are added on request (empty, you add the effects)
+    int numBuses() { int n = 2; for (auto t : returnTracks()) n = jmax (n, returnBus (*t) + 1); return jmin (n, 8); }
+    static String busLetter (int bus) { return String::charToString ((juce_wchar) ('A' + bus)); }
+    void addReturn()
+    {
+        const int bus = numBuses(); if (bus >= 8) return;
+        auto t = edit->insertNewAudioTrack (te::TrackInsertPoint (nullptr, te::getAllTracks (*edit).getLast()), nullptr);
+        if (! t) return;
+        t->setName (busLetter (bus) + " RETORNO");
+        t->state.setProperty ("swReturn", bus, nullptr);
+        if (auto r = dynamic_cast<te::AuxReturnPlugin*> (edit->getPluginCache().createNewPlugin (te::AuxReturnPlugin::xmlTypeName, {}).get()))
+        { r->busNumber = bus; t->pluginList.insertPlugin (r, 0, nullptr); }
+        prepareSlots(); select (t.get(), nullptr); changed();
+    }
     void ensureReturns()
     {
         const char* names[] { "A REVERB", "B DELAY" };
@@ -709,8 +757,9 @@ struct Session
 
     void ensureSends()
     {
+        const int nb = numBuses();
         for (auto t : regularTracks())
-            for (int bus : { 0, 1 })
+            for (int bus = 0; bus < nb; ++bus)
                 if (! sendOf (*t, bus))
                     if (auto s = dynamic_cast<te::AuxSendPlugin*> (edit->getPluginCache().createNewPlugin (te::AuxSendPlugin::xmlTypeName, {}).get()))
                     {
@@ -799,7 +848,17 @@ static String pluginTags (const PluginDescription& d)
     return it != tags.end() ? it->second : d.category.toLowerCase();
 }
 static const StringArray pluginTypes { "TODOS", "SINTE", String::fromUTF8 ("DINÁMICA"), "EQ / FILTRO", "REVERB", "DELAY",
-                                       String::fromUTF8 ("MODULACIÓN"), String::fromUTF8 ("DISTORSIÓN"), "PITCH", "OTROS" };
+                                       String::fromUTF8 ("MODULACIÓN"), String::fromUTF8 ("DISTORSIÓN"), "PITCH", "OTROS", "FAVORITOS" };
+
+// favourite plugins (right-click a tile): shown in their own group on top, kept in the app settings
+static StringArray favPlugins() { return StringArray::fromLines (settings().getValue ("favPlugins")); }
+static bool isFav (const PluginDescription& d) { return favPlugins().contains (d.createIdentifierString()); }
+static void toggleFav (const PluginDescription& d)
+{
+    auto f = favPlugins(); const auto id = d.createIdentifierString();
+    if (f.contains (id)) f.removeString (id); else f.add (id);
+    f.removeEmptyStrings(); settings().setValue ("favPlugins", f.joinIntoString ("\n"));
+}
 
 // Plugins as rounded tiles grouped by maker: click to select, drag onto a track, double-click to add to the selected track
 struct PluginTiles : Component, Timer
@@ -876,6 +935,12 @@ struct PluginTiles : Component, Timer
                         g.fillRoundedRectangle (r.getX() + 12 + (i % 5) * 4.0f, r.getY() + 12 + (i / 5) * 4.0f - lift, 3.0f, 3.0f, 1.0f);
                     }
             }
+            if (isFav (d))   // favourite: small red dot star in the top-right corner
+            {
+                const char* star = "..1.." "11111" ".111." ".1.1." ".....";
+                g.setColour (sw::colour::accent);
+                for (int i = 0; i < 25; ++i) if (star[i] == '1') g.fillEllipse (r.getRight() - 28 + (i % 5) * 3.2f, r.getY() + 12 + (i / 5) * 3.2f, 2.6f, 2.6f);
+            }
             g.setColour (sel ? sw::colour::card : sw::colour::text); g.setFont (sw::mono (12.0f));
             auto name = d.name.startsWith ("SW ") ? d.name.substring (3) : d.name;
             g.drawFittedText (name.toUpperCase(), r.reduced (12, 0).withTrimmedTop (38).withHeight (18), Justification::centredLeft, 1, 0.8f);
@@ -893,7 +958,17 @@ struct PluginTiles : Component, Timer
     void mouseExit (const MouseEvent&) override { hoverId = {}; repaint(); }
     float hoverT = 1;   // hovered tile: its icon dots do a wave, column by column
     void timerCallback() override { if ((hoverT += 0.05f) >= 1) { hoverT = 1; stopTimer(); } repaint(); }
-    void mouseDown (const MouseEvent& e) override { if (auto* d = tileAt (e.getPosition())) { selectedId = d->createIdentifierString(); repaint(); } }
+    std::function<void()> onFavChanged;
+    void mouseDown (const MouseEvent& e) override
+    {
+        auto* d = tileAt (e.getPosition()); if (! d) return;
+        selectedId = d->createIdentifierString(); repaint();
+        if (e.mods.isPopupMenu())
+        {
+            PopupMenu m; m.addItem (1, isFav (*d) ? "Quitar de favoritos" : String::fromUTF8 ("Añadir a favoritos"));
+            m.showMenuAsync ({}, [this, desc = *d] (int r) { if (r == 1) { toggleFav (desc); if (onFavChanged) onFavChanged(); } });
+        }
+    }
     void mouseDrag (const MouseEvent& e) override
     {
         if (e.getDistanceFromDragStart() < 6) return;
@@ -938,6 +1013,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         typeFilter.addItemList (pluginTypes, 1); typeFilter.setSelectedId (1, dontSendNotification);
         typeFilter.onChange = [this] { refreshPlugins(); };
         tilesView.setViewedComponent (&tiles, false); tilesView.setScrollBarsShown (true, false);
+        tiles.onFavChanged = [this] { refreshPlugins(); };
         for (auto* c : { (Component*) &search, (Component*) &typeFilter, (Component*) &tilesView }) addChildComponent (c);
         known.addChangeListener (this);
         for (auto* b : { &add, &remove, &previewToggle }) addAndMakeVisible (b);
@@ -970,12 +1046,15 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         for (auto& d : known.getTypes())
         {
             if (nativeOnly && d.manufacturerName != "SoundWave") continue;
-            if (type.isNotEmpty() && pluginType (d) != type) continue;
+            if (type == "FAVORITOS") { if (! isFav (d)) continue; }
+            else if (type.isNotEmpty() && pluginType (d) != type) continue;
             if (q.isNotEmpty() && ! (d.name + " " + d.manufacturerName + " " + pluginType (d) + " " + pluginTags (d)).toLowerCase().contains (q)) continue;
             byMaker[d.manufacturerName.isEmpty() ? String ("?") : d.manufacturerName].add (d);
             shown.add (d);
         }
         decltype (tiles.groups) groups;
+        Array<PluginDescription> favs; for (auto& d : shown) if (isFav (d)) favs.add (d);
+        if (! favs.isEmpty() && type != "FAVORITOS") groups.push_back ({ "Favoritos", favs });   // favourites on top
         if (byMaker.count ("SoundWave")) groups.push_back ({ "SoundWave", byMaker["SoundWave"] });   // ours first
         for (auto& [maker, list] : byMaker) if (maker != "SoundWave") groups.push_back ({ maker, list });
         for (auto& [maker, list] : groups)
@@ -1179,14 +1258,14 @@ struct IORow : Component, Timer
         pan.onDragEnd = [vol] { vol->panParam->parameterChangeGestureEnd(); };
         for (auto* c : { (Component*) &volume, (Component*) &pan }) addAndMakeVisible (c);
         if (ret) return;
-        for (int bus : { 0, 1 })   // sends to the return tracks (A reverb, B delay), like the GRID mixer
+        for (int bus = 0, nb = session.numBuses(); bus < nb; ++bus)   // sends to the return tracks (A reverb, B delay, C...), like the GRID mixer
             if (auto snd = Session::sendOf (t, bus))
             {
                 auto* k = sends.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox));
                 k->setRange (-60.0, 6.0, 0.1); k->setSkewFactorFromMidPoint (-12.0);
                 k->setValue (jmax (-60.0f, snd->getGainDb()), dontSendNotification);
                 k->setDoubleClickReturnValue (true, -60.0);
-                k->setTooltip (String (bus == 0 ? "Envio A (reverb)" : "Envio B (delay)") + String::fromUTF8 (": gira para mandar señal al retorno"));
+                k->setTooltip (String::fromUTF8 ("Envío ") + Session::busLetter (bus) + (bus == 0 ? " (reverb)" : bus == 1 ? " (delay)" : "") + String::fromUTF8 (": gira para mandar señal al retorno"));
                 k->onValueChange = [snd, k] { snd->setGainDb (k->getValue() <= -59.9 ? -100.0f : (float) k->getValue()); };
                 addAndMakeVisible (k);
             }
@@ -1255,7 +1334,7 @@ struct IORow : Component, Timer
         for (int i = 0; i < sends.size(); ++i)
         {
             g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
-            g.drawText (i == 0 ? "A" : "B", sends[i]->getBounds().translated (sends[i]->getWidth(), 0).withWidth (10), Justification::centredLeft);
+            if (sends[i]->isVisible()) g.drawText (Session::busLetter (i), sends[i]->getBounds().translated (sends[i]->getWidth(), 0).withWidth (10), Justification::centredLeft);
         }
         g.setColour (sw::colour::text); g.setFont (sw::mono (10.0f));
         g.drawText (String (volume.getValue(), 1) + " dB", out, Justification::centredRight);
@@ -1288,7 +1367,7 @@ struct IORow : Component, Timer
         if (! monitor.isEmpty()) arm.setBounds (top.removeFromRight (30));
         pan.setBounds (top.removeFromLeft (22).expanded (2));
         top.removeFromLeft (6);
-        for (auto* k : sends) { k->setBounds (top.removeFromLeft (22).expanded (2)); top.removeFromLeft (12); }
+        for (auto* k : sends) { k->setVisible (top.getWidth() >= 34); k->setBounds (top.removeFromLeft (22).expanded (2)); top.removeFromLeft (12); }
         volume.setBounds (r.removeFromTop (10).withTrimmedRight (2));
     }
 
@@ -1308,7 +1387,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     static constexpr int headerW = 190, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
     enum class RulerDrag { none, overview, loopNew, loopMove, loopStart, loopEnd, zoom } rulerDrag = RulerDrag::none;
     double downPx = 0; float downScroll = 0; te::TimePosition downT; te::TimeRange downLoop;
-    int rulerRight() const { return getWidth() - 164; }
+    int rulerRight() const { return getWidth() - 224; }
     double songLength() { return jmax (60.0, edit().getLength().inSeconds() * 1.1, timeAt ((float) rulerRight()).inSeconds()); }
     float ovX (double t) { return headerW + (float) (t / songLength()) * (rulerRight() - headerW); }
     static const MouseCursor& zoomCursor()   // dot magnifier drawn at 2x so it stays sharp on HiDPI screens
@@ -1342,7 +1421,11 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     Timeline (Session& s) : session (s)
     {
         startTimerHz (30);
-        for (auto* b : { &zOut, &zIn, &hOut, &hIn, &ioToggle, &autoToggle }) addAndMakeVisible (b);
+        for (auto* b : { &zOut, &zIn, &hOut, &hIn, &ioToggle, &autoToggle, &follow }) addAndMakeVisible (b);
+        follow.setClickingTogglesState (true);
+        follow.setToggleState (settings().getBoolValue ("follow", true), dontSendNotification);
+        follow.setTooltip (String::fromUTF8 ("Seguir la reproducción (F): la vista avanza sola mientras suena"));
+        follow.onClick = [this] { settings().setValue ("follow", follow.getToggleState()); };
         autoToggle.setClickingTogglesState (true);
         autoToggle.setTooltip (String::fromUTF8 ("Automatización (A): dibuja cómo cambia un parámetro en el tiempo"));
         autoToggle.onClick = [this] { autoMode = autoToggle.getToggleState(); repaint(); };
@@ -1382,6 +1465,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         ioToggle.setBounds (getWidth() - 52, ovH + loopH, 46, rulerH - ovH - loopH - 3);
         autoToggle.setBounds (getWidth() - 106, ovH + loopH, 50, rulerH - ovH - loopH - 3);
         autoArm.setBounds (getWidth() - 160, ovH + loopH, 50, rulerH - ovH - loopH - 3);
+        follow.setBounds (getWidth() - 220, ovH + loopH, 56, rulerH - ovH - loopH - 3);
         auto r = getLocalBounds().reduced (10).removeFromBottom (26).withTrimmedRight (io.isEmpty() ? 0 : ioW).removeFromRight (4 * 40 + 30);
         for (auto* b : { &zOut, &zIn }) { b->setBounds (r.removeFromLeft (40)); r.removeFromLeft (4); }
         r.removeFromLeft (18);
@@ -1459,6 +1543,17 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             g.setColour (sw::colour::line); g.drawVerticalLine ((int) x, (float) rulerH, (float) getHeight());
             g.setColour (sw::colour::text2); g.setFont (sw::mono (10.0f));
             g.drawText (String (bar + 1), (int) x + 4, ovH + loopH, 40, rulerH - ovH - loopH, Justification::centredLeft);
+        }
+        for (auto v : markers())   // red flag: a line down the song and the name on a pill in the ruler
+        {
+            const float x = xFor (te::TimePosition::fromSeconds ((double) v["t"]));
+            if (x < headerW || x > rulerRight()) continue;
+            g.setColour (sw::colour::accent.withAlpha (0.5f)); g.drawVerticalLine ((int) x, (float) rulerH, (float) getHeight());
+            const auto name = v["name"].toString().toUpperCase();
+            g.setFont (sw::label (8.0f));
+            auto pill = Rectangle<float> (x, (float) (ovH + loopH + 3), GlyphArrangement::getStringWidth (g.getCurrentFont(), name) + 12, 16.0f);
+            g.setColour (sw::colour::accent); g.fillRoundedRectangle (pill, 8.0f); g.fillRect (x, pill.getY(), 2.0f, (float) rulerH - pill.getY());
+            g.setColour (Colours::white); g.drawText (name, pill.toNearestInt(), Justification::centred);
         }
 
         auto trs = tracks();
@@ -1638,7 +1733,90 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     }
     Point<float> burstAt; float burstT = -1;
 
-    void timerCallback() override { if (burstT >= 0 && (burstT += 0.06f) > 1) burstT = -1; repaint(); }
+    void timerCallback() override
+    {
+        if (burstT >= 0 && (burstT += 0.06f) > 1) burstT = -1;
+        auto& tc = edit().getTransport();   // follow: when the playhead leaves the view, turn the page
+        if (follow.getToggleState() && tc.isPlaying() && ! isMouseButtonDownAnywhere())
+        {
+            const float x = xFor (tc.getPosition());
+            if (x > rulerRight() - 30 || x < headerW) scrollX = jmax (0.0f, (float) (tc.getPosition().inSeconds() * pxPerSec) - 40.0f);
+        }
+        repaint();
+    }
+
+    // ---- zoom: Z fits the selected range / clip / loop, Shift+Z the whole song
+    void zoomTo (te::TimeRange r)
+    {
+        if (r.getLength().inSeconds() <= 0.01) return;
+        const double w = jmax (100, rulerRight() - headerW - 40);
+        pxPerSec = jlimit (4.0, 600.0, w / r.getLength().inSeconds());
+        scrollX = jmax (0.0f, (float) (r.getStart().inSeconds() * pxPerSec) - 20.0f);
+        repaint();
+    }
+    void zoomToSelection()
+    {
+        if (hasRange()) zoomTo ({ rangeStart, rangeEnd });
+        else if (selected) zoomTo (selected->getPosition().time);
+        else if (edit().getTransport().looping.get()) zoomTo (edit().getTransport().getLoopRange());
+        else zoomToSong();
+    }
+    void zoomToSong() { zoomTo ({ te::TimePosition(), te::TimePosition::fromSeconds (jmax (8.0, edit().getLength().inSeconds())) }); }
+
+    // ---- markers: named points kept in the song file (edit state child SWMARKERS), red flags on the bar ruler
+    ValueTree markers() { return edit().state.getOrCreateChildWithName ("SWMARKERS", nullptr); }
+    void addMarker (te::TimePosition t)
+    {
+        auto m = markers();
+        ValueTree v ("M"); v.setProperty ("t", t.inSeconds(), nullptr); v.setProperty ("name", "Marcador " + String (m.getNumChildren() + 1), nullptr);
+        m.appendChild (v, &edit().getUndoManager());
+        edit().markAsChanged(); repaint();
+    }
+    void jumpMarker (bool next)
+    {
+        auto& tc = edit().getTransport();
+        const double now = tc.getPosition().inSeconds();
+        double best = next ? 1e12 : -1;
+        for (auto v : markers())
+        {
+            const double t = v["t"];
+            if (next ? (t > now + 0.01 && t < best) : (t < now - 0.01 && t > best)) best = t;
+        }
+        if (! next && best < 0) best = 0;
+        if (best < 1e12) { tc.setPosition (te::TimePosition::fromSeconds (best)); scrollX = jmax (0.0f, (float) (best * pxPerSec) - 40.0f); repaint(); }
+    }
+    int markerAt (int x)
+    {
+        auto m = markers();
+        for (int i = 0; i < m.getNumChildren(); ++i)
+            if (std::abs (x - xFor (te::TimePosition::fromSeconds ((double) m.getChild (i)["t"]))) < 6) return i;
+        return -1;
+    }
+    void markerMenu (int x)
+    {
+        const int i = markerAt (x);
+        PopupMenu menu;
+        if (i < 0) menu.addItem (1, String::fromUTF8 ("Añadir marcador aquí"));
+        else { menu.addItem (2, "Renombrar"); menu.addItem (3, "Borrar marcador"); }
+        const auto t = snapBeat (timeAt ((float) x), false);
+        menu.showMenuAsync ({}, [this, i, t] (int r)
+        {
+            auto m = markers(); auto* um = &edit().getUndoManager();
+            if (r == 1) addMarker (t);
+            if (r == 3 && i >= 0) { m.removeChild (i, um); edit().markAsChanged(); repaint(); }
+            if (r == 2 && i >= 0)
+            {
+                auto* w = new AlertWindow ("Renombrar marcador", {}, MessageBoxIconType::NoIcon);
+                w->addTextEditor ("n", m.getChild (i)["name"].toString());
+                w->addButton ("OK", 1, KeyPress (KeyPress::returnKey)); w->addButton ("Cancelar", 0, KeyPress (KeyPress::escapeKey));
+                w->enterModalState (true, ModalCallbackFunction::create ([this, w, i] (int ok)
+                {
+                    auto mm = markers();
+                    if (ok && i < mm.getNumChildren()) { mm.getChild (i).setProperty ("name", w->getTextEditorContents ("n"), &edit().getUndoManager()); edit().markAsChanged(); repaint(); }
+                }), true);
+            }
+        });
+    }
 
     te::Clip* clipAt (Point<int> p, int& rowOut)
     {
@@ -1667,6 +1845,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                           : (e.x > a && e.x < b) ? RulerDrag::loopMove : RulerDrag::loopNew;
                 return;
             }
+            if (e.mods.isPopupMenu()) { markerMenu (e.x); return; }
+            if (int mi = markerAt (e.x); mi >= 0) downT = te::TimePosition::fromSeconds ((double) markers().getChild (mi)["t"]);
             rulerDrag = RulerDrag::zoom;
             tc.setPosition (downT);
             repaint(); return;
@@ -2075,7 +2255,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
-    Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") };
+    Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") }, follow { "SEGUIR" };
 
     // ---- automation: one curve per track over its lane (Volume by default, any plugin knob on request)
     bool autoMode = false;
@@ -2175,14 +2355,14 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         Strip (Session& s, te::AudioTrack* t, bool ret = false) : session (s), track (t), isReturn (ret)
         {
             if (t && ! ret)
-                for (int bus : { 0, 1 })
+                for (int bus = 0, nb = s.numBuses(); bus < nb; ++bus)
                     if (auto snd = Session::sendOf (*t, bus))
                     {
                         auto* k = sends.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox));
                         k->setRange (-60.0, 6.0, 0.1); k->setSkewFactorFromMidPoint (-12.0);
                         k->setValue (jmax (-60.0f, snd->getGainDb()), dontSendNotification);
                         k->setDoubleClickReturnValue (true, -60.0);
-                        k->setTooltip (bus == 0 ? "Send A" : "Send B");
+                        k->setTooltip (String::fromUTF8 ("Envío ") + Session::busLetter (bus));
                         k->onValueChange = [snd, k] { snd->setGainDb (k->getValue() <= -59.9 ? -100.0f : (float) k->getValue()); };
                         addAndMakeVisible (k);
                     }
@@ -2232,7 +2412,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
             {
                 g.setColour (sw::colour::text2); g.setFont (sw::label (8.0f));
                 for (int i = 0; i < sends.size(); ++i)
-                    g.drawText (i == 0 ? "A" : "B", sends[i]->getBounds().withY (sends[i]->getBottom()).withHeight (10), Justification::centred);
+                    g.drawText (Session::busLetter (i), sends[i]->getBounds().withY (sends[i]->getBottom()).withHeight (10), Justification::centred);
             }
             if (isReturn || ! track)
             {
@@ -2254,8 +2434,8 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 if (! sends.isEmpty())
                 {
                     auto row = r.removeFromTop (40); r.removeFromTop (10);
-                    const int half = row.getWidth() / 2;   // A and B the same size
-                    for (auto* k : sends) k->setBounds (row.removeFromLeft (half).reduced (6, 0));
+                    const int each = row.getWidth() / sends.size();   // all sends the same size
+                    for (auto* k : sends) k->setBounds (row.removeFromLeft (each).reduced (sends.size() > 2 ? 2 : 6, 0));
                 }
                 for (auto* b : plugins) { b->setBounds (r.removeFromTop (20)); r.removeFromTop (3); }
                 fx.setBounds (r.removeFromTop (20)); r.removeFromTop (6);
@@ -3247,12 +3427,22 @@ struct DeviceChain : Component, DragAndDropTarget
             m.addItem (2, "Copiar");
             m.addItem (3, String::fromUTF8 ("Pegar después"), session.pluginClipboard.isValid());
             m.addSubMenu ("Mover a pista", to);
+            // swap for another plugin of the same kind (effect for effect, instrument for instrument), same slot
+            PopupMenu swapMenu; std::map<String, PopupMenu> byType;
+            auto types = session.engine.getPluginManager().knownPluginList.getTypes();
+            const bool synth = plugin->isSynth();
+            for (int i = 0; i < types.size(); ++i)
+                if (types[i].isInstrument == synth && types[i].name != plugin->getName())
+                    byType[pluginType (types[i])].addItem (1000 + i, types[i].name.startsWith ("SW ") ? types[i].name.substring (3) : types[i].name);
+            for (auto& [ty, sub] : byType) swapMenu.addSubMenu (ty, sub);
+            m.addSubMenu ("Cambiar por...", swapMenu, ! byType.empty());
             m.addSeparator();
             m.addItem (4, "Mover a la izquierda"); m.addItem (5, "Mover a la derecha");
             m.addSeparator();
             m.addItem (6, "Borrar");
-            m.showMenuAsync ({}, [this, others] (int r)
+            m.showMenuAsync ({}, [this, others, types] (int r)
             {
+                if (r >= 1000) { session.swapPlugin (*track, *plugin, types[r - 1000]); return; }
                 if (r == 1) duplicate();
                 else if (r == 2) session.pluginClipboard = plugin->state.createCopy();
                 else if (r == 3) session.insertPluginCopy (*track, session.pluginClipboard, track->pluginList.indexOf (plugin.get()) + 1);
@@ -3512,6 +3702,7 @@ struct ExportOptions
     bool loopOnly = false;
     int normalise = 0;       // 0 off, 1 peak 0 dB, 2 peak -1 dB, 3 -14 LUFS, 4 -9 LUFS
     bool dither = true, masterFx = true;
+    te::AudioTrack* only = nullptr;   // stem: just this track (plus what it feeds: its group, the returns)
 };
 
 static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o)
@@ -3520,6 +3711,13 @@ static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o
     if (! o.wav && ! lame().isLibraryLoaded()) return false;
     te::Renderer::Parameters p (edit);
     p.tracksToDo = te::toBitSet (te::getAllTracks (edit));   // empty set renders nothing
+    if (o.only)   // a stem: the track, the group it plays into and the returns (they only get this track's sends)
+    {
+        juce::Array<te::Track*> set { o.only };
+        for (auto* d = o.only->getOutput().getDestinationTrack(); d != nullptr && ! set.contains (d); d = d->getOutput().getDestinationTrack()) set.add (d);
+        for (auto t : te::getAudioTracks (edit)) if ((int) t->state.getProperty ("swReturn", -1) >= 0) set.addIfNotAlreadyThere (t);
+        p.tracksToDo = te::toBitSet (set);
+    }
     p.destFile = dest;
     p.audioFormat = o.wav ? (AudioFormat*) &wavFormat : (AudioFormat*) &lame();
     p.bitDepth = o.wav ? o.bitDepth : 16;
@@ -3548,12 +3746,67 @@ static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o
     return te::Renderer::renderToFile ("Export", p).existsAsFile();
 }
 
+// MIDI file of every MIDI track (one MIDI track each, 960 ticks per beat, tempo map included)
+static bool exportMidi (te::Edit& edit, const File& dest)
+{
+    auto& ts = edit.tempoSequence;
+    MidiFile mf; mf.setTicksPerQuarterNote (960);
+    MidiMessageSequence tempo;
+    for (auto* t : ts.getTempos())
+        tempo.addEvent (MidiMessage::tempoMetaEvent (roundToInt (60000000.0 / jmax (1.0, t->getBpm()))), t->getStartBeat().inBeats() * 960);
+    mf.addTrack (tempo);
+    int n = 0;
+    for (auto t : te::getAudioTracks (edit))
+    {
+        MidiMessageSequence seq;
+        seq.addEvent (MidiMessage::textMetaEvent (3, t->getName()));
+        for (auto c : t->getClips())
+            if (auto mc = dynamic_cast<te::MidiClip*> (c))
+            {
+                const double clipStart = ts.toBeats (mc->getPosition().getStart()).inBeats(), len = mc->getLengthInBeats().inBeats();
+                const double off = mc->getOffsetInBeats().inBeats();
+                const double loopLen = mc->isLooping() ? jmax (0.25, mc->getLoopLengthBeats().inBeats()) : 1e9;
+                for (double rep = 0; rep < len; rep += loopLen)   // same rules as the clip preview: what you see is what you get
+                    for (auto nt : mc->getSequence().getNotes())
+                    {
+                        if (mc->isLooping() && nt->getStartBeat().inBeats() >= loopLen) continue;
+                        const double s0 = rep + nt->getStartBeat().inBeats() - off, e0 = jmin (len, jmin (rep + loopLen, rep + nt->getEndBeat().inBeats()) - off);
+                        if (s0 >= len || e0 <= 0 || mc->isMuted()) continue;
+                        const double a = (clipStart + jmax (0.0, s0)) * 960, b = (clipStart + e0) * 960;
+                        seq.addEvent (MidiMessage::noteOn (1, nt->getNoteNumber(), (uint8) jlimit (1, 127, nt->getVelocity())), a);
+                        seq.addEvent (MidiMessage::noteOff (1, nt->getNoteNumber()), jmax (a + 1, b));
+                    }
+            }
+        if (seq.getNumEvents() > 1) { seq.updateMatchedPairs(); mf.addTrack (seq); ++n; }
+    }
+    dest.deleteFile();
+    FileOutputStream out (dest);
+    return n > 0 && out.openedOk() && mf.writeTo (out);
+}
+
+// stems: one file per track into <folder>, named "<nn> <track>.wav|mp3"
+static int exportStems (Session& s, const File& folder, const ExportOptions& base)
+{
+    folder.createDirectory();
+    int done = 0, i = 0;
+    for (auto t : s.regularTracks())
+    {
+        if (t->state["swType"] == "group" || t->getClips().isEmpty()) continue;
+        auto o = base; o.only = t;
+        auto name = String (++i).paddedLeft ('0', 2) + " " + File::createLegalFileName (t->getName());
+        done += renderEdit (*s.edit, folder.getChildFile (name).withFileExtension (o.wav ? "wav" : "mp3"), o) ? 1 : 0;
+    }
+    return done;
+}
+
 //==============================================================================
 // EXPORT dialog: WAV / MP3 with quality options
 struct ExportPanel : Component
 {
     ExportPanel (Session& s) : session (s)
     {
+        what.addItemList ({ String::fromUTF8 ("Canción completa"), "Stems (una pista por archivo)", "MIDI (.mid)" }, 1); what.setSelectedId (1);
+        what.onChange = [this] { update(); };
         format.addItemList ({ "WAV", "MP3" }, 1); format.setSelectedId (1);
         bits.addItemList ({ "16 bit", "24 bit", "32 bit float" }, 1); bits.setSelectedId (2);
         rate.addItemList ({ "44100 Hz", "48000 Hz", "88200 Hz", "96000 Hz" }, 1); rate.setSelectedId (2);
@@ -3564,17 +3817,18 @@ struct ExportPanel : Component
         dither.setButtonText ("DITHER"); dither.setToggleState (true, dontSendNotification);
         master.setButtonText ("INCLUDE MASTER FX"); master.setToggleState (true, dontSendNotification);
         format.onChange = [this] { update(); };
-        for (auto* c : { &format, &bits, &rate, &mp3, &range, &norm }) addAndMakeVisible (c);
+        for (auto* c : { &what, &format, &bits, &rate, &mp3, &range, &norm }) addAndMakeVisible (c);
         for (auto* b : { (Component*) &dither, (Component*) &master, (Component*) &go }) addAndMakeVisible (b);
         go.onClick = [this] { chooseFileAndRender(); };
-        setSize (420, 380);
+        setSize (420, 414);
         update();
     }
 
     void update()
     {
-        const bool wav = format.getSelectedId() == 1;
-        bits.setEnabled (wav); dither.setEnabled (wav); mp3.setEnabled (! wav);
+        const bool wav = format.getSelectedId() == 1, audio = what.getSelectedId() != 3;
+        bits.setEnabled (wav && audio); dither.setEnabled (wav && audio); mp3.setEnabled (! wav && audio);
+        for (auto* c : { (Component*) &format, (Component*) &rate, (Component*) &range, (Component*) &norm, (Component*) &master }) c->setEnabled (audio);
         if (! wav && rate.getSelectedId() > 2) rate.setSelectedId (2);
         status = wav ? "" : (lame().isLibraryLoaded() ? "LAME " + lame().getLibraryVersion() : "MP3 NEEDS LIBMP3LAME (SEE README)");
         repaint();
@@ -3586,8 +3840,8 @@ struct ExportPanel : Component
         sw::paintCard (g, getLocalBounds().reduced (sw::space::m).toFloat());
         g.setColour (sw::colour::text); g.setFont (sw::display (22.0f));
         g.drawText ("EXPORT ( AUDIO )", 32, 22, getWidth() - 64, 28, Justification::centredLeft);
-        const char* labels[] = { "FORMAT", "BIT DEPTH", "SAMPLE RATE", "MP3 QUALITY", "RANGE", "NORMALISE" };
-        for (int i = 0; i < 6; ++i)
+        const char* labels[] = { "EXPORTAR", "FORMATO", "BITS", "FRECUENCIA", "CALIDAD MP3", "RANGO", "NORMALIZAR" };
+        for (int i = 0; i < 7; ++i)
             sw::paintCaption (g, labels[i], { 32, rowY (i), 130, 26 });
         sw::paintCaption (g, status, { 32, getHeight() - 52, 220, 20 }, Justification::centredLeft,
                           status.startsWith ("MP3 NEEDS") ? sw::colour::accent : sw::colour::text2);
@@ -3596,29 +3850,32 @@ struct ExportPanel : Component
 
     void resized() override
     {
-        ComboBox* boxes[] = { &format, &bits, &rate, &mp3, &range, &norm };
-        for (int i = 0; i < 6; ++i) boxes[i]->setBounds (170, rowY (i), getWidth() - 202, 26);
-        dither.setBounds (32, rowY (6), 120, 24);
-        master.setBounds (170, rowY (6), 200, 24);
+        ComboBox* boxes[] = { &what, &format, &bits, &rate, &mp3, &range, &norm };
+        for (int i = 0; i < 7; ++i) boxes[i]->setBounds (170, rowY (i), getWidth() - 202, 26);
+        dither.setBounds (32, rowY (7), 120, 24);
+        master.setBounds (170, rowY (7), 200, 24);
         go.setBounds (getWidth() - 152, getHeight() - 58, 120, 32);
     }
 
     void chooseFileAndRender()
     {
-        const bool wav = format.getSelectedId() == 1;
-        auto def = session.editFile.getSiblingFile (session.editFile.getFileNameWithoutExtension()).withFileExtension (wav ? "wav" : "mp3");
-        chooser = std::make_unique<FileChooser> ("Export", def, wav ? "*.wav" : "*.mp3");
+        const int kind = what.getSelectedId();   // 1 song, 2 stems, 3 MIDI
+        const String ext = kind == 3 ? "mid" : format.getSelectedId() == 1 ? "wav" : "mp3";
+        auto def = session.editFile.getSiblingFile (session.editFile.getFileNameWithoutExtension() + (kind == 2 ? " stems" : "")).withFileExtension (kind == 2 ? "" : ext);
+        chooser = std::make_unique<FileChooser> (kind == 2 ? "Carpeta para los stems" : "Exportar", def, kind == 2 ? "" : "*." + ext);
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting,
-                              [this, wav] (const FileChooser& fc)
+                              [this, kind, ext] (const FileChooser& fc)
         {
             auto f = fc.getResult();
             if (f == File()) return;
-            status = render (f.withFileExtension (wav ? "wav" : "mp3")) ? "EXPORTED: " + f.getFileName() : "EXPORT FAILED";
+            if (kind == 3) status = exportMidi (*session.edit, f.withFileExtension ("mid")) ? "EXPORTADO: " + f.withFileExtension ("mid").getFileName() : "NO HAY NOTAS MIDI QUE EXPORTAR";
+            else if (kind == 2) { const int n = exportStems (session, f.withFileExtension (""), options()); status = n > 0 ? "EXPORTADOS " + String (n) + " STEMS" : "ERROR AL EXPORTAR"; }
+            else status = renderEdit (*session.edit, f.withFileExtension (ext), options()) ? "EXPORTADO: " + f.getFileName() : "ERROR AL EXPORTAR";
             repaint();
         });
     }
 
-    bool render (const File& dest)
+    ExportOptions options()
     {
         ExportOptions o;
         o.wav = format.getSelectedId() == 1;
@@ -3629,11 +3886,11 @@ struct ExportPanel : Component
         o.normalise = norm.getSelectedId() - 1;
         o.dither = dither.getToggleState();
         o.masterFx = master.getToggleState();
-        return renderEdit (*session.edit, dest, o);
+        return o;
     }
 
     Session& session;
-    ComboBox format, bits, rate, mp3, range, norm;
+    ComboBox what, format, bits, rate, mp3, range, norm;
     ToggleButton dither, master;
     Pill go { "EXPORT" };
     String status;
@@ -3772,7 +4029,8 @@ struct TopBar : Component, Timer
         addTrack.onClick = [this]
         {
             PopupMenu m; m.addItem (1, "Pista de audio"); m.addItem (2, "Pista MIDI");
-            m.showMenuAsync (PopupMenu::Options().withTargetComponent (addTrack), [this] (int r) { if (r > 0) session.addTrack (r == 2); });
+            m.addItem (3, String::fromUTF8 ("Retorno nuevo (envío ") + Session::busLetter (session.numBuses()) + ")", session.numBuses() < 8);
+            m.showMenuAsync (PopupMenu::Options().withTargetComponent (addTrack), [this] (int r) { if (r == 3) session.addReturn(); else if (r > 0) session.addTrack (r == 2); });
         };
         exportBtn.onClick = [this] { openDialog ("Export", new ExportPanel (session)); };
         settingsBtn.onClick = [this] { openDialog ("Settings", new SettingsPanel (session)); };
@@ -4416,7 +4674,12 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th != 0) { sw::colour::setTheme (th); laf.applyColours(); }
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
-        titleTimer.fn = [this] { updateTitle(); }; titleTimer.startTimer (700);   // "SoundWave - Name *" while unsaved
+        titleTimer.fn = [this]   // "SoundWave - Name *" while unsaved; autosave every ~2 minutes
+        {
+            updateTitle();
+            if (++ticks % 170 == 0) session.autosave();
+        };
+        titleTimer.startTimer (700);
         appKeyState = [this] (bool d) { return keyStateChanged (d); };
         addAndMakeVisible (menu);
         addAndMakeVisible (top); addAndMakeVisible (browser);
@@ -4444,6 +4707,20 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     // A named project is only saved when you say so; the untitled scratch song is kept for next time
     ~MainComponent() override { if (session.isUntitled()) session.save(); LookAndFeel::setDefaultLookAndFeel (nullptr); }
     struct TitleTimer : Timer { std::function<void()> fn; void timerCallback() override { fn(); } } titleTimer;
+    int ticks = 0;
+    void offerRecovery()
+    {
+        if (! session.hasRecovery()) return;
+        auto opts = MessageBoxOptions().withIconType (MessageBoxIconType::NoIcon).withTitle ("SOUNDWAVE")
+                        .withMessage (String::fromUTF8 ("SoundWave no se cerró bien la última vez.\n¿Recuperar los cambios sin guardar de \"")
+                                      + session.editFile.getFileNameWithoutExtension() + "\"?")
+                        .withButton ("Recuperar", 1).withButton ("Descartar", 0);
+        AlertWindow::showAsync (opts, [this] (int r)
+        {
+            if (r == 1) { timeline.selected = nullptr; session.open (session.editFile, session.autosaveFile()); top.syncFromEdit(); updateTitle(); }
+            session.autosaveFile().deleteFile();
+        });
+    }
 
     // ---- menu bar (ARCHIVO, EDICIÓN, ...), same actions as the buttons and shortcuts
     StringArray getMenuBarNames() override
@@ -4464,7 +4741,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 1: item (10, "Deshacer", "Ctrl+Z"); item (11, "Rehacer", "Ctrl+Y"); m.addSeparator();
                     item (15, "Copiar clip", "Ctrl+C"); item (16, "Cortar clip", "Ctrl+X"); item (17, "Pegar clip en el cursor", "Ctrl+V"); m.addSeparator();
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
-            case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); m.addSeparator();
+            case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); item (23, "Retorno nuevo", {}); m.addSeparator();
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
             case 3: { PopupMenu::Item au (String::fromUTF8 ("Automatización")); au.setID (36); au.shortcutKeyDescription = "A"; au.setTicked (timeline.autoMode); m.addItem (au); }
                     { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
@@ -4509,6 +4786,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
+            case 23: session.addReturn(); break;
             case 21: midiClipAtPlayhead(); break;
             case 30: tc.isPlaying() ? tc.stop (false, false) : tc.play (false); break;
             case 31: top.rec.triggerClick(); break;
@@ -4543,17 +4821,18 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     // Asks "save changes?" when the song changed; runs `then` unless the person cancels
     void confirmDiscard (std::function<void()> then)
     {
-        if (! session.hasUnsavedChanges()) { then(); return; }
+        if (! session.hasUnsavedChanges()) { session.autosaveFile().deleteFile(); then(); return; }
         auto opts = MessageBoxOptions().withIconType (MessageBoxIconType::NoIcon).withTitle ("SOUNDWAVE")
                         .withMessage (String::fromUTF8 ("¿Guardar los cambios de \"") + session.editFile.getFileNameWithoutExtension() + "\"?")
                         .withButton ("Guardar", 1).withButton ("No guardar", 2).withButton ("Cancelar", 0);
-        AlertWindow::showAsync (opts, [this, then] (int r) { if (r == 1) saveProject (then); else if (r == 2) then(); });
+        AlertWindow::showAsync (opts, [this, then] (int r) { if (r == 1) saveProject (then); else if (r == 2) { session.autosaveFile().deleteFile(); then(); } });
     }
     void openProject (const File& f)
     {
         timeline.selected = nullptr;
         session.open (f);
         top.syncFromEdit(); updateTitle();
+        offerRecovery();
     }
     void chooseFile (bool save, bool isNew, std::function<void()> then = {})
     {
@@ -4637,6 +4916,12 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         const bool plain = ! k.getModifiers().isAnyModifierKeyDown();
         if (plain && CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()) == 'M') { kbdMidi = ! kbdMidi; allNotesOff(); top.repaint(); return true; }
         if (plain && CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()) == 'A' && ! kbdMidi) { timeline.setAutoMode (! timeline.autoMode); return true; }
+        const auto up = CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode());
+        if (! kbdMidi && ! c && ! k.getModifiers().isAltDown() && up == 'Z') { k.getModifiers().isShiftDown() ? timeline.zoomToSong() : timeline.zoomToSelection(); return true; }
+        if (plain && ! kbdMidi && up == 'F') { timeline.follow.triggerClick(); return true; }
+        if (plain && ! kbdMidi && up == 'K') { timeline.addMarker (session.edit->getTransport().getPosition()); return true; }
+        if (k.getModifiers().isAltDown() && (k.getKeyCode() == KeyPress::leftKey || k.getKeyCode() == KeyPress::rightKey))
+        { timeline.jumpMarker (k.getKeyCode() == KeyPress::rightKey); return true; }
         if (kbdMidi && plain)
         {
             const auto ch = (juce_wchar) CharacterFunctions::toLowerCase ((juce_wchar) k.getKeyCode());
@@ -4758,6 +5043,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             settings().setValue ("seenNotes", swVersionName);
             if (showTour && ! settings().getBoolValue ("tourDone")) tour.start();
         };
+        Timer::callAfterDelay (1500, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->offerRecovery(); });
         if (showNotes) Timer::callAfterDelay (2200, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->whatsNew.start(); });
         else if (showTour) Timer::callAfterDelay (2200, [sp = SafePointer<MainComponent> (this)] { if (sp) sp->tour.start(); });
     }
@@ -4883,6 +5169,18 @@ struct SoundWaveApp : JUCEApplication
             int tracks = 0; if (xml) for (auto* c : xml->getChildIterator()) tracks += c->hasTagName ("TRACK");
             const bool copied = f.getSiblingFile ("Samples").getChildFile (wav.getFileName()).existsAsFile();
             ok = xml != nullptr && tracks == te::getAudioTracks (*s.edit).size() && copied;   // the track added after Save As is in the file
+            // autosave: a change, an autosave, a "crash"; reopening with recovery brings the change back
+            const int want = te::getAudioTracks (*s.edit).size() + 1;
+            s.addTrack (false);
+            s.edit->markAsChanged();   // the engine flags changes asynchronously; no message loop runs in this test
+            s.autosave();
+            const bool hasAuto = s.hasRecovery();
+            s.open (f, s.autosaveFile());
+            const bool recovered = te::getAudioTracks (*s.edit).size() == want && s.hasUnsavedChanges();
+            s.save();
+            const bool cleaned = ! s.autosaveFile().existsAsFile();
+            std::cout << (hasAuto && recovered && cleaned ? "OK   " : "FAIL ") << "autosave found=" << hasAuto << " recovered=" << recovered << " cleaned=" << cleaned << std::endl;
+            ok &= hasAuto && recovered && cleaned;
             std::cout << (ok ? "OK   " : "FAIL ") << "savetest tracks=" << tracks << " samples=" << copied << std::endl;
         }
         out.deleteRecursively();
@@ -4920,6 +5218,28 @@ struct SoundWaveApp : JUCEApplication
             std::cout << (good ? "OK   " : "FAIL ") << out.getFileName() << " bytes=" << out.getSize()
                       << " secs=" << (r ? r->lengthInSamples / r->sampleRate : 0) << " peak=" << hi << std::endl;
             ok &= good;
+        }
+        {   // stems: a second track with the same sound gives two files; MIDI: one clip with notes gives a .mid
+            auto t2 = s.addTrack (false);
+            if (! wavs.isEmpty()) s.addAudioFile (*t2, wavs[0], te::TimePosition(), false);
+            auto stems = dir.getChildFile ("selftest-stems"); stems.deleteRecursively();
+            ExportOptions o; o.wav = true;
+            const int n = exportStems (s, stems, o);
+            const int files = stems.getNumberOfChildFiles (File::findFiles, "*.wav");
+            const bool good = n == 2 && files == 2;
+            std::cout << (good ? "OK   " : "FAIL ") << "stems=" << files << std::endl;
+            ok &= good; stems.deleteRecursively();
+            auto mt = s.addTrack (true);
+            s.addMidiClip (*mt, 0);
+            te::MidiClip* mc = nullptr; for (auto c : mt->getClips()) if ((mc = dynamic_cast<te::MidiClip*> (c))) break;
+            if (mc) for (int i = 0; i < 4; ++i) mc->getSequence().addNote (60 + i, te::BeatPosition::fromBeats (i), te::BeatDuration::fromBeats (1), 100, 0, nullptr);
+            auto mid = dir.getChildFile ("selftest.mid");
+            const bool wrote = exportMidi (*s.edit, mid);
+            MidiFile back; FileInputStream in (mid); const bool read = in.openedOk() && back.readFrom (in);
+            int notes = 0; if (read) for (int i = 0; i < back.getNumTracks(); ++i) for (auto* e : *back.getTrack (i)) notes += e->message.isNoteOn();
+            const bool mgood = wrote && notes == 4;
+            std::cout << (mgood ? "OK   " : "FAIL ") << "midi notes=" << notes << std::endl;
+            ok &= mgood; mid.deleteFile();
         }
         s.edit->getUndoManager().clearUndoHistory();
         return ok;
