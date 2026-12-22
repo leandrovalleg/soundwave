@@ -4,3 +4,4 @@ app/build/
 shots/all/
 *.user
 .DS_Store
+SoundWave-Linux.deb
