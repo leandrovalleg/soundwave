@@ -24,19 +24,15 @@ SEG_ON = mat("segon2", (0, 0, 0), emit=(1, 0.0, 0.0), es=2.5)
 DT, MT = 16, 20             # disc height, control module height
 T = MT; TOPZ = MT
 DX, DY, DR = 0, 24, 52
-# ---- white disc with a round recessed dot window ----
-disc = prism("disc", circ(DR, 192), 0, DT, [WHITE, POLISH], DX, DY, chamfer=0.6, cseg=2)
+# ---- one white body; the round iris window is cut into it ----
+disc = prism("body", rrect(104, 162, 6, 16), 0, MT, [WHITE, POLISH], 0, -5, chamfer=0.6, cseg=2)
+DT = MT
 WIN = bpy.data.collections.new("win"); scn.collection.children.link(WIN)
-wc = prism("wincut", circ(38.6, 192), 12.5, DT + 2, [], DX, DY, smooth=False)
+wc = prism("wincut", circ(38.6, 192), DT - 3.5, DT + 2, [], DX, DY, smooth=False)
 bpy.context.collection.objects.unlink(wc); WIN.objects.link(wc); wc.hide_render = True; wc.hide_viewport = True
 wb = disc.modifiers.new("win", "BOOLEAN"); wb.operand_type = "COLLECTION"; wb.collection = WIN; wb.solver = "EXACT"
 disc.modifiers.move(len(disc.modifiers) - 1, 0)
-prism("winfloor", circ(38.6, 192), 12.4, 12.6, [DISP], DX, DY, smooth=False)
-for k in range(4):
-    th = math.radians(45 + 90 * k); sx, sy = DX + math.sin(th) * 45.5, DY + math.cos(th) * 45.5
-    prism("screw", circ(1.7, 32), DT, DT + 0.3, [CHROME], sx, sy, chamfer=0.15, cseg=2)
-    for rot in (0, 90):
-        c = prism("cross", [(-0.95, -0.17), (0.95, -0.17), (0.95, 0.17), (-0.95, 0.17)], DT + 0.25, DT + 0.32, [GASKET], sx, sy, smooth=False); c.rotation_euler.z = math.radians(rot)
+prism("winfloor", circ(38.6, 192), DT - 3.6, DT - 3.4, [DISP], DX, DY, smooth=False)
 # iris rings: lit from the centre outwards with the open amount (JUCE animates; bg shows 2 of 4 open)
 OPEN = 0.62
 rings = [(32, 44), (26.5, 36), (21, 28), (15.5, 20)]
@@ -44,17 +40,16 @@ for j, (rad, n) in enumerate(rings):
     on = j >= len(rings) - round(OPEN * len(rings))
     for i in range(n):
         th = 2 * math.pi * i / n + j * 0.08
-        o = prism("tap", rrect(1.3, 1.3, 0.2), 12.6, 12.85, [LED_WH if on else LED_DIM], DX + math.sin(th) * rad, DY + math.cos(th) * rad, smooth=False)
+        o = prism("tap", rrect(1.3, 1.3, 0.2), DT - 3.4, DT - 3.15, [LED_WH if on else LED_DIM], DX + math.sin(th) * rad, DY + math.cos(th) * rad, smooth=False)
         o.rotation_euler.z = -th
 # yellow anodized OPEN dome on a chrome bezel in the centre
-prism("dbezel", circ(9.5, 128), 12.6, 15.2, [CHROME], DX, DY, chamfer=0.5, cseg=3)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=8.2 * U, location=(DX * U, DY * U, 14.6 * U))
-dm = bpy.context.object; dm.name = "dome"; dm.scale.z = 0.42; dm.data.materials.append(mat("domey", ACC, rough=0.25, coat=1, coat_r=0.05, emit=ACC, es=0.8))   # lit indicator; bpy.ops.object.shade_smooth()
-text("OPEN", DX, DY, 18.08, 2.2, mat("domeink", (0.18, 0.13, 0.0), rough=0.5), "Doto.ttf")
+prism("dbezel", circ(9.5, 128), DT - 3.4, DT - 0.8, [CHROME], DX, DY, chamfer=0.5, cseg=3)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=8.2 * U, location=(DX * U, DY * U, (DT - 1.4) * U))
+dm = bpy.context.object; dm.name = "dome"; dm.scale.z = 0.42; dm.data.materials.append(mat("domey", ACC, rough=0.25, coat=1, coat_r=0.05, emit=ACC, es=0.25))   # lit indicator; bpy.ops.object.shade_smooth()
+text("OPEN", DX, DY, DT + 2.08, 2.2, mat("domeink", (0.18, 0.13, 0.0), rough=0.5), "Doto.ttf")
 
 # ---- control module in front of the disc ----
-prism("module", rrect(104, 62, 6, 16), 0, MT, [WHITE, POLISH], 0, -55, chamfer=0.6, cseg=2)
-for sx, sy in ((-48, -28), (48, -28), (-48, -82), (48, -82)):
+for sx, sy in ((-48, 72), (48, 72), (-48, -82), (48, -82)):
     prism("screw", circ(1.7, 32), MT, MT + 0.3, [CHROME], sx, sy, chamfer=0.15, cseg=2)
     for rot in (0, 90):
         c = prism("cross", [(-0.95, -0.17), (0.95, -0.17), (0.95, 0.17), (-0.95, 0.17)], MT + 0.25, MT + 0.32, [GASKET], sx, sy, smooth=False); c.rotation_euler.z = math.radians(rot)
