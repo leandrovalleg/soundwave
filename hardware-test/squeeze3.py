@@ -22,19 +22,24 @@ window(VX, VY, VW, VH)
 px, py, R = VX, VY - 15, 27
 def ang(db): return math.radians(-48 + 96 * (1 - (-db / 20) ** 0.55))
 FZ = T - 0.14
-for i in range(41):
-    th = math.radians(-48 + 96 * i / 40)
-    prism("arcdot", circ(0.45, 16), FZ, FZ + 0.02, [LED_R if i > 33 else FACE_INK], px + math.sin(th) * R, py + math.cos(th) * R, smooth=False)
+SCR_R = mat("scrr", (0.05, 0, 0), emit=(1, 0.05, 0.03), es=5)     # screen red: saturated, not white-hot
+for i in range(25):
+    th = math.radians(-48 + 96 * i / 24)
+    prism("arcdot", rrect(0.8, 0.8, 0.1, 1), FZ, FZ + 0.02, [SCR_R if i > 20 else FACE_INK], px + math.sin(th) * R, py + math.cos(th) * R, smooth=False)
 for db, s in [(-20, "20"), (-10, "10"), (-7, "7"), (-5, "5"), (-3, "3"), (-2, "2"), (-1, "1"), (0, "0")]:
     th = ang(db)
-    tk = prism("vtick", [(-0.16, R + 1.4), (0.16, R + 1.4), (0.16, R + 3), (-0.16, R + 3)], FZ, FZ + 0.02, [FACE_INK], px, py, smooth=False)
-    tk.rotation_euler.z = -th
-    o = text(s, px + math.sin(th) * (R + 5.2), py + math.cos(th) * (R + 5.2), FZ, 2.0, FACE_INK); o.rotation_euler.z = -th
-text("GAIN REDUCTION  dB", VX, VY - 6, FZ, 1.9, FACE_INK)
+    for k in range(3):                                   # dotted tick
+        prism("vtick", rrect(0.5, 0.5, 0.05, 1), FZ, FZ + 0.02, [SCR_R if db >= -1 else FACE_INK],
+              px + math.sin(th) * (R + 1.6 + k * 0.75), py + math.cos(th) * (R + 1.6 + k * 0.75), smooth=False)
+    o = text(s, px + math.sin(th) * (R + 5.4), py + math.cos(th) * (R + 5.4), FZ, 2.6, SCR_R if db >= -1 else FACE_INK, "Doto.ttf")
+    o.rotation_euler.z = -th
+text("GAIN REDUCTION DB", VX, VY - 6, FZ, 2.2, FACE_INK, "Doto.ttf")
 gr = ang(-6)
-nd = prism("needle", [(-0.25, 0), (0.25, 0), (0.12, R + 2), (-0.12, R + 2)], FZ + 0.03, FZ + 0.08,
-           [mat("needle", (0.05, 0, 0), emit=(1, 0.05, 0.03), es=25)], px, py, smooth=False)
-nd.rotation_euler.z = -gr
+NEEDLE = mat("needle", (0.05, 0, 0), emit=(1, 0.05, 0.03), es=9)
+for k in range(15):                                      # needle as a row of lit squares
+    rd = 8 + k * 1.5
+    sq = prism("needle", rrect(0.75, 0.75, 0.08, 1), FZ + 0.03, FZ + 0.06, [NEEDLE], px + math.sin(gr) * rd, py + math.cos(gr) * rd, smooth=False)
+    sq.rotation_euler.z = -gr
 
 # ---- main knobs with numbered 0-100 scales ----
 def numbers(kx, ky):

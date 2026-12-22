@@ -17,8 +17,10 @@ text("1/8  ·  350 MS  ·  FB 40 %", 82, 51.5, TOPZ + 0.01, 2.2, INK, al="RIGHT"
 for i in range(40):
     lx = -88 + i * 4.2
     amp = 0.6 ** (i // 5) if i % 5 == 0 else 0
-    m = mat("tap%d" % i, (0.05, 0, 0), emit=(1, 0.07, 0.03), es=40 * max(amp, 0.05)) if amp else LED_OFF
-    prism("tap", rrect(1.4, 2 + 13 * amp if amp else 1.4, 0.3, 3), T - 0.14, T - 0.12, [m], lx, 38, smooth=False)
+    m = mat("tap%d" % i, (0.05, 0, 0), emit=(1, 0.07, 0.03), es=12 * max(amp, 0.15)) if amp else LED_OFF
+    n = max(1, round((2 + 13 * amp) / 2)) if amp else 1          # a column of square dots, not a bar
+    for k in range(n):
+        prism("tap", rrect(1.3, 1.3, 0.12, 1), T - 0.14, T - 0.12, [m], lx, 38 + (k - (n - 1) / 2) * 2.0, smooth=False)
 
 # ---- identity + time display ----
 text("ECHO", -92, 14, TOPZ + 0.01, 10, INK, "Doto.ttf", "LEFT")
