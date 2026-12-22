@@ -791,6 +791,35 @@ struct Session
         return hits.size();
     }
 
+    // ---- takes & comping: loop recording keeps every pass as a take of the clip; comping = a range of the clip plays another take
+    static te::WaveAudioClip* takeClipAt (te::AudioTrack& t, te::TimeRange r)
+    {
+        for (auto c : t.getClips())
+            if (auto* w = dynamic_cast<te::WaveAudioClip*> (c); w && w->hasAnyTakes() && w->getPosition().time.overlaps (r)) return w;
+        return nullptr;
+    }
+    // the engine's setCurrentTake only knows project items (it drops file takes), so takes are switched here by file
+    static int numTakes (te::WaveAudioClip& w) { return w.state.getChildWithName (te::IDs::TAKES).getNumChildren(); }
+    static File takeFile (te::WaveAudioClip& w, int i)
+    { return te::SourceFileReference::findFileFromString (w.edit, w.state.getChildWithName (te::IDs::TAKES).getChild (i).getProperty (te::IDs::source).toString()); }
+    static int currentTake (te::WaveAudioClip& w)
+    { for (int i = 0; i < numTakes (w); ++i) if (takeFile (w, i) == w.getOriginalFile()) return i; return -1; }
+    static void setTake (te::WaveAudioClip& w, int i)
+    {
+        auto f = takeFile (w, i);
+        if (f.existsAsFile()) w.getSourceFileReference().setToFile (f, te::SourceFileReference::PathStyle::chooseBest, false);
+    }
+    te::Clip* compTake (te::WaveAudioClip& c, te::TimeRange r, int take)
+    {
+        auto* ct = dynamic_cast<te::ClipTrack*> (c.getTrack()); if (! ct) return nullptr;
+        te::Clip* mid = &c;
+        if (r.getStart() > c.getPosition().getStart()) if (auto right = ct->splitClip (c, r.getStart())) mid = right;
+        if (r.getEnd() < mid->getPosition().getEnd()) ct->splitClip (*mid, r.getEnd());
+        if (auto* w = dynamic_cast<te::WaveAudioClip*> (mid)) setTake (*w, take);
+        changed();
+        return mid;
+    }
+
     static te::Plugin* instrumentOf (te::AudioTrack& t)
     {
         for (auto p : userPlugins (t)) if (p->isSynth()) return p;
@@ -1870,6 +1899,13 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
                     g.drawText ("REV", tag, Justification::centred);
                 }
+                if (auto* w = dynamic_cast<te::WaveAudioClip*> (c); w && Session::numTakes (*w) > 1)   // "TOMA 2/3": right-click to change it
+                {
+                    auto tag = b.reduced (5, 3).removeFromTop (12).removeFromRight (56).translated (rev ? -34.0f : 0.0f, 0);
+                    g.setColour (sw::colour::text); g.fillRoundedRectangle (tag, 6.0f);
+                    g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
+                    g.drawText ("TOMA " + String (Session::currentTake (*w) + 1) + "/" + String (Session::numTakes (*w)), tag, Justification::centred);
+                }
                 if (auto mc = dynamic_cast<te::MidiClip*> (c))   // tiny note preview
                 {
                     auto area = b.reduced (6, 4).withTrimmedTop (14);
@@ -2253,6 +2289,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 {
                     m.addItem (2, String::fromUTF8 ("Crossfade al solaparse con otro clip"), true, ac->getAutoCrossfade());
                     m.addItem (3, "Quitar fades", ac->getFadeIn() > te::TimeDuration() || ac->getFadeOut() > te::TimeDuration());
+                    if (auto* w = dynamic_cast<te::WaveAudioClip*> (ac); w && w->hasAnyTakes())
+                    {
+                        PopupMenu takes;
+                        for (int i = 0; i < Session::numTakes (*w); ++i) takes.addItem (100 + i, "Toma " + String (i + 1), true, Session::currentTake (*w) == i);
+                        m.addSubMenu ("Toma", takes);
+                    }
                 }
                 m.showMenuAsync ({}, [this, c = te::Clip::Ptr (selected)] (int res)
                 {
@@ -2260,6 +2302,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     if (res == 1) { c->removeFromParent(); selected = nullptr; session.changed(); }
                     if (res == 2 && a) { a->setAutoCrossfade (! a->getAutoCrossfade()); if (! a->getAutoCrossfade()) { a->setFadeIn ({}); a->setFadeOut ({}); } a->updateAutoCrossfadesAsync (true); repaint(); }
                     if (res == 3 && a) { a->setAutoCrossfade (false); a->setFadeIn ({}); a->setFadeOut ({}); repaint(); }
+                    if (res >= 100) if (auto* w = dynamic_cast<te::WaveAudioClip*> (c.get())) { Session::setTake (*w, res - 100); session.changed(); repaint(); }
                 });
                 return;
             }
@@ -2328,7 +2371,19 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     {
         PopupMenu m;
         m.addItem (1, "Crear clip MIDI", hasRange());
-        m.showMenuAsync ({}, [this] (int r) { if (r == 1) createMidiFromRange(); });
+        auto trs = tracks();
+        auto* tc = hasRange() && isPositiveAndBelow (rangeRow, trs.size()) ? Session::takeClipAt (*trs[rangeRow], { rangeStart, rangeEnd }) : nullptr;
+        if (tc)   // comping: this part of the recording plays another take
+        {
+            PopupMenu takes;
+            for (int i = 0; i < Session::numTakes (*tc); ++i) takes.addItem (100 + i, "Toma " + String (i + 1), true, Session::currentTake (*tc) == i);
+            m.addSubMenu ("Usar en este trozo la toma...", takes);
+        }
+        m.showMenuAsync ({}, [this, tc = te::Clip::Ptr (tc)] (int r)
+        {
+            if (r == 1) createMidiFromRange();
+            if (r >= 100 && tc) if (auto* w = dynamic_cast<te::WaveAudioClip*> (tc.get())) { session.compTake (*w, { rangeStart, rangeEnd }, r - 100); repaint(); }
+        });
     }
 
     // Double-click on empty lane: new 1-bar MIDI clip there (for instruments)
@@ -6184,6 +6239,19 @@ struct SoundWaveApp : JUCEApplication
                 f.deleteFile(); clicks.deleteFile();
                 std::cout << (on ? "OK   " : "FAIL ") << "audio quantise markers=" << n << " hits at " << got << std::endl;
                 ok &= on;
+            }
+            {   // takes & comping: a clip with 2 takes (PAD, KICK); bars 2.. play take 2 -> the clip is split and the right part plays KICK
+                Session s8; s8.edit->ensureNumberOfAudioTracks (1);
+                auto tr = te::getAudioTracks (*s8.edit)[0];
+                File pad, kick; for (auto& f : wavs) { if (f.getFileName().containsIgnoreCase ("PAD")) pad = f; if (f.getFileName().containsIgnoreCase ("KICK")) kick = f; }
+                s8.addAudioFile (*tr, pad, {}, false);
+                auto* w = dynamic_cast<te::WaveAudioClip*> (tr->getClips()[0]);
+                w->addTake (pad); w->addTake (kick);
+                auto* mid = s8.compTake (*w, { te::TimePosition::fromSeconds (2.0), w->getPosition().getEnd() }, 1);
+                auto* right = dynamic_cast<te::WaveAudioClip*> (mid);
+                const bool tgood = tr->getClips().size() == 2 && right && right->getOriginalFile() == kick && w->getOriginalFile() == pad;
+                std::cout << (tgood ? "OK   " : "FAIL ") << "comping clips=" << tr->getClips().size() << " right=" << (right ? right->getOriginalFile().getFileName() : String ("-")) << std::endl;
+                ok &= tgood;
             }
             {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
                 Session s3; auto& ts = s3.edit->tempoSequence;
