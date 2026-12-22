@@ -62,13 +62,15 @@ text("THRESHOLD", 18.5, MY0 - 6.5, T + 0.01, 1.9, INK)
 prism("slot", rrect(2.4, MY1 - MY0, 1.2), T - 0.6, T + 0.02, [GASKET], 9, (MY0 + MY1) / 2)
 cap = prism("fcap", rrect(12, 9, 1.6), T + 0.6, T + 7, [FIN, POLISH], 9, THR, chamfer=0.9, cseg=3)
 for k in (-1.8, 0, 1.8): prism("groove", rrect(8, 0.45, 0.2), T + 6.95, T + 7.05, [GASKET], 9, THR + k, smooth=False)
-# big round OPEN button: solid white plastic, flat with a soft raised top, in a dark recess ring
+# big round OPEN button: frosted translucent plastic (shared rule: every plugin has one) with a backlit icon:
+# two gate posts with the signal dots passing between them
 prism("orecess", circ(8.8, 128), T - 0.6, T + 0.05, [GASKET], -19, -62)
-WB = plast("obtn", (0.88, 0.88, 0.86), 0.42)
-prism("obtn", circ(7.6, 128), T - 0.5, T + 2.6, [WB], -19, -62, chamfer=0.9, cseg=4)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=6.4 * U, location=(-19 * U, -62 * U, (T + 2.4) * U))
-ol = bpy.context.object; ol.name = "otop"; ol.scale.z = 0.12; bpy.ops.object.shade_smooth(); ol.data.materials.append(WB)
-text("OPEN", -19, -62, T + 3.2, 2.0, INK, "Doto.ttf")
+prism("btnbase", circ(7.4, 128), T - 0.5, T - 0.3, [mat("obase", (0.02, 0.02, 0.022), rough=0.6)], -19, -62)
+ICON = mat("oicon", (1, 1, 1), emit=(1, 0.95, 0.88), es=8)
+for dx in (-2.6, 2.6): prism("btnsym", rrect(0.9, 6.4, 0.3), T - 0.3, T + 0.1, [ICON], -19 + dx, -62)
+for dx in (-4.2, -1.2, 1.2, 4.2): prism("btnsym", circ(0.55, 24), T - 0.3, T + 0.1, [ICON], -19 + dx, -62)
+FR = micro(mat("ofrost", (1.0, 0.9, 0.62), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
+prism("obtn", circ(7.6, 128), T - 0.5, T + 2.6, [FR], -19, -62, chamfer=0.9, cseg=4)
 # status lamps: frosted clear plastic caps over LEDs
 FROST = micro(mat("sfrost", (0.9, 0.9, 0.9), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 for k, (s, m) in enumerate((("SHUT", LED_RD), ("REL", LED_DIM), ("OPEN", LED_WH))):
