@@ -44,10 +44,11 @@ recess([(-90.4, 25.6), (-61.6, 25.6), (-76, 51.5)])          # tight pocket: the
 prism("btnbase", TRI, T - 2.9, T - 2.7, [mat("tbase", (0.8, 0.77, 0.68), rough=0.6, emit=(1, 0.72, 0.1), es=2.5)], smooth=False)   # warm backlight behind the frost
 RAY = mat("ray", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=30)
 WARM = mat("warm", (0.35, 0.28, 0.1), emit=(1, 0.75, 0.3), es=0.6)
-for k in range(5):
-    for i in range(4):
-        yy = 34 + (k - 2) * (0.5 + i * 0.45)
-        prism("btnsym", rrect(0.9, 0.9, 0.15), T - 2.7, T - 2.3, [RAY if k == 2 else WARM], -81.5 + i * 2.4, yy, smooth=False)
+for k, cx_ in enumerate((-82, -79, -76, -73, -70)):          # vertical dot columns that follow the prism outline
+    ymax = 51 - abs(cx_ + 76) / 14 * 25 - 3.5
+    y = 29.5
+    while y <= ymax:
+        prism("btnsym", rrect(0.9, 0.9, 0.15), T - 2.7, T - 2.3, [RAY if k == 2 else WARM], cx_, y, smooth=False); y += 2.2
 prism("btnprism", TRI, T - 2.0, T + 3.2, [frost("tfrost", (1.0, 0.68, 0.04))], chamfer=0.9, cseg=4)
 text("ACTIVE", -76, 21.5, T + 0.01, 1.8, INK)
 text("PRISM", -56, 44, T + 0.01, 7, INK, "Doto.ttf", "LEFT")

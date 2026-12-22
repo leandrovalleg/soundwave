@@ -6,10 +6,10 @@ def lin(h):
 IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 
 # ---- shared components (identical geometry to PULSE) ----
-def knob(kx, ky, col, ind, lbl, ang):
+def knob(kx, ky, col, ind, lbl, ang, metal=False):   # metal=True: same form in anodized metal
     cutter(circ(6.3, 64), kx, ky)
     prism("seat", circ(6.25, 64), T - 2, T + 0.15, [CHROME], kx, ky, chamfer=0.15)
-    am = micro(mat("kn_" + lbl, col, rough=0.42, coat=0.15, coat_r=0.3), 900, 0.1, 0.04)
+    am = micro(mat("kn_" + lbl, col, metal=1, rough=0.4), 1600, 0.08, 0.04) if metal else micro(mat("kn_" + lbl, col, rough=0.42, coat=0.15, coat_r=0.3), 900, 0.1, 0.04)
     prism("skirt", knurl_pts(5.6, 0.22, 120), T + 0.15, T + 6.5, [am], kx, ky)
     prism("cap", circ(5.25, 96), T + 6.5, T + 8.2, [am], kx, ky, chamfer=0.5, cseg=3)
     i = prism("ind", [(-0.3, 1.4), (0.3, 1.4), (0.3, 4.3), (-0.3, 4.3)], T + 8.2, T + 8.23, [ind], kx, ky, smooth=False)

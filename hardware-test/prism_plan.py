@@ -16,9 +16,10 @@ rr(-106, -84, 106, 60, 6, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
 for sx, sy in ((-102, 56), (102, 56), (-102, -80), (102, -80)): screw(sx, sy)
 # ---- frosted prism lamp (ACTIVE): triangle with backlit spectrum rays ----
 a(f'<polygon points="{P([(-89, 27), (-63, 27), (-76, 50)])}" fill="url(#frost)" filter="url(#sh)"/>')
-for k in range(5):                                   # light in from the left, fanned out to the right: dots
-    for i in range(4):
-        yy = 34 + (k - 2) * (0.5 + i * 0.45); rr(-81.5 + i * 2.4 - 0.4, yy - 0.4, -81.5 + i * 2.4 + 0.4, yy + 0.4, 0.1, BRAND_RED if k == 2 else "#c9a640")
+for k, cx_ in enumerate((-82, -79, -76, -73, -70)):    # vertical dot columns that follow the prism outline
+    ymax = 51 - abs(cx_ + 76) / 14 * 25 - 3.5; y = 29.5
+    while y <= ymax:
+        rr(cx_ - 0.4, y - 0.4, cx_ + 0.4, y + 0.4, 0.1, BRAND_RED if k == 2 else "#c9a640", 'filter="url(#glow)"' if k == 2 else ""); y += 2.2
 t("ACTIVE", -76, 21.5, 1.8, fill="#555")
 t("PRISM", -56, 44, 7, "start", **DOT); t("6-BAND EQ  /  PR-1", -56, 36.5, 1.9, "start", "#555")
 # ---- curve window ----

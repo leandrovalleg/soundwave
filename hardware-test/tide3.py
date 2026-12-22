@@ -36,12 +36,13 @@ def screw(sx, sy, z):
         c = prism("cross", [(-0.95, -0.17), (0.95, -0.17), (0.95, 0.17), (-0.95, 0.17)], z + 0.25, z + 0.32, [GASKET], sx, sy, smooth=False); c.rotation_euler.z = math.radians(rot)
 def strip(x0, w, name, tab, num):
     prism("tab", rrect(10, 12, 1.2), T - 14, T - 5, [tab], x0 + 10, Y1 + 1, chamfer=0.4, cseg=2)
-    prism("body", rrect(w, Y1 - Y0, 4, 16), 0, T, [WHITE, POLISH], x0 + w / 2, (Y0 + Y1) / 2, chamfer=0.6, cseg=2)
+    bd = prism("body", rrect(w, Y1 - Y0, 4, 16), 0, T, [WHITE, POLISH], x0 + w / 2, (Y0 + Y1) / 2, chamfer=0.6, cseg=2)
     prism("plate", rrect(w - 6, 13, 1.6), T, T + 1.0, [NP, POLISH], x0 + w / 2, 68.5, chamfer=0.25, cseg=2)
     text(name, x0 + 5.5, 68.5, T + 1.01, 4.2, INK, "Doto.ttf", "LEFT"); text(num, x0 + w - 5.5, 68.5, T + 1.01, 1.8, INK, al="RIGHT")
     screw(x0 + 3.6, Y0 + 3.6, T); screw(x0 + w - 3.6, Y0 + 3.6, T)
     for fx in (x0 + 8, x0 + w - 8):
         for fy in (Y0 + 8, Y1 - 8): prism("foot", circ(3, 32), -0.9, 0.2, [RUB], fx, fy, chamfer=0.3, cseg=2)
+    return bd
 KEYLIT = mat("keylit", (0.05, 0, 0), emit=(1, 0.03, 0.02), es=3)
 KEYOFF = mat("keyoff", (0.03, 0.03, 0.03), rough=0.6)
 def fkey(x, y, s, on=False, w=7.4):                          # frosted translucent key, backlit red when on
@@ -75,15 +76,15 @@ def numbers(kx, ky, labels):
         tt = math.radians(-135 + 27 * i)
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
 
-xs = []; x = -174
-for w_ in (46, 46, 40, 46, 64, 46, 40): xs.append(x); x += w_ + 3
+xs = []; x = -180
+for w_ in (46, 46, 40, 46, 76, 46, 40): xs.append(x); x += w_ + 3
 def numbers(kx, ky, labels):
     for i, s in enumerate(labels):
         if not s: continue
         tt = math.radians(-135 + 27 * i)
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
-def K(kx, ky, col, lbl, val, nums=None):
-    knob(kx, ky, col, INK if col == LGT else IW, lbl, -135 + 270 * val)
+def K(kx, ky, col, lbl, val, nums=None, metal=False):
+    knob(kx, ky, col, INK if col == LGT else IW, lbl, -135 + 270 * val, metal)
     if nums:
         numbers(kx, ky, nums); TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
 # OSC A / B
@@ -91,9 +92,9 @@ for k, (lbl, bank, pos, semi) in enumerate((("OSC A", 0, 0.6, 0.5), ("OSC B", 2,
     x0 = xs[k]; strip(x0, 46, lbl, RD_TAB, f"0{k+1}")
     wavescreen(x0 + 4, 40, x0 + 42, 57, pos, bank)
     for i, s in enumerate("BHVCD"): fkey(x0 + 6.2 + i * 8.4, 32, s, i == bank)
-    fader(x0 + 11, -78, 18, pos, CAPM); text("POS", x0 + 11, -82.5, T + 0.01, 1.8, INK)
-    K(x0 + 31, 6, LGT, "LEVEL", 0.8)
-    K(x0 + 31, -26, GRY, "SEMI", semi, ["-24", "", "", "", "", "0", "", "", "", "", "+24"])
+    K(x0 + 23, 2, ACC, "POSITION", pos, ["0", "", "", "", "", "", "", "", "", "", "1"], metal=True)   # red anodized metal
+    K(x0 + 12, -40, LGT, "LEVEL", 0.8)
+    K(x0 + 34, -40, GRY, "SEMI", semi, ["-24", "", "", "", "", "", "", "", "", "", "+24"])
 # VOICE
 x0 = xs[2]; strip(x0, 40, "VOICE", GR_TAB, "03"); cx = x0 + 20
 screen(x0 + 6, 44, x0 + 34, 56); text("UNI 4", cx, 50, T + 0.11, 3.2, SEG_ON, "Doto.ttf")
@@ -109,21 +110,21 @@ for i in range(30):
 K(cx, 16, ACC, "CUTOFF", 0.55, ["20", "", "", "", "", "1K", "", "", "", "", "20K"])
 K(cx - 11, -22, LGT, "RES", 0.3); K(cx + 11, -22, GRY, "ENV", 0.6)
 K(cx, -56, BLK, "KEY TRK", 0.5)
-# ENV
-x0 = xs[4]; strip(x0, 64, "ENV", GR_TAB, "05")
+# ENV: amp + filter ADSR as knob rows, each with its dot envelope
+x0 = xs[4]; strip(x0, 76, "ENV", GR_TAB, "05")
 for h, (name, vals) in enumerate((("AMP", (0.05, 0.4, 0.8, 0.35)), ("FILTER", (0.1, 0.5, 0.3, 0.4)))):
-    hx = x0 + 3 + h * 30
-    screen(hx + 1, 42, hx + 28, 56)
-    a_, d_, s_, r_ = vals
-    pts = [(0, 0), (a_ * 6 + 1, 1), (a_ * 6 + 1 + d_ * 7, s_), (19, s_), (19 + r_ * 8, 0)]
-    for i in range(26):
-        u = i / 25 * pts[-1][0]
+    hx = x0 + 3 + h * 36
+    screen(hx + 1, 42, hx + 34, 56); a_, d_, s_, r_ = vals
+    pts = [(0, 0), (a_ * 8 + 1, 1), (a_ * 8 + 1 + d_ * 9, s_), (23, s_), (23 + r_ * 10, 0)]
+    for i in range(30):
+        u = i / 29 * pts[-1][0]
         for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
             if u0 <= u <= u1: v = v0 + (v1 - v0) * (u - u0) / max(u1 - u0, 1e-6); break
         dot(hx + 3 + u, 44 + v * 9.5, True, h == 0)
-    text(name, hx + 14.5, 37, T + 0.01, 1.8, INK)
-    for i, (l, v) in enumerate(zip("ADSR", vals)):
-        fader(hx + 4.5 + i * 6.7, -76, 28, v, ENVCAP, 5.2, 4.2, 5); text(l, hx + 4.5 + i * 6.7, -80.5, T + 0.01, 1.8, INK)
+for r, (name, vals, col) in enumerate((("AMP", (0.05, 0.4, 0.8, 0.35), LGT), ("FILTER", (0.1, 0.5, 0.3, 0.4), GRY))):
+    y = 14 - r * 48
+    text(name, x0 + 38, y + 14, T + 0.01, 1.8, INK)
+    for i, (l, v) in enumerate(zip("ADSR", vals)): K(x0 + 11.5 + i * 17.7, y, col, l, v)
 # LFO
 x0 = xs[5]; strip(x0, 46, "LFO", GR_TAB, "06"); cx = x0 + 23
 for i, s in enumerate(("SIN", "TRI", "SAW", "SQR", "RND")): fkey(x0 + 6.2 + i * 8.4, 54, s, i == 0)
@@ -133,23 +134,27 @@ screen(x0 + 4, -30, x0 + 42, -20); text("PITCH", cx, -25, T + 0.11, 3.0, SEG_ON,
 fkey(x0 + 8, -38, "<"); fkey(x0 + 38, -38, ">"); text("ROUTE", cx, -38, T + 0.01, 1.8, INK)
 K(cx, -60, BLK, "AMOUNT", 0.5)
 # OUT
-x0 = xs[6]; strip(x0, 40, "OUT", GR_TAB, "07"); cx = x0 + 20
+x0 = xs[6]; obody = strip(x0, 40, "OUT", GR_TAB, "07"); cx = x0 + 20
 screen(cx - 7, 4, cx + 7, 57)
 for r in range(16):
     for c in range(2): dot(cx - 2.5 + c * 5, 7 + r * 3.2, r < 11, False, 1.6)
 K(cx, -16, ACC, "VOLUME", 0.7, ["-INF", "", "", "", "", "-12", "", "", "", "", "0"])
 # AUDITION: frosted round button with a backlit sine icon (shared rule)
-prism("orecess", circ(8.8, 128), T - 0.6, T + 0.05, [GASKET], cx, -58)
-prism("btnbase", circ(7.4, 128), T - 0.5, T - 0.3, [mat("obase", (0.02, 0.02, 0.022), rough=0.6)], cx, -58)
-ICON = mat("oicon", (0.05, 0, 0), emit=(1, 0.03, 0.02), es=8)
+HOLES = bpy.data.collections.new("holes"); scn.collection.children.link(HOLES)
+h_ = prism("hole", circ(7.75, 128), T - 3.0, T + 2, [], cx, -58, smooth=False)
+bpy.context.collection.objects.unlink(h_); HOLES.objects.link(h_); h_.hide_render = True; h_.hide_viewport = True
+hb = obody.modifiers.new("holes", "BOOLEAN"); hb.operand_type = "COLLECTION"; hb.collection = HOLES; hb.solver = "EXACT"
+obody.modifiers.move(len(obody.modifiers) - 1, 0)
+prism("btnbase", circ(7.7, 128), T - 2.9, T - 2.7, [mat("obase", (0.8, 0.7, 0.68), rough=0.6, emit=(1, 0.6, 0.55), es=0.5)], cx, -58)
+ICON = mat("oicon", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=10)
 for i in range(13):
-    p = i / 12; prism("btnsym", rrect(0.9, 0.9, 0.15), T - 0.3, T + 0.1, [ICON], cx - 4.8 + p * 9.6, -58 + math.sin(2 * math.pi * p) * 2.2, smooth=False)
-prism("obtn", circ(7.6, 128), T - 0.5, T + 2.6, [frost("ofrost", (1.0, 0.55, 0.5))], cx, -58, chamfer=0.9, cseg=4)
+    p = i / 12; prism("btnsym", rrect(0.9, 0.9, 0.15), T - 2.7, T - 2.3, [ICON], cx - 4.8 + p * 9.6, -58 + math.sin(2 * math.pi * p) * 2.2, smooth=False)
+prism("obtn", circ(7.6, 128), T - 2.0, T + 2.6, [frost("ofrost", (1.0, 0.55, 0.5))], cx, -58, chamfer=0.9, cseg=4)
 text("AUDITION", cx, -70.5, T + 0.01, 1.8, INK)
 
 # ---- studio from pulse3 (portrait frame for the front shot) ----
 REST = SRC[SRC.index("# ================= studio"):].replace("pulse3_", "tide3_")
 REST = REST.replace("cam.data.lens = 120; cam.location = (0, -0.035, 0.95)\n    r.resolution_x, r.resolution_y = 1800, 1120",
-                    "cam.data.lens = 78; cam.location = (0, -0.035, 0.95)\n    r.resolution_x, r.resolution_y = 2000, 1100").replace("cam.data.lens = 90;", "cam.data.lens = 58;")
+                    "cam.data.lens = 75; cam.location = (0, -0.035, 0.95)\n    r.resolution_x, r.resolution_y = 2000, 1100").replace("cam.data.lens = 90;", "cam.data.lens = 58;")
 BTN_MATS = []
 exec(REST)
