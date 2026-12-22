@@ -61,16 +61,20 @@ text("THRESHOLD", 18.5, MY0 - 6.5, T + 0.01, 1.9, INK)
 prism("slot", rrect(2.4, MY1 - MY0, 1.2), T - 0.6, T + 0.02, [GASKET], 9, (MY0 + MY1) / 2)
 cap = prism("fcap", rrect(12, 9, 1.6), T + 0.6, T + 7, [FIN, POLISH], 9, THR, chamfer=0.9, cseg=3)
 for k in (-1.8, 0, 1.8): prism("groove", rrect(8, 0.45, 0.2), T + 6.95, T + 7.05, [GASKET], 9, THR + k, smooth=False)
-# big OPEN lamp + three status dots
-prism("obezel", circ(8.6, 128), T, T + 1.8, [CHROME], -19, -62, chamfer=0.5, cseg=3)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=7.2 * U, location=(-19 * U, -62 * U, (T + 0.6) * U))
-ol = bpy.context.object; ol.name = "olamp"; ol.scale.z = 0.45; bpy.ops.object.shade_smooth()
-ol.data.materials.append(mat("olampm", (0.85, 0.83, 0.8), rough=0.35, coat=1, coat_r=0.05, trans=0.3, emit=(1, 0.95, 0.88), es=1.2))
-text("OPEN", -19, -62, T + 3.95, 2.0, mat("olink", (0.25, 0.23, 0.2), rough=0.5), "Doto.ttf")
+# big round OPEN button: solid white plastic, flat with a soft raised top, in a dark recess ring
+prism("orecess", circ(8.8, 128), T - 0.6, T + 0.05, [GASKET], -19, -62)
+WB = plast("obtn", (0.88, 0.88, 0.86), 0.42)
+prism("obtn", circ(7.6, 128), T - 0.5, T + 2.6, [WB], -19, -62, chamfer=0.9, cseg=4)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=6.4 * U, location=(-19 * U, -62 * U, (T + 2.4) * U))
+ol = bpy.context.object; ol.name = "otop"; ol.scale.z = 0.12; bpy.ops.object.shade_smooth(); ol.data.materials.append(WB)
+text("OPEN", -19, -62, T + 3.2, 2.0, INK, "Doto.ttf")
+# status lamps: frosted clear plastic caps over LEDs
+FROST = micro(mat("sfrost", (0.9, 0.9, 0.9), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 for k, (s, m) in enumerate((("SHUT", LED_RD), ("REL", LED_DIM), ("OPEN", LED_WH))):
     x = -27 + k * 8
-    prism("sled", circ(1.1, 32), T, T + 0.2, [m], x, -77, smooth=False)
-    text(s, x, -80.6, T + 0.01, 1.5, INK)
+    prism("sled", circ(1.3, 32), T - 0.3, T + 0.05, [m], x, -77, smooth=False)
+    prism("scap", circ(1.9, 48), T, T + 1.3, [FROST], x, -77, chamfer=0.5, cseg=3)
+    text(s, x, -81.4, T + 0.01, 1.5, INK)
 exec(open(os.path.join(HERE, "hwkit.py")).read().split("def key(")[0].split("def knob(")[1].join(["def knob(", ""]))   # knob part only
 def numbers(kx, ky, labels):
     for i, s in enumerate(labels):

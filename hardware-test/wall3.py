@@ -20,6 +20,7 @@ LED_WH = mat("ledwh", (0.3, 0.3, 0.3), emit=(1, 0.93, 0.85), es=6)
 LED_RD = mat("ledrd", (0.05, 0, 0), emit=(1, 0.0, 0.0), es=1.6)   # low strength keeps it red (AgX bleaches strong emission)
 SEG_ON = mat("segon2", (0, 0, 0), emit=(1, 0.0, 0.0), es=2.5)
 
+def frost(name, tint): return micro(mat(name, tint, rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BX0, BX1 = -40, 40
 BT = 42                     # body height (mm): deep, cube-like
 GT_ = 48                    # grille block height: stands taller than the body
@@ -84,7 +85,7 @@ for kx, ky, col, ind, lbl, ang, nums in ((-18, -50, ACC, IW, "INPUT", -68, ["0",
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
 
 # ---- meter-source keys on the right edge: our key, turned 90 deg ----
-for k, (lbl, m, on) in enumerate((("OUT", plast("kout", ACC, 0.45), True), ("IN", plast("kin", (0.86, 0.86, 0.84), 0.45), False))):
+for k, (lbl, m, on) in enumerate((("OUT", frost("kout", (1.0, 0.62, 0.05)), True), ("IN", frost("kin", (0.92, 0.92, 0.92)), False))):   # translucent keys
     ky = 2 - k * 15
     kb = prism("edgekey", rrect(11.5, 11.5, 1.9), 0, 4.2, [m], chamfer=0.8, cseg=3)
     kb.rotation_euler = (0, math.radians(90), 0); kb.location = (BX1 * U, ky * U, BT / 2 * U)
