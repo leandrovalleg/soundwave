@@ -1072,8 +1072,10 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         const auto type = typeFilter.getSelectedItemIndex() > 0 ? typeFilter.getText() : String();
         std::map<String, Array<PluginDescription>> byMaker;
         shown.clear();
+        std::set<String> seen;   // the same plugin found in two folders (or as VST3 and AU) shows once
         for (auto& d : known.getTypes())
         {
+            if (! seen.insert (d.manufacturerName + "|" + d.name + "|" + String ((int) d.isInstrument)).second) continue;
             if (nativeOnly && d.manufacturerName != "SoundWave") continue;
             if (type == "FAVORITOS") { if (! isFav (d)) continue; }
             else if (type.isNotEmpty() && pluginType (d) != type) continue;
