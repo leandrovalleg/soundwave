@@ -1,5 +1,5 @@
 # ECHO v4 — same body and components as PULSE (frame + glass, knob, 11.5 mm key, smoked window).
-# Only layout, body finish and family colour change. python echo3.py -- graphite front|hero SAMPLES PCT
+# Only layout, body finish and family colour change. python echo3.py -- alu front|hero SAMPLES PCT
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "echo3.py")))
 sys.path.insert(0, HERE)
@@ -63,7 +63,7 @@ text("MS", 73, 12, TOPZ + 0.01, 2.4, INK, al="LEFT")
 # ---- knobs: same part as PULSE, family colour on the two main ones ----
 GREY = (0.25, 0.25, 0.27)
 for j, (lbl, col, ind, ang) in enumerate((("TIME", ACC, IW, 10), ("FEEDBACK", ACC, IW, 40),
-                                          ("LOW CUT", GREY, IW, -110), ("HIGH CUT", GREY, IW, 90),
+                                          ("LOW CUT", (0.33, 0.33, 0.35), IW, -110), ("HIGH CUT", (0.025, 0.025, 0.028), IW, 90),
                                           ("MIX", (0.86, 0.86, 0.84), INK, -60))):
     knob(-80 + j * 17.5, -30, col, ind, lbl, ang)
 
