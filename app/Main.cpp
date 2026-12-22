@@ -1164,14 +1164,14 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         auto r = getLocalBounds().reduced (sw::space::m).toFloat();
         sw::paintCard (g, r);
         g.setColour (sw::colour::text); g.setFont (sw::display (20.0f));
-        g.drawText ("LIBRARY", r.reduced (16, 12).removeFromTop (24), Justification::centredLeft);
+        g.drawText (String::fromUTF8 ("LIBRERÍA"), r.reduced (16, 12).removeFromTop (24), Justification::centredLeft);
         if (! samplesTab())
         {
             if (shown.isEmpty()) sw::paintCaption (g, search.isEmpty() ? "BUSCANDO PLUGINS..." : "NADA ENCONTRADO", tilesView.getBounds().withHeight (30), Justification::centred);
             else sw::paintCaption (g, String::fromUTF8 ("ARRASTRA UN PLUGIN A UNA PISTA"), tilesView.getBounds().withY (tilesView.getBottom() + 4).withHeight (16), Justification::centredLeft);
             return;
         }
-        sw::paintCaption (g, "PLACES", getLocalBounds().reduced (28).withTrimmedTop (64).removeFromTop (14));
+        sw::paintCaption (g, "CARPETAS", getLocalBounds().reduced (28).withTrimmedTop (64).removeFromTop (14));
         if (savedFolders().isEmpty())
             sw::paintCaption (g, String::fromUTF8 ("AÑADE UNA CARPETA CON TUS SAMPLES"), tree.getBounds().withHeight (30), Justification::centred);
     }
@@ -1797,6 +1797,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     void addMarker (te::TimePosition t)
     {
         auto m = markers();
+        for (auto o : m) if (std::abs ((double) o["t"] - t.inSeconds()) < 0.05) return;   // already one here
         ValueTree v ("M"); v.setProperty ("t", t.inSeconds(), nullptr); v.setProperty ("name", "Marcador " + String (m.getNumChildren() + 1), nullptr);
         m.appendChild (v, &edit().getUndoManager());
         edit().markAsChanged(); repaint();
@@ -3921,7 +3922,7 @@ struct ExportPanel : Component
     Session& session;
     ComboBox what, format, bits, rate, mp3, range, norm;
     ToggleButton dither, master;
-    Pill go { "EXPORT" };
+    Pill go { "EXPORTAR" };
     String status;
     std::unique_ptr<FileChooser> chooser;
 };
@@ -4296,15 +4297,15 @@ struct TopBar : Component, Timer
     }
 
     Session& session;
-    DotButton browser { "BROWSER", DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
+    DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
               timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "GRID", DotButton::grid, "Vista GRID (Tab)" },
               metro { "CLICK", DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
               play { "PLAY", DotButton::play, "Play / pausa (Espacio)" },
               stop { "STOP", DotButton::stop, "Stop (dos veces: volver al inicio)" },
               rec { "REC", DotButton::rec, "Grabar (R): si no hay ninguna pista armada, arma la seleccionada" },
-              loop { "LOOP", DotButton::loop, "Loop (Ctrl+L)" }, addTrack { "TRACK", DotButton::plus, "Nueva pista (Ctrl+T)" },
+              loop { "LOOP", DotButton::loop, "Loop (Ctrl+L)" }, addTrack { "PISTA", DotButton::plus, "Nueva pista (Ctrl+T)" },
               settingsBtn { "AJUSTES", DotButton::gear, "Ajustes: audio, MIDI y plugins" },
-              exportBtn { "EXPORT", DotButton::exportUp, "Exportar WAV / MP3 (Ctrl+Shift+R)" },
+              exportBtn { "EXPORTAR", DotButton::exportUp, "Exportar WAV / MP3 (Ctrl+Shift+R)" },
               tap { "TAP", DotButton::none, "Pulsa al ritmo para fijar el tempo" };
     BpmBox bpm;
     ComboBox sig, quant, loopLen, key, scale;
