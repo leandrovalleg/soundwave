@@ -75,7 +75,7 @@ prism("btnbase", circ(7.7, 128), T - 2.9, T - 2.7, [BASE], BX, BY)
 for k, rr_ in enumerate((1.2, 2.6, 4.0)):
     for j in range(3 + k * 2):
         t_ = math.pi * (0.2 + 0.6 * j / (2 + k * 2))
-        prism("btnsym", circ(0.42, 24), T + 1.15, T + 1.45, [HOT], BX + math.cos(t_) * rr_, BY - 2 + math.sin(t_) * rr_)
+        prism("btnsym", circ(0.42, 24), T + 1.15, T + 1.45, [RED_ON], BX + math.cos(t_) * rr_, BY - 2 + math.sin(t_) * rr_)
 prism("obtn", circ(7.6, 128), T - 2.0, T + 1.6, [TFR], BX, BY, chamfer=0.9, cseg=4)
 text("BYPASS", BX, BY - 10, T + 0.01, 1.7, INK)
 exec(open(os.path.join(HERE, "hwkit.py")).read().split("def key(")[0].split("def knob(")[1].join(["def knob(", ""]))   # knob part only
