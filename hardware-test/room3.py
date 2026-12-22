@@ -38,7 +38,7 @@ for sx, sy in ((-70, 58), (70, 58), (-70, -62), (70, -62)): screw(sx, sy, T)
 TFR = micro(mat("tfrost", (0.62, 0.92, 0.95), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BASE = mat("tbase", (0.75, 0.85, 0.86), rough=0.6, emit=(0.8, 0.95, 1.0), es=0.8)
 WH = mat("whon", (1, 1, 1), emit=(1, 0.98, 0.95), es=5)
-ROOMLED = mat("roomled", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=2.5)   # room plans are LED dots: active lit red, others dark
+ROOMLED = mat("roomled", (1, 1, 1), emit=(1, 0.98, 0.95), es=8)   # room plans are LED dots: active lit red, others dark
 GREYINK = mat("greyink", (0.18, 0.18, 0.17), rough=0.6)
 LED_GR = mat("ledgr", (0.05, 0.045, 0.04), emit=(1, 0.93, 0.85), es=0.25)
 text("ROOM", -64, 50, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("CONVOLUTION  /  FX-5", -64, 44.5, T + 0.01, 1.8, INK, al="LEFT")
