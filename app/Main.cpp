@@ -1684,7 +1684,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             {
                 g.setColour (tc.looping.get() ? sw::colour::accent : sw::colour::line); g.fillRoundedRectangle (brace, 5.0f);
                 g.setColour (tc.looping.get() ? sw::colour::card : sw::colour::text2); g.setFont (sw::label (9.0f));
-                g.drawText ("LOOP", brace.toNearestInt(), Justification::centred);
+                const bool punch = edit().recordingPunchInOut.get();   // punch: recording only happens inside this range
+                g.drawText (punch ? "LOOP  /  PUNCH" : "LOOP", brace.toNearestInt(), Justification::centred);
+                if (punch)
+                {
+                    g.setColour (sw::colour::accent); g.drawRoundedRectangle (brace.expanded (1.5f), 6.0f, 1.5f);
+                    const float dash[] { 4.0f, 4.0f };
+                    for (auto x : { xFor (lr.getStart()), xFor (lr.getEnd()) })
+                        if (x >= headerW && x <= rulerRight()) g.drawDashedLine ({ x, (float) rulerH, x, (float) getHeight() }, dash, 2, 1.2f);
+                }
             }
         }
         for (int bar = 0; ; ++bar)
@@ -5336,6 +5344,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
             case 3: { PopupMenu::Item au (String::fromUTF8 ("Automatización")); au.setID (36); au.shortcutKeyDescription = "A"; au.setTicked (timeline.autoMode); m.addItem (au); }
                     { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
+                    { PopupMenu::Item pu (String::fromUTF8 ("Punch in/out: grabar solo dentro del loop")); pu.setID (37); pu.setTicked (session.edit->recordingPunchInOut.get()); m.addItem (pu); m.addSeparator(); }
                     item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
             case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M"); item (49, mixerWin ? String ("Cerrar ventana del mezclador") : String::fromUTF8 ("Mezclador en otra ventana (2.º monitor)"), "");
@@ -5388,6 +5397,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 53: whatsNew.start(); break;
             case 35: kbdMidi = ! kbdMidi; allNotesOff(); break;
             case 36: timeline.setAutoMode (! timeline.autoMode); break;
+            case 37: session.edit->recordingPunchInOut = ! session.edit->recordingPunchInOut.get(); timeline.repaint(); break;
             case 600: case 601: case 602: case 603: case 604: case 605: case 606: case 607: case 608: case 609:
             case 610: case 611: case 612: case 613: case 614: case 615: case 616: case 617: case 618: case 619:
                 if (id >= 600 && id < 700)
