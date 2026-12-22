@@ -61,7 +61,7 @@ LED_R = mat("ledr", (0.2, 0.0, 0.0), emit=(1, 0.06, 0.03), es=55)
 LED_W = mat("ledw", (0.3, 0.3, 0.3), emit=(1, 0.93, 0.85), es=22)
 LED_OFF = mat("ledoff", (0.02, 0.018, 0.016), rough=0.85)
 SIL = micro(mat("sil", (0.045, 0.045, 0.05), rough=0.62, sheen=0.4), 700, 0.2, 0.05)
-SIL_R = micro(mat("silr", RED, rough=0.55, sheen=0.3), 700, 0.2, 0.05)
+SIL_R = micro(mat("silr", RED, rough=0.55, sheen=0.05), 700, 0.2, 0.05)
 DISP = mat("disp", (0.004, 0.0, 0.0), rough=0.04, coat=1, coat_r=0.02)
 SEG_ON = mat("segon", (0, 0, 0), emit=(1, 0.07, 0.03), es=30)
 GASKET = mat("gasket", (0.006, 0.006, 0.006), rough=0.8)
@@ -229,7 +229,7 @@ SYM_OFF = mat("symoff", (0.75, 0.75, 0.75), rough=0.6)
 TRI = [(-2.0, -2.4), (2.6, 0.0), (-2.0, 2.4)]
 SQR = [(-2.1, -2.1), (2.1, -2.1), (2.1, 2.1), (-2.1, 2.1)]
 BTN_MATS = []
-for k, (lbl, tint, sym) in enumerate((("PLAY", (1.0, 0.45, 0.42), TRI), ("STOP", (0.62, 0.63, 0.66), SQR))):
+for k, (lbl, tint, sym) in enumerate((("PLAY", (1.0, 0.06, 0.05), TRI), ("STOP", (0.62, 0.63, 0.66), SQR))):
     by = -21 - k * 21
     m = frost("btn%d" % k, tint); BTN_MATS.append(m)
     cutter(rrect(12.2, 12.2, 2.2), 84, by)
@@ -245,7 +245,7 @@ WX, WY, WR = W / 2 - 5, -2.5, 12
 cutter(rrect(7.4, 26.5, 1.5), WX, WY, z0=-5, z1=40)
 fcut = frame.modifiers.new("slot", "BOOLEAN"); fcut.object = CUT.objects[-1]; fcut.solver = "EXACT"
 frame.modifiers.move(len(frame.modifiers) - 1, 0)
-wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("wal", (0.82, 0.82, 0.82), 0.3)], chamfer=0.4)
+wh = prism("wheel", knurl_pts(WR, 0.35, 140), -3, 3, [anod("worange", (0.85, 0.16, 0.015), 0.34)], chamfer=0.4)
 wh.rotation_euler = (0, math.radians(90), 0); wh.location = (WX * U, WY * U, (T - 9) * U)
 prism("wslotfloor", rrect(7.2, 26, 1.4), 2, 2.1, [GASKET], WX, WY)
 text("VOL", WX, WY + 15.5, TOPZ + 0.01, 2.0, INK)
@@ -341,7 +341,7 @@ elif SHOT.startswith("layer"):
 if SHOT == "layer_lit":
     for k, m in enumerate(BTN_MATS):
         b = m.node_tree.nodes["Principled BSDF"]
-        b.inputs["Emission Color"].default_value = (1, 0.12, 0.08, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 1.5
+        b.inputs["Emission Color"].default_value = (1, 0.03, 0.02, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 1.5
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8
