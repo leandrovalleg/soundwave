@@ -709,6 +709,39 @@ struct Session
             }
     }
 
+    // ---- KIT: a MIDI track with a sampler, 8 pads on C1..G1 (like PULSE), each playing one of your samples
+    static constexpr int padNote0 = 36, numPads = 8;
+    te::AudioTrack* addKit()
+    {
+        auto* t = addTrack (true);
+        int n = 0; for (auto o : regularTracks()) n += samplerOf (*o) != nullptr;
+        if (auto p = edit->getPluginCache().createNewPlugin (te::SamplerPlugin::xmlTypeName, {}))
+            t->pluginList.insertPlugin (p, 0, nullptr);
+        t->setName ("KIT " + String (n + 1));
+        changed();
+        return t;
+    }
+    static te::SamplerPlugin* samplerOf (te::AudioTrack& t)
+    {
+        for (auto p : t.pluginList) if (auto* sp = dynamic_cast<te::SamplerPlugin*> (p)) return sp;
+        return nullptr;
+    }
+    static int padSound (te::SamplerPlugin& sp, int pad)   // index of the sound on that pad, or -1
+    {
+        for (int i = 0; i < sp.getNumSounds(); ++i) if (sp.getKeyNote (i) == padNote0 + pad) return i;
+        return -1;
+    }
+    void setPad (te::SamplerPlugin& sp, int pad, const File& f)
+    {
+        if (int old = padSound (sp, pad); old >= 0) sp.removeSound (old);
+        if (! f.existsAsFile()) return;
+        const double len = te::AudioFile (engine, f).getLength();
+        if (sp.addSound (f.getFullPathName(), f.getFileNameWithoutExtension(), 0.0, len, 0.0f).isNotEmpty()) return;
+        const int i = sp.getNumSounds() - 1;
+        sp.setSoundParams (i, padNote0 + pad, padNote0 + pad, padNote0 + pad);
+        sp.setSoundOpenEnded (i, true);   // one-shot: the whole sample plays, however short the note
+    }
+
     static te::Plugin* instrumentOf (te::AudioTrack& t)
     {
         for (auto p : userPlugins (t)) if (p->isSynth()) return p;
@@ -3797,8 +3830,59 @@ struct DeviceChain : Component, DragAndDropTarget
         for (float d = 0; d < p.getLength(); d += 7) { auto pt = p.getPointAlongPath (d); g.fillRoundedRectangle (pt.x - 1.5f, pt.y - 1.5f, 3, 3, 1); }
     }
     bool dropOver = false;
-    struct Card : Component
+    struct Card : Component, DragAndDropTarget, FileDragAndDropTarget
     {
+        // sampler (KIT): 8 pads where the knobs would be; drop a sample on a pad, click to hear it, right-click to clear
+        te::SamplerPlugin* sampler() const { return dynamic_cast<te::SamplerPlugin*> (plugin.get()); }
+        Rectangle<int> padArea() const { auto r = getLocalBounds().reduced (14, 10); r.removeFromTop (36); r.removeFromBottom (24); return r; }
+        Rectangle<int> padBounds (int i) const
+        { auto r = padArea(); const int w = r.getWidth() / 4, h = r.getHeight() / 2; return { r.getX() + (i % 4) * w, r.getY() + (i / 4) * h, w, h }; }
+        int padAt (Point<int> p) const { for (int i = 0; i < Session::numPads; ++i) if (padBounds (i).contains (p)) return i; return -1; }
+        int padOver = -1;
+        bool isInterestedInDragSource (const SourceDetails& d) override { return sampler() && d.description == "swfile"; }
+        bool isInterestedInFileDrag (const StringArray& f) override { return sampler() && isAudioFile (File (f[0])); }
+        void itemDragMove (const SourceDetails& d) override { padOver = padAt (d.localPosition); repaint(); }
+        void fileDragMove (const StringArray&, int x, int y) override { padOver = padAt ({ x, y }); repaint(); }
+        void itemDragExit (const SourceDetails&) override { padOver = -1; repaint(); }
+        void fileDragExit (const StringArray&) override { padOver = -1; repaint(); }
+        void itemDropped (const SourceDetails& d) override { dropOnPad (draggedFile, d.localPosition); }
+        void filesDropped (const StringArray& f, int x, int y) override { dropOnPad (File (f[0]), { x, y }); }
+        void dropOnPad (const File& f, Point<int> p)
+        {
+            padOver = -1;
+            if (int pad = padAt (p); pad >= 0 && isAudioFile (f)) { session.setPad (*sampler(), pad, f); session.changed(); }
+            repaint();
+        }
+        bool padMouseDown (const MouseEvent& e)
+        {
+            auto* sp = sampler(); const int pad = sp ? padAt (e.getPosition()) : -1;
+            if (pad < 0) return false;
+            if (e.mods.isPopupMenu())
+            {
+                PopupMenu m; m.addItem (1, "Quitar sample", Session::padSound (*sp, pad) >= 0);
+                m.showMenuAsync ({}, [this, pad] (int r) { if (r == 1 && sampler()) { session.setPad (*sampler(), pad, {}); session.changed(); repaint(); } });
+                return true;
+            }
+            BigInteger keys; keys.setBit (Session::padNote0 + pad); sp->playNotes (keys); padHeld = true;
+            return true;
+        }
+        bool padHeld = false;
+        void paintPads (Graphics& g)
+        {
+            auto* sp = sampler(); if (! sp) return;
+            for (int i = 0; i < Session::numPads; ++i)
+            {
+                auto b = padBounds (i).reduced (3).toFloat();
+                const int snd = Session::padSound (*sp, i);
+                g.setColour (i == padOver ? sw::colour::accent : snd >= 0 ? sw::colour::text : sw::colour::subtle);
+                g.fillRoundedRectangle (b, 8.0f);
+                g.setColour (snd >= 0 || i == padOver ? sw::colour::card : sw::colour::text2);
+                g.setFont (sw::label (9.0f));
+                g.drawText (MidiMessage::getMidiNoteName (Session::padNote0 + i, true, true, 3), b.reduced (6, 4).toNearestInt(), Justification::topLeft);
+                g.setFont (sw::mono (10.0f));
+                g.drawFittedText (snd >= 0 ? sp->getSoundName (snd).toUpperCase() : String ("SUELTA\nUN SAMPLE"), b.reduced (6, 4).withTrimmedTop (12).toNearestInt(), Justification::centred, 2);
+            }
+        }
         Card (Session& s, te::AudioTrack& t, te::Plugin& p) : session (s), track (&t), plugin (&p)
         {
             for (auto* b : { &power, &open, &left, &right, &dup, &del }) { b->borderless = true; addAndMakeVisible (b); }
@@ -3864,12 +3948,13 @@ struct DeviceChain : Component, DragAndDropTarget
         int dragFromX = -1;
         void mouseDrag (const MouseEvent& e) override
         {
-            if (e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 6) return;
+            if (padHeld || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 6) return;
             if (dragFromX < 0) { dragFromX = getX(); toFront (false); setAlpha (0.85f); setMouseCursor (MouseCursor::DraggingHandCursor); }
             setTopLeftPosition (jmax (0, dragFromX + e.getDistanceFromDragStartX()), getY());
         }
         void mouseUp (const MouseEvent&) override
         {
+            if (padHeld) { padHeld = false; if (auto* sp = sampler()) sp->allNotesOff(); return; }
             if (dragFromX < 0) return;
             const int slot = getWidth() + 6, delta = roundToInt ((getX() - dragFromX) / (float) slot);
             dragFromX = -1; setAlpha (1.0f); setMouseCursor (MouseCursor::NormalCursor);
@@ -3890,6 +3975,7 @@ struct DeviceChain : Component, DragAndDropTarget
         }
         void mouseDown (const MouseEvent& e) override
         {
+            if (padMouseDown (e)) return;
             if (! e.mods.isPopupMenu()) return;
             PopupMenu m, to;
             auto others = session.orderedTracks();
@@ -3958,6 +4044,7 @@ struct DeviceChain : Component, DragAndDropTarget
             if (auto sc = plugin->getSidechainSourceID(); sc.isValid())   // "SC < KICK": who drives the sidechain
                 if (auto* src = te::findTrackForID (session.edit.get() ? *session.edit : plugin->edit, sc)) { kind = "SC < " + src->getName().toUpperCase(); g.setColour (sw::colour::accent); }
             g.drawText (kind, r.reduced (12, 8).withTrimmedTop (21).removeFromTop (13).toNearestInt(), Justification::centredLeft);
+            paintPads (g);
         }
         void resized() override
         {
@@ -5392,7 +5479,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 1: item (10, "Deshacer", "Ctrl+Z"); item (11, "Rehacer", "Ctrl+Y"); item (18, "Historial de deshacer...", "Ctrl+Alt+Z"); m.addSeparator();
                     item (15, "Copiar clip", "Ctrl+C"); item (16, "Cortar clip", "Ctrl+X"); item (17, "Pegar clip en el cursor", "Ctrl+V"); m.addSeparator();
                     item (12, "Cortar clip en el cursor", "Ctrl+E"); item (13, "Duplicar clip", "Ctrl+D"); item (14, "Borrar clip", "Supr"); break;
-            case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); item (23, "Retorno nuevo", {}); m.addSeparator();
+            case 2: item (20, "Pista de audio", "Ctrl+T"); item (22, "Pista MIDI", "Ctrl+Shift+T"); item (23, "Retorno nuevo", {}); item (24, String::fromUTF8 ("Kit de batería (tus samples)"), {}); m.addSeparator();
                     item (21, "Clip MIDI en el cursor", "Ctrl+Shift+M"); break;
             case 3: { PopupMenu::Item au (String::fromUTF8 ("Automatización")); au.setID (36); au.shortcutKeyDescription = "A"; au.setTicked (timeline.autoMode); m.addItem (au); }
                     { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
@@ -5464,6 +5551,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
             case 23: session.addReturn(); break;
+            case 24: session.select (session.addKit(), nullptr); break;
             case 21: midiClipAtPlayhead(); break;
             case 30: tc.isPlaying() ? tc.stop (false, false) : tc.play (false); break;
             case 31: top.rec.triggerClick(); break;
@@ -5995,6 +6083,21 @@ struct SoundWaveApp : JUCEApplication
                 const bool agood = cgood && got.trim() == "60@0 64@0.25 67@0.5 60@0.75";
                 std::cout << (agood ? "OK   " : "FAIL ") << "chords=" << (int) cgood << " arp " << got << std::endl;
                 ok &= agood;
+            }
+            {   // KIT: a sample on pad 1 (C1) is played by a MIDI note 36
+                Session s6; auto* kit = s6.addKit();
+                File kick; for (auto& f : wavs) if (f.getFileName().containsIgnoreCase ("KICK")) kick = f;
+                s6.setPad (*Session::samplerOf (*kit), 0, kick);
+                auto mc = dynamic_cast<te::MidiClip*> (kit->insertNewClip (te::TrackItem::Type::midi, "kit", { 0_tp, te::TimePosition::fromSeconds (2.0) }, nullptr));
+                mc->getSequence().addNote (Session::padNote0, 0_bp, te::BeatDuration::fromBeats (0.5), 120, 0, nullptr);
+                auto f = dir.getChildFile ("selftest-kit.wav"); ExportOptions o; o.wav = true; o.normalise = 0;
+                renderEdit (*s6.edit, f, o);
+                float hi = 0;
+                if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f)); r) { Range<float> lv[2]; r->readMaxLevels (0, r->lengthInSamples, lv, 2); hi = jmax (lv[0].getEnd(), -lv[0].getStart()); }
+                f.deleteFile();
+                const bool kgood = Session::padSound (*Session::samplerOf (*kit), 0) >= 0 && hi > 0.05f;
+                std::cout << (kgood ? "OK   " : "FAIL ") << "kit pad C1 peak=" << hi << std::endl;
+                ok &= kgood;
             }
             {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
                 Session s3; auto& ts = s3.edit->tempoSequence;
