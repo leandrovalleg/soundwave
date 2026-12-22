@@ -797,11 +797,14 @@ struct Session
             }
         }
         c.removeFromParent();   // the KIT plays it now (the engine ignores clip mute); Ctrl+Z brings it back
+        select (kit, mc.get());
         changed();
         return cuts.size();
     }
 
-    int quantiseAudio (te::AudioClipBase& c, double stepBeats)
+    // stretch = WARP A REJILLA: no gaps; each slice is stretched (pitch kept) so it fills up to the next hit's grid line.
+    // ponytail: done with slices instead of the engine's warp markers (its multi-marker render drops audio with SoundTouch); no draggable markers
+    int quantiseAudio (te::AudioClipBase& c, double stepBeats, bool stretch = false)
     {
         auto* w = dynamic_cast<te::WaveAudioClip*> (&c); auto* ct = dynamic_cast<te::ClipTrack*> (c.getTrack());
         if (! w || ! ct || c.getClipSlot()) return 0;
@@ -816,16 +819,27 @@ struct Session
         Array<te::Clip*> slices { &c }; te::Clip* rest = &c;
         for (auto h : hits)
             if (auto right = ct->splitClip (*rest, te::TimePosition::fromSeconds (h - 0.005))) { slices.add (right); rest = right; }
-        // 2) move each slice that starts at a hit onto the grid
+        if (slices.size() != hits.size() + 1) return hits.size();   // a cut failed: leave the pieces where they are
+        // 2) where each slice starts now: the first one stays, the others move by (grid - hit)
+        Array<double> starts { pos.getStart().inSeconds() };
+        for (auto h : hits)
+            starts.add (h - 0.005 + ts.toTime (te::BeatPosition::fromBeats (std::round (ts.toBeats (te::TimePosition::fromSeconds (h)).inBeats() / stepBeats) * stepBeats)).inSeconds() - h);
         auto fade = te::TimeDuration::fromSeconds (0.004);
         for (int i = 0; i < slices.size(); ++i)
         {
-            auto* sl = slices[i];
-            if (auto* a = dynamic_cast<te::AudioClipBase*> (sl)) { a->setFadeIn (fade); a->setFadeOut (fade); }
-            if (i == 0) continue;   // the part before the first hit stays
-            const double hit = hits[i - 1];
-            const double grid = ts.toTime (te::BeatPosition::fromBeats (std::round (ts.toBeats (te::TimePosition::fromSeconds (hit)).inBeats() / stepBeats) * stepBeats)).inSeconds();
-            sl->setStart (sl->getPosition().getStart() + te::TimeDuration::fromSeconds (grid - hit), false, true);
+            auto* a = dynamic_cast<te::AudioClipBase*> (slices[i]); if (! a) continue;
+            a->setFadeIn (fade); a->setFadeOut (fade);
+            const auto p = a->getPosition();
+            const double len = p.getLength().inSeconds();
+            const double newLen = stretch && i + 1 < slices.size() ? starts[i + 1] - starts[i] : len;
+            if (stretch && std::abs (newLen - len) > 1e-4 && newLen > 0.01)
+            {
+                const double r = len / newLen;   // > 1 plays faster
+                if (a->getTimeStretchMode() == te::TimeStretcher::disabled) a->setTimeStretchMode (te::TimeStretcher::soundtouchBetter);
+                a->setSpeedRatio (r);
+                a->setPosition ({ { te::TimePosition::fromSeconds (starts[i]), te::TimeDuration::fromSeconds (newLen) }, te::TimeDuration::fromSeconds (p.getOffset().inSeconds() / r) });
+            }
+            else if (i > 0) a->setStart (te::TimePosition::fromSeconds (starts[i]), false, true);
         }
         return hits.size();
     }
@@ -3637,18 +3651,14 @@ struct AudioClipEditor : Component, ChangeListener
         stretch.onChange = [this] { apply(); };
         chopGrid.addItemList ({ "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/8 T", "1/16 T" }, 1); chopGrid.setSelectedId (4, dontSendNotification);
         chop.onClick = [this] { chopClip(); };
-        quant.setTooltip (String::fromUTF8 ("Corta el audio en cada golpe y cuadra los golpes con la rejilla de al lado (con WARP y velocidad normales). Ctrl+Z lo deshace"));
+        quant.setTooltip (String::fromUTF8 ("Corta el audio en cada golpe y lo cuadra con la rejilla de al lado: moviendo los golpes o estirando cada trozo (warp). Ctrl+Z lo deshace"));
         quant.onClick = [this]
         {
             if (! clip) return;
-            static const double beats[] { 4, 2, 1, 0.5, 0.25, 1.0/3, 1.0/6 };
-            auto* track = dynamic_cast<te::AudioTrack*> (clip->getTrack());
-            const int n = session.quantiseAudio (*clip, beats[jlimit (0, 6, chopGrid.getSelectedItemIndex())]);
-            if (n < 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR",
-                                                         String::fromUTF8 ("Quita WARP y deja la velocidad en 1x para cuantizar este clip."));
-            if (n == 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR", String::fromUTF8 ("No he encontrado golpes claros en este clip."));
-            if (n > 0) session.select (track, nullptr);
-            session.changed();
+            PopupMenu m;
+            m.addItem (1, String::fromUTF8 ("Mover los golpes a la rejilla (deja huecos)"));
+            m.addItem (2, String::fromUTF8 ("Warp a la rejilla: estira cada trozo, sin huecos"));
+            m.showMenuAsync (PopupMenu::Options().withTargetComponent (&quant), [this] (int r) { if (r > 0) quantiseNow (r == 2); });
         };
         addAndMakeVisible (quant);
         toKit.setTooltip (String::fromUTF8 ("Trocea el audio por golpes: crea un KIT con un trozo en cada pad y un clip MIDI que lo toca igual (el clip de audio se quita; Ctrl+Z lo recupera)"));
@@ -3716,6 +3726,19 @@ struct AudioClipEditor : Component, ChangeListener
     }
 
     // Slower/faster: turns warp off and plays the file at a different rate (pitch follows, like a turntable)
+    void quantiseNow (bool stretch)
+    {
+        if (! clip) return;
+        static const double beats[] { 4, 2, 1, 0.5, 0.25, 1.0/3, 1.0/6 };
+        auto* track = dynamic_cast<te::AudioTrack*> (clip->getTrack());
+        const int n = session.quantiseAudio (*clip, beats[jlimit (0, 6, chopGrid.getSelectedItemIndex())], stretch);
+        if (n < 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR",
+                                                     String::fromUTF8 ("Quita WARP y deja la velocidad en 1x para cuantizar este clip."));
+        if (n == 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR", String::fromUTF8 ("No he encontrado golpes claros en este clip."));
+        if (n > 0) session.select (track, nullptr);
+        session.changed();
+    }
+
     void applySpeed()
     {
         if (! clip || loading) return;
@@ -4442,8 +4465,30 @@ struct ExportOptions
     te::AudioTrack* only = nullptr;   // stem: just this track (plus what it feeds: its group, the returns)
 };
 
+// stretched / pitched clips play a processed copy made in the background: export waits for them (up to 60 s)
+static void waitForProxies (te::Edit& edit)
+{
+    if (! MessageManager::getInstance()->isThisTheMessageThread()) return;
+    Array<te::AudioClipBase*> clips;
+    for (auto t : te::getAudioTracks (edit))
+        for (auto c : t->getClips())
+            if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && a->canUseProxy() && a->usesTimeStretchedProxy()) { a->beginRenderingNewProxyIfNeeded(); clips.add (a); }
+    for (int tries = 0; tries < 600 && ! clips.isEmpty(); ++tries)
+    {
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        bool busy = false;
+        for (auto* a : clips)
+        {
+            const auto pf = a->getPlaybackFile().getFile();
+            busy |= pf == a->getOriginalFile() || ! pf.existsAsFile() || tries < 3 || edit.engine.getRenderManager().isProxyBeingGenerated (a->getPlaybackFile());
+        }
+        if (! busy) return;
+    }
+}
+
 static bool renderEdit (te::Edit& edit, const File& dest, const ExportOptions& o)
 {
+    waitForProxies (edit);
     static WavAudioFormat wavFormat;
     if (! o.wav && ! lame().isLibraryLoaded()) return false;
     te::Renderer::Parameters p (edit);
@@ -6328,6 +6373,21 @@ struct SoundWaveApp : JUCEApplication
                 f.deleteFile();
                 std::cout << (on ? "OK   " : "FAIL ") << "audio quantise markers=" << n << " hits at " << got << std::endl;
                 ok &= on;
+                {   // WARP A REJILLA: same clicks, slices stretched to fill the grid -> same hits and no gaps between slices
+                    Session sq; sq.edit->ensureNumberOfAudioTracks (1); sq.edit->tempoSequence.getTempo (0)->setBpm (120.0);
+                    auto tq = te::getAudioTracks (*sq.edit)[0];
+                    sq.addAudioFile (*tq, clicks, {}, false);
+                    sq.quantiseAudio (*dynamic_cast<te::AudioClipBase*> (tq->getClips()[0]), 1.0, true);
+                    double gap = 0; auto cl = tq->getClips();
+                    for (int i = 1; i < cl.size(); ++i) gap = jmax (gap, std::abs ((cl[i]->getPosition().getStart() - cl[i - 1]->getPosition().getEnd()).inSeconds()));
+                    renderEdit (*sq.edit, f, o);
+                    auto hq = Session::detectOnsets (f);
+                    String gq; bool oq = hq.size() >= 4 && gap < 0.001;
+                    for (int i = 0; i < hq.size(); ++i) { gq << String (hq[i], 3) << " "; if (i < 4) oq &= std::abs (hq[i] - want[i]) < 0.03; }
+                    f.deleteFile();
+                    std::cout << (oq ? "OK   " : "FAIL ") << "warp to grid slices=" << cl.size() << " gap=" << gap << " hits at " << gq << std::endl;
+                    ok &= oq;
+                }
                 // A KIT: the same clicks sliced to a KIT; the audio clip is removed, the KIT's MIDI plays them back at the same times
                 Session s9; s9.edit->ensureNumberOfAudioTracks (1);
                 auto t9 = te::getAudioTracks (*s9.edit)[0];
