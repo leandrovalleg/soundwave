@@ -2971,6 +2971,39 @@ static const StringArray keyNames { "KEY", "C", "C#", "D", "D#", "E", "F", "F#",
 static const StringArray scaleNames { "MAJOR", "MINOR", "DORIAN", "HARM. MINOR", "PENT. MAJOR", "PENT. MINOR", "BLUES" };
 static int scaleMask (int i) { static const int m[] { 0b101010110101, 0b010110101101, 0b011010101101, 0b100110101101, 0b001010010101, 0b010010101001, 0b010011101001 }; return m[jlimit (0, 6, i)]; }
 
+// chords: stacked thirds from the song's scale (KEY / scale on the top bar); with no key, major chords
+static Array<int> chordNotes (int root, int size, int keyRoot, int scale)
+{
+    Array<int> out { root };
+    const int mask = scaleMask (scale);
+    auto inScale = [&] (int n) { return keyRoot < 0 || (mask & (1 << (((n - keyRoot) % 12 + 12) % 12))) != 0; };
+    for (int k = 1, n = root; k < size; ++k)
+    {
+        if (keyRoot < 0) n = root + std::array { 0, 4, 7, 11 }[(size_t) k];
+        else for (int found = 0; found < 2;) if (inScale (++n)) ++found;   // skip one scale tone: a third up
+        if (n <= 127) out.add (n);
+    }
+    return out;
+}
+// arpeggiator: each chord (notes starting together) becomes its notes played upwards, one per step, for the chord's length
+static void arpeggiate (te::MidiList& seq, const Array<te::MidiNote*>& notes, double step, UndoManager* um)
+{
+    std::map<int64, Array<te::MidiNote*>> chords;
+    for (auto* n : notes) chords[(int64) std::llround (n->getStartBeat().inBeats() * 1000)].add (n);
+    for (auto& [at, ns] : chords)
+    {
+        if (ns.size() < 2) continue;
+        Array<int> pitches; double start = ns[0]->getStartBeat().inBeats(), len = 0; const int vel = ns[0]->getVelocity();
+        for (auto* n : ns) { pitches.addIfNotAlreadyThere (n->getNoteNumber()); len = jmax (len, n->getLengthBeats().inBeats()); }
+        pitches.sort();
+        len = jmax (len, pitches.size() * step);   // a short chord still plays each of its notes once
+        for (auto* n : ns) seq.removeNote (*n, um);
+        int i = 0;
+        for (double t = start; t < start + len - 1e-6; t += step, ++i)
+            seq.addNote (pitches[i % pitches.size()], te::BeatPosition::fromBeats (t), te::BeatDuration::fromBeats (jmin (step, start + len - t)), vel, 0, um);
+    }
+}
+
 // Grid values shared by the piano roll and the chopper (in beats)
 static const StringArray gridNames { "1/4", "1/8", "1/16", "1/32", "1/4 T", "1/8 T", "1/16 T", "1/32 T" };
 static double gridBeats (int i) { static const double v[] { 1, 0.5, 0.25, 0.125, 2.0/3, 1.0/3, 1.0/6, 1.0/12 }; return v[jlimit (0, 7, i)]; }
@@ -3007,6 +3040,19 @@ struct PianoRoll : Component
         lane.setTooltip (String::fromUTF8 ("Carril de abajo: dibuja la velocidad de las notas o un controlador. Clic derecho borra un punto."));
         lane.onChange = [this] { repaint(); };
         addAndMakeVisible (lane);
+        chord.addItemList ({ "Nota", String::fromUTF8 ("Tríada"), String::fromUTF8 ("Cuatriada") }, 1);
+        chord.setSelectedId (1, dontSendNotification);
+        chord.setTooltip ("Cada clic pone una nota o un acorde entero, dentro de la escala elegida arriba (KEY)");
+        addAndMakeVisible (chord);
+        arp.setTooltip ("Convierte los acordes (seleccionados, o todos) en arpegios hacia arriba, al ritmo de la rejilla");
+        arp.onClick = [this]
+        {
+            if (! clip) return;
+            Array<te::MidiNote*> ns; for (auto n : sel) ns.add (n);
+            if (ns.isEmpty()) for (auto n : seq().getNotes()) ns.add (n);
+            arpeggiate (seq(), ns, grd(), um()); sel.clear(); session.changed(); repaint();
+        };
+        addAndMakeVisible (arp);
         setWantsKeyboardFocus (true);
     }
 
@@ -3264,8 +3310,11 @@ struct PianoRoll : Component
         if (pendingAdd && marquee.isEmpty() && clip)   // a plain click on an empty spot draws a note
         {
             auto start = snap (beatAt (e.position.x));
-            if (auto n = seq().addNote (noteAt (e.position.y), te::BeatPosition::fromBeats (start), te::BeatDuration::fromBeats (grd()), 100, 0, um()))
-            { sel = { n }; preview (n->getNoteNumber()); }
+            sel.clear();
+            for (int p : chordNotes (noteAt (e.position.y), std::array { 1, 3, 4 }[(size_t) jlimit (0, 2, chord.getSelectedItemIndex())],
+                                     session.edit->state.getProperty ("swKey", -1), session.edit->state.getProperty ("swScale", 0)))
+                if (auto n = seq().addNote (p, te::BeatPosition::fromBeats (start), te::BeatDuration::fromBeats (grd()), 100, 0, um()))
+                { sel.add (n); preview (n->getNoteNumber()); }
         }
         pendingAdd = false; marquee = {};
         resolveOverlaps();
@@ -3362,7 +3411,9 @@ struct PianoRoll : Component
         quantise.setBounds (t.removeFromLeft (92)); t.removeFromLeft (6);
         octDown.setBounds (t.removeFromLeft (64)); t.removeFromLeft (4); octUp.setBounds (t.removeFromLeft (64)); t.removeFromLeft (10);
         listen.setBounds (t.removeFromLeft (56)); t.removeFromLeft (10);
-        lane.setBounds (t.removeFromLeft (150));
+        lane.setBounds (t.removeFromLeft (140)); t.removeFromLeft (10);
+        chord.setBounds (t.removeFromLeft (104)); t.removeFromLeft (6);
+        arp.setBounds (t.removeFromLeft (88));
     }
 
     Session& session;
@@ -3370,7 +3421,8 @@ struct PianoRoll : Component
     ComboBox grid, length;
     Pill quantise { "CUANTIZAR" }, octUp { "OCT +" }, octDown { "OCT -" };
     Pill listen { "OIR" };
-    ComboBox lane;
+    ComboBox lane, chord;
+    Pill arp { "ARPEGIAR" };
     OwnedArray<Label> labels;
     int topNote = 84;
     te::MidiNote* dragNote = nullptr;
@@ -5928,6 +5980,21 @@ struct SoundWaveApp : JUCEApplication
                 const bool fgood = early < late * 0.1f && tr->getClips().size() == 2 && tr->getClips()[1]->getPosition().getStart() < a->getPosition().getEnd();
                 std::cout << (fgood ? "OK   " : "FAIL ") << "fade in start=" << early << " later=" << late << " crossfade clips=" << tr->getClips().size() << std::endl;
                 ok &= fgood;
+            }
+            {   // chords and arpeggiator: C major triad, D minor in C major, then C-E-G for 1 beat at 1/16 -> C E G C
+                const bool cgood = chordNotes (60, 3, 0, 0) == Array<int> { 60, 64, 67 } && chordNotes (62, 3, 0, 0) == Array<int> { 62, 65, 69 }
+                                   && chordNotes (60, 4, -1, 0) == Array<int> { 60, 64, 67, 71 };
+                Session s5; s5.edit->ensureNumberOfAudioTracks (1);
+                auto tr = te::getAudioTracks (*s5.edit)[0];
+                auto mc = dynamic_cast<te::MidiClip*> (tr->insertNewClip (te::TrackItem::Type::midi, "arp", { 0_tp, te::TimePosition::fromSeconds (4.0) }, nullptr));
+                auto& sq = mc->getSequence();
+                for (int p : { 60, 64, 67 }) sq.addNote (p, 0_bp, te::BeatDuration::fromBeats (1), 100, 0, nullptr);
+                Array<te::MidiNote*> all; for (auto n : sq.getNotes()) all.add (n);
+                arpeggiate (sq, all, 0.25, nullptr);
+                String got; for (auto n : sq.getNotes()) got << n->getNoteNumber() << "@" << n->getStartBeat().inBeats() << " ";
+                const bool agood = cgood && got.trim() == "60@0 64@0.25 67@0.5 60@0.75";
+                std::cout << (agood ? "OK   " : "FAIL ") << "chords=" << (int) cgood << " arp " << got << std::endl;
+                ok &= agood;
             }
             {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
                 Session s3; auto& ts = s3.edit->tempoSequence;
