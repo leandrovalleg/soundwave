@@ -1490,8 +1490,32 @@ struct IORow : Component, Timer
 
 //==============================================================================
 // TIMELINE: horizontal arrangement
-struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, ChangeListener
+// a view that explains what is under the mouse in the top bar's info line (without a tooltip popup)
+struct InfoHint { virtual ~InfoHint() = default; virtual String infoHint() = 0; };
+
+struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, ChangeListener, InfoHint
 {
+    String infoHint() override
+    {
+        const auto p = getMouseXYRelative();
+        auto u = [] (const char* t) { return String::fromUTF8 (t); };
+        if (p.y < rulerH)
+            return p.y < ovH ? u ("Vista general: arrastra para moverte por la canción")
+                 : p.y < ovH + loopH ? u ("Loop: arrastra para crearlo o mover sus bordes")
+                 : u ("Clic: mover la barra roja. Arrastra arriba/abajo: zoom. Clic derecho: marcadores, tempo y compás");
+        const int r = rowAt (p.y); auto trs = tracks();
+        if (! isPositiveAndBelow (r, trs.size())) return u ("Suelta aquí un sample o plugin para crear una pista nueva");
+        if (p.x < headerW)
+            return muteBox (r).contains (p) ? u ("Silenciar pista (M)") : soloBox (r).contains (p) ? u ("Solo: escuchar solo esta pista")
+                 : fxBox (r).contains (p) ? u ("Plugins y opciones de la pista") : armBox (r).contains (p) ? u ("Preparar para grabar (R graba)")
+                 : inBox (r).contains (p) ? u ("Entrada de audio o MIDI de la pista")
+                 : u ("Clic: seleccionar. Arrastra: reordenar. Clic derecho: renombrar, color, grupo");
+        if (autoMode) return u ("Automatización: clic en la línea añade un punto, Ctrl+arrastrar dibuja, Alt dobla la curva, clic derecho borra");
+        int row; if (auto* c = clipAt (p, row))
+            return fadeHit (clipBounds (row, *c), *c, p.toFloat()) ? u ("Arrastra para hacer un fade")
+                 : u ("Arrastra: mover. Bordes: recortar. Doble clic: editar. Clic derecho: borrar, crossfade");
+        return u ("Doble clic: clip MIDI nuevo. Arrastra: seleccionar un rango. K: marcador");
+    }
     // ruler, top to bottom: overview of the whole song · loop brace · bar numbers (drag: up/down zoom, sideways scroll)
     static constexpr int headerW = 190, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
     enum class RulerDrag { none, overview, loopNew, loopMove, loopStart, loopEnd, zoom } rulerDrag = RulerDrag::none;
@@ -4518,8 +4542,14 @@ struct TopBar : Component, Timer
         auto lr = tc.getLoopRange();
         auto lp = String (ts.toBarsAndBeats (lr.getStart()).bars + 1) + " > " + String (ts.toBarsAndBeats (lr.getEnd()).bars + 1);
         auto cp = "CPU " + String (roundToInt (session.engine.getDeviceManager().getCpuUsage() * 100)) + "%";
-        if (pos != position || lp != loopText || cp != cpu) { position = pos; loopText = lp; cpu = cp; repaint(); }
+        // info line (like Ableton's Info View): what the thing under the mouse does, in the empty middle of the bar
+        String in;
+        for (auto* c = Desktop::getInstance().getMainMouseSource().getComponentUnderMouse(); c && in.isEmpty(); c = c->getParentComponent())
+            if (auto* tt = dynamic_cast<TooltipClient*> (c)) in = tt->getTooltip();
+            else if (auto* ih = dynamic_cast<InfoHint*> (c)) in = ih->infoHint();
+        if (pos != position || lp != loopText || cp != cpu || in != info) { position = pos; loopText = lp; cpu = cp; info = in; repaint(); }
     }
+    String info;
 
     void paint (Graphics& g) override
     {
@@ -4534,6 +4564,11 @@ struct TopBar : Component, Timer
         g.setColour (sw::colour::text2); g.setFont (sw::mono (10.0f));
         g.drawText (loopText, loopArea, Justification::centredLeft);
         g.drawText (cpu, cpuArea, Justification::centredRight);
+        if (info.isNotEmpty() && itemRects.count ("~"))
+        {
+            g.setColour (sw::colour::text2); g.setFont (sw::mono (11.0f));
+            g.drawText (info, itemRects["~"].reduced (12, 0), Justification::centred, true);
+        }
     }
 
     static constexpr int rowH = 28;   // row 1: menus (placed by MainComponent) + views/project buttons on the right
