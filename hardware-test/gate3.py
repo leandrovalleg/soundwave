@@ -22,7 +22,8 @@ SEG_ON = mat("segon2", (0, 0, 0), emit=(1, 0.0, 0.0), es=2.5)
 
 
 T = 30; TOPZ = T            # deep strip body (mm)
-prism("body", rrect(72, 190, 5, 16), 0, T, [FRAME, POLISH], 0, 0, chamfer=0.7, cseg=3)
+GALU = micro(mat("galu", (0.80, 0.80, 0.80), metal=1, rough=0.3), 3000, 0.02, 0.01)   # smooth alu: no blotchy grain on a big face
+prism("body", rrect(72, 190, 5, 16), 0, T, [WHITE, POLISH], 0, 0, chamfer=0.7, cseg=3)
 # coloured I/O tabs poking out of the top edge
 for x, w_, m, s in ((-17, 14, plast("tabin", ACC, 0.45), "IN"), (0, 14, plast("tabout", (0.05, 0.05, 0.055), 0.45), "OUT"), (19, 10, plast("tabsc", (0.05, 0.05, 0.055), 0.45), "SC")):
     prism("tab", rrect(w_, 12, 1.2), T - 14, T - 5, [m], x, 96, chamfer=0.4, cseg=2)
@@ -81,9 +82,9 @@ def numbers(kx, ky, labels):
         if not s: continue
         tt = math.radians(-135 + 27 * i)
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, T + 0.01, 1.9, INK); o.rotation_euler.z = -tt
-for kx, ky, col, ind, lbl, ang, nums in ((-19, 34, (0.86, 0.86, 0.84), INK, "RATIO", -40, ["1", "", "", "", "", "10", "", "", "", "", "50"]),
+for kx, ky, col, ind, lbl, ang, nums in ((-19, 36, (0.86, 0.86, 0.84), INK, "RATIO", -40, ["1", "", "", "", "", "10", "", "", "", "", "50"]),
                                          (-19, 4, (0.16, 0.16, 0.17), IW, "ATTACK", -80, ["0.1", "", "", "", "", "5", "", "", "", "", "50"]),
-                                         (-19, -26, (0.025, 0.025, 0.028), IW, "RELEASE", -27, ["5", "", "", "", "", "150", "", "", "", "", "1K"])):
+                                         (-19, -28, (0.025, 0.025, 0.028), IW, "RELEASE", -27, ["5", "", "", "", "", "150", "", "", "", "", "1K"])):
     knob(kx, ky, col, ind, lbl, ang); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
 
