@@ -973,7 +973,7 @@ struct PluginTiles : Component, Timer
             g.setColour (sel ? sw::colour::card : sw::colour::text); g.setFont (sw::mono (12.0f));
             auto name = d.name.startsWith ("SW ") ? d.name.substring (3) : d.name;
             g.drawFittedText (name.toUpperCase(), r.reduced (12, 0).withTrimmedTop (38).withHeight (18), Justification::centredLeft, 1, 0.8f);
-            g.setColour (sel ? sw::colour::card.withAlpha (0.7f) : sw::colour::text2); g.setFont (sw::label (8.0f));
+            g.setColour (sel ? sw::colour::card.withAlpha (0.7f) : sw::colour::text2); g.setFont (sw::label (9.0f));
             const auto tag = pluginTags (d).upToFirstOccurrenceOf (" ", false, false).toUpperCase();
             g.drawText (tag.isNotEmpty() && ! type.containsIgnoreCase (tag) ? type + " · " + tag : type, r.reduced (12, 8).removeFromBottom (11), Justification::bottomLeft);
         });
@@ -1356,7 +1356,7 @@ struct IORow : Component, Timer
     {
         auto r = getLocalBounds().toFloat().reduced (4, 6);
         sw::paintCard (g, r, 12.0f);
-        g.setColour (sw::colour::text2); g.setFont (sw::label (8.0f));
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         auto out = outArea();
         auto* dest = track->getOutput().getDestinationTrack();
         g.drawText ("OUT > " + (dest ? dest->getName().toUpperCase() : String ("MAIN")), out, Justification::centredLeft);
@@ -1560,7 +1560,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (brace.getWidth() > 0)
             {
                 g.setColour (tc.looping.get() ? sw::colour::accent : sw::colour::line); g.fillRoundedRectangle (brace, 5.0f);
-                g.setColour (tc.looping.get() ? sw::colour::card : sw::colour::text2); g.setFont (sw::label (7.5f));
+                g.setColour (tc.looping.get() ? sw::colour::card : sw::colour::text2); g.setFont (sw::label (9.0f));
                 g.drawText ("LOOP", brace.toNearestInt(), Justification::centred);
             }
         }
@@ -1579,7 +1579,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (x < headerW || x > rulerRight()) continue;
             g.setColour (sw::colour::accent.withAlpha (0.5f)); g.drawVerticalLine ((int) x, (float) rulerH, (float) getHeight());
             const auto name = v["name"].toString().toUpperCase();
-            g.setFont (sw::label (8.0f));
+            g.setFont (sw::label (9.0f));
             auto pill = Rectangle<float> (x, (float) (ovH + loopH + 3), GlyphArrangement::getStringWidth (g.getCurrentFont(), name) + 12, 16.0f);
             g.setColour (sw::colour::accent); g.fillRoundedRectangle (pill, 8.0f); g.fillRect (x, pill.getY(), 2.0f, (float) rulerH - pill.getY());
             g.setColour (Colours::white); g.drawText (name, pill.toNearestInt(), Justification::centred);
@@ -1619,7 +1619,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 {
                     auto tag = b.reduced (5, 3).removeFromTop (12).removeFromRight (30);
                     g.setColour (sw::colour::accent); g.fillRoundedRectangle (tag, 6.0f);
-                    g.setColour (sw::colour::card); g.setFont (sw::label (7.5f));
+                    g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
                     g.drawText ("REV", tag, Justification::centred);
                 }
                 if (auto mc = dynamic_cast<te::MidiClip*> (c))   // tiny note preview
@@ -1683,7 +1683,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (rb >= 0) { g.setColour (sw::colour::accent); g.fillEllipse (h.getRight() - 18, h.getY() + 10, 7, 7); titleRow.removeFromRight (14); }
             if (inst)   // instrument name gets its own space on the right, the title never runs under it
             {
-                g.setColour (sw::colour::accent); g.setFont (sw::label (8.0f));
+                g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
                 g.drawText (inst->getName().toUpperCase().substring (0, 10), titleRow.removeFromRight (58), Justification::centredRight);
             }
             g.setColour (ink); g.setFont (sw::display (16.0f));
@@ -1703,7 +1703,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             {
                 drawToggle (armBox (i), "o", session.isArmed (*t), true);
                 auto in = session.inputOf (*t);
-                g.setColour (ink2); g.setFont (sw::label (8.0f));
+                g.setColour (ink2); g.setFont (sw::label (9.0f));
                 g.drawFittedText (in ? (Session::isMidiIn (in) ? "MIDI" : "IN " + in->getInputDevice().getName().getLastCharacters (3).trim()) : "SIN ENTRADA",
                                   inBox (i), Justification::centredLeft, 1, 0.7f);
             }
@@ -2351,8 +2351,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             g.setColour (sw::colour::card); g.setFont (sw::mono (10.0f)); g.drawText (autoReadout, box, Justification::centred);
         }
         auto lab = autoLabel (row);
-        g.setColour (sw::colour::accent); g.fillRoundedRectangle (lab.toFloat().withWidth ((float) GlyphArrangement::getStringWidthInt (sw::label (8.5f), autoName (*p).toUpperCase()) + 30), 9.0f);
-        g.setColour (sw::colour::card); g.setFont (sw::label (8.5f));
+        g.setColour (sw::colour::accent); g.fillRoundedRectangle (lab.toFloat().withWidth ((float) GlyphArrangement::getStringWidthInt (sw::label (9.0f), autoName (*p).toUpperCase()) + 30), 9.0f);
+        g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
         g.drawText (autoName (*p).toUpperCase() + String::fromUTF8 ("  ▾"), lab.withTrimmedLeft (10), Justification::centredLeft);
     }
     bool clearAutomationInRange()   // automation mode + a time range selected: Delete clears its points
@@ -2440,7 +2440,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
             sw::paintCard (g, getLocalBounds().toFloat().reduced (3), 14.0f);
             if (! sends.isEmpty())
             {
-                g.setColour (sw::colour::text2); g.setFont (sw::label (8.0f));
+                g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
                 for (int i = 0; i < sends.size(); ++i)
                     g.drawText (Session::busLetter (i), sends[i]->getBounds().withY (sends[i]->getBottom()).withHeight (10), Justification::centred);
             }
@@ -3583,7 +3583,7 @@ struct DeviceChain : Component, DragAndDropTarget
             StringArray targets;
             for (auto* ap : track->edit.getAllAutomatableParams (true))
                 for (auto a : ap->getAssignments()) if (a->isForModifierSource (*lfo)) targets.add (ap->getParameterName().toUpperCase());
-            g.setColour (sw::colour::text); g.setFont (sw::label (8.5f));
+            g.setColour (sw::colour::text); g.setFont (sw::label (9.0f));
             g.drawFittedText (targets.isEmpty() ? String::fromUTF8 ("CLIC DERECHO EN UN KNOB > MODULAR CON LFO") : String::fromUTF8 ("→ ") + targets.joinIntoString (" · "),
                               r.reduced (14, 0).removeFromBottom (44).removeFromTop (24).toNearestInt(), Justification::centredLeft, 2);
         }
@@ -3966,7 +3966,7 @@ struct BpmBox : Component
         g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1), 10.0f);
         g.setColour (sw::colour::line); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.5f), 10.0f, 1.0f);
         auto r = getLocalBounds().reduced (9, 0);
-        g.setColour (sw::colour::text2); g.setFont (sw::label (8.0f));
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         g.drawText ("BPM", r, Justification::centredRight);
         g.setColour (sw::colour::text);
         sw::drawNumber (g, String (value, 2), sw::display (14.0f), (float) r.getX(), (float) r.getCentreY());
@@ -4702,6 +4702,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     MainComponent()
     {
         if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th != 0) { sw::colour::setTheme (th); laf.applyColours(); }
+        applyTextSize();
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
         titleTimer.fn = [this]   // "SoundWave - Name *" while unsaved; autosave every ~2 minutes
@@ -4789,7 +4790,11 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (45, "Restablecer barra", ""); m.addSeparator();
                     { PopupMenu themes;
                       for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
-                      m.addSubMenu ("Tema", themes); } break;
+                      m.addSubMenu ("Tema", themes); }
+                    { PopupMenu sizes; const int cur = settings().getIntValue ("textSize", 1);
+                      const char* n[] { "Normal (100 %)", "Grande (115 %)", "Muy grande (130 %)" };
+                      for (int i = 0; i < 3; ++i) sizes.addItem (470 + i, n[i], true, cur == i);
+                      m.addSubMenu (String::fromUTF8 ("Tamaño del texto"), sizes); } break;
             case 5: item (53, "Novedades de esta versión", ""); item (52, "Tour de bienvenida", ""); item (50, "Atajos de teclado", ""); item (51, "Acerca de SoundWave", ""); break;
             default: break;
         }
@@ -4838,6 +4843,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                 }
                 break;
             case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
+            case 470: case 471: case 472: setTextSize (id - 470); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
             case 23: session.addReturn(); break;
@@ -5002,6 +5008,15 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     }
 
     void paint (Graphics& g) override { g.fillAll (sw::colour::bg); }   // behind the panels (follows night mode)
+
+    // text size: every small label is raised to a readable minimum (0 as designed, 1 big, 2 bigger)
+    // ponytail: whole-interface zoom (text, icons and spacing grow together, nothing gets cut); per-label sizes only if this falls short
+    static void applyTextSize() { Desktop::getInstance().setGlobalScaleFactor (std::array { 1.0f, 1.15f, 1.3f }[(size_t) jlimit (0, 2, settings().getIntValue ("textSize", 1))]); }
+    void setTextSize (int t)
+    {
+        settings().setValue ("textSize", t); applyTextSize();
+        sendLookAndFeelChange(); session.changed(); resized(); repaint();
+    }
 
     // night mode: swap the palette, re-colour the look-and-feel and everything that cached a colour, repaint
     void setTheme (int t)
