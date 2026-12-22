@@ -742,6 +742,55 @@ struct Session
         sp.setSoundOpenEnded (i, true);   // one-shot: the whole sample plays, however short the note
     }
 
+    // ---- audio quantise: find the hits in the file, then warp markers pull each hit onto the grid (the audio stretches, no cuts)
+    static Array<double> detectOnsets (const File& f)   // seconds into the file
+    {
+        AudioFormatManager fm; fm.registerBasicFormats();
+        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+        Array<double> out; if (! r) return out;
+        const int hop = 512; AudioBuffer<float> buf ((int) r->numChannels, hop);
+        float avg = 0; double last = -1;
+        for (int64 pos = 0; pos + hop <= r->lengthInSamples; pos += hop)
+        {
+            r->read (&buf, 0, hop, pos, true, true);
+            float e = 0; for (int c = 0; c < buf.getNumChannels(); ++c) e = jmax (e, buf.getRMSLevel (c, 0, hop));
+            const double t = pos / r->sampleRate;
+            if (e > 0.02f && e > avg * 2.0f && t - last > 0.08) { out.add (t); last = t; }   // a jump in level = a hit
+            avg = avg * 0.7f + e * 0.3f;
+        }
+        return out;
+    }
+    // cuts the clip just before each hit and moves every slice so its hit lands on the grid (short fades hide the cuts).
+    // ponytail: assumes the clip plays at speed 1 (no WARP to tempo); warp markers would keep it in one piece
+    int quantiseAudio (te::AudioClipBase& c, double stepBeats)
+    {
+        auto* w = dynamic_cast<te::WaveAudioClip*> (&c); auto* ct = dynamic_cast<te::ClipTrack*> (c.getTrack());
+        if (! w || ! ct || c.getClipSlot()) return 0;
+        if (c.getAutoTempo() || std::abs (c.getSpeedRatio() - 1.0) > 1e-6) return -1;
+        auto& ts = edit->tempoSequence;
+        const auto pos = c.getPosition();
+        const double zero = pos.getStart().inSeconds() - pos.getOffset().inSeconds();   // edit time of the file's start
+        Array<double> hits;
+        for (double src : detectOnsets (w->getOriginalFile()))
+            if (zero + src > pos.getStart().inSeconds() + 0.02 && zero + src < pos.getEnd().inSeconds() - 0.02) hits.add (zero + src);
+        // 1) cut 5 ms before every hit
+        Array<te::Clip*> slices { &c }; te::Clip* rest = &c;
+        for (auto h : hits)
+            if (auto right = ct->splitClip (*rest, te::TimePosition::fromSeconds (h - 0.005))) { slices.add (right); rest = right; }
+        // 2) move each slice that starts at a hit onto the grid
+        auto fade = te::TimeDuration::fromSeconds (0.004);
+        for (int i = 0; i < slices.size(); ++i)
+        {
+            auto* sl = slices[i];
+            if (auto* a = dynamic_cast<te::AudioClipBase*> (sl)) { a->setFadeIn (fade); a->setFadeOut (fade); }
+            if (i == 0) continue;   // the part before the first hit stays
+            const double hit = hits[i - 1];
+            const double grid = ts.toTime (te::BeatPosition::fromBeats (std::round (ts.toBeats (te::TimePosition::fromSeconds (hit)).inBeats() / stepBeats) * stepBeats)).inSeconds();
+            sl->setStart (sl->getPosition().getStart() + te::TimeDuration::fromSeconds (grid - hit), false, true);
+        }
+        return hits.size();
+    }
+
     static te::Plugin* instrumentOf (te::AudioTrack& t)
     {
         for (auto p : userPlugins (t)) if (p->isSynth()) return p;
@@ -3494,6 +3543,20 @@ struct AudioClipEditor : Component, ChangeListener
         stretch.onChange = [this] { apply(); };
         chopGrid.addItemList ({ "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/8 T", "1/16 T" }, 1); chopGrid.setSelectedId (4, dontSendNotification);
         chop.onClick = [this] { chopClip(); };
+        quant.setTooltip (String::fromUTF8 ("Corta el audio en cada golpe y cuadra los golpes con la rejilla de al lado (con WARP y velocidad normales). Ctrl+Z lo deshace"));
+        quant.onClick = [this]
+        {
+            if (! clip) return;
+            static const double beats[] { 4, 2, 1, 0.5, 0.25, 1.0/3, 1.0/6 };
+            auto* track = dynamic_cast<te::AudioTrack*> (clip->getTrack());
+            const int n = session.quantiseAudio (*clip, beats[jlimit (0, 6, chopGrid.getSelectedItemIndex())]);
+            if (n < 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR",
+                                                         String::fromUTF8 ("Quita WARP y deja la velocidad en 1x para cuantizar este clip."));
+            if (n == 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "CUANTIZAR", String::fromUTF8 ("No he encontrado golpes claros en este clip."));
+            if (n > 0) session.select (track, nullptr);
+            session.changed();
+        };
+        addAndMakeVisible (quant);
         speed.addItemList ({ "SPEED 0.25x", "SPEED 0.5x", "SPEED 0.75x", "SPEED 1x", "SPEED 1.5x", "SPEED 2x" }, 1);
         speed.setSelectedId (4, dontSendNotification);
         speed.onChange = [this] { applySpeed(); };
@@ -3617,7 +3680,7 @@ struct AudioClipEditor : Component, ChangeListener
         auto a = row(); warp.setBounds (a.removeFromLeft (70)); a.removeFromLeft (4); reverse.setBounds (a.removeFromLeft (84)); a.removeFromLeft (4); loop.setBounds (a.removeFromLeft (64));
         { auto a2 = row(); stretch.setBounds (a2.removeFromLeft (170)); a2.removeFromLeft (6); speed.setBounds (a2.removeFromLeft (130)); }
         labels[5]->setBounds (r.removeFromTop (16));
-        auto c = row(); chopGrid.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); chop.setBounds (c.removeFromLeft (80));
+        auto c = row(); chopGrid.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); chop.setBounds (c.removeFromLeft (80)); c.removeFromLeft (6); quant.setBounds (c.removeFromLeft (100));
     }
 
     Session& session;
@@ -3626,7 +3689,7 @@ struct AudioClipEditor : Component, ChangeListener
     AudioThumbnailCache cache { 8 };
     AudioThumbnail thumb;
     Slider transpose, detune, gain, fadeIn, fadeOut;
-    Pill warp { "WARP" }, reverse { "REVERSE" }, loop { "LOOP" }, chop { "CHOP" };
+    Pill warp { "WARP" }, reverse { "REVERSE" }, loop { "LOOP" }, chop { "CHOP" }, quant { "CUANTIZAR" };
     ComboBox stretch, chopGrid, speed;
     OwnedArray<Label> labels, values;
     bool loading = false;
@@ -6098,6 +6161,29 @@ struct SoundWaveApp : JUCEApplication
                 const bool kgood = Session::padSound (*Session::samplerOf (*kit), 0) >= 0 && hi > 0.05f;
                 std::cout << (kgood ? "OK   " : "FAIL ") << "kit pad C1 peak=" << hi << std::endl;
                 ok &= kgood;
+            }
+            {   // audio quantise: clicks at 0.55 / 1.05 / 1.6 / 2.2 s, 120 BPM, 1-beat grid -> heard at 0.5 / 1.0 / 1.5 / 2.0 s
+                auto clicks = dir.getChildFile ("selftest-clicks.wav");
+                {
+                    AudioBuffer<float> b (1, 44100 * 3); b.clear();
+                    for (double t : { 0.55, 1.05, 1.6, 2.2 }) for (int i = 0; i < 2000; ++i) b.setSample (0, (int) (t * 44100) + i, 0.8f * std::sin (i * 0.3f) * (1.0f - i / 2000.0f));
+                    WavAudioFormat wf; std::unique_ptr<FileOutputStream> os (clicks.createOutputStream());
+                    if (auto* wr = wf.createWriterFor (os.get(), 44100, 1, 16, {}, 0)) { os.release(); std::unique_ptr<AudioFormatWriter> w (wr); w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); }
+                }
+                Session s7; s7.edit->ensureNumberOfAudioTracks (1); s7.edit->tempoSequence.getTempo (0)->setBpm (120.0);
+                auto tr = te::getAudioTracks (*s7.edit)[0];
+                s7.addAudioFile (*tr, clicks, {}, false);
+                auto* ac = dynamic_cast<te::AudioClipBase*> (tr->getClips()[0]);
+                const int n = s7.quantiseAudio (*ac, 1.0);
+                auto f = dir.getChildFile ("selftest-q.wav"); ExportOptions o; o.wav = true; o.normalise = 0;
+                renderEdit (*s7.edit, f, o);
+                auto heard = Session::detectOnsets (f);
+                String got; bool on = heard.size() >= 4;
+                const double want[] { 0.5, 1.0, 1.5, 2.0 };
+                for (int i = 0; i < heard.size(); ++i) { got << String (heard[i], 3) << " "; if (i < 4) on &= std::abs (heard[i] - want[i]) < 0.03; }
+                f.deleteFile(); clicks.deleteFile();
+                std::cout << (on ? "OK   " : "FAIL ") << "audio quantise markers=" << n << " hits at " << got << std::endl;
+                ok &= on;
             }
             {   // tempo change: 120 BPM for bar 1, 60 BPM from bar 2 -> bar 3 starts at 2 s + 4 s
                 Session s3; auto& ts = s3.edit->tempoSequence;
