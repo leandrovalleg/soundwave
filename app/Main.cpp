@@ -5104,6 +5104,24 @@ struct Splash : Component, Timer
 };
 
 //==============================================================================
+// The mixer in its own window, to put it on a second monitor
+struct MixerWindow : DocumentWindow
+{
+    ClipGrid grid;
+    std::function<void()> onClose;
+    MixerWindow (Session& s) : DocumentWindow ("SoundWave  MIXER", sw::colour::bg, DocumentWindow::allButtons), grid (s)
+    {
+        grid.mixerOnly = true;
+        setUsingNativeTitleBar (true); setResizable (true, false);
+        setContentNonOwned (&grid, false);
+        centreWithSize (1100, 620); setVisible (true);
+        addKeyListener (&forwardKeys);   // space, R... still work from here
+        grid.rebuild();
+    }
+    void closeButtonPressed() override { if (onClose) MessageManager::callAsync (onClose); }
+};
+
+//==============================================================================
 // Command finder (Ctrl+K): type a few letters, Enter runs it. Every menu command plus the keys-only shortcuts, with their keys
 struct CommandFinder : Component, KeyListener
 {
@@ -5203,7 +5221,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         top.mixer.onClick = [this] { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); };
         top.browser.onClick = [this] { browser.setVisible (top.browser.getToggleState()); resized(); };
         top.panel.onClick = [this] { detail.setVisible (top.panel.getToggleState()); resized(); };
-        session.onChange = [this] { grid.rebuild(); timeline.rebuildIO(); detail.refresh(); };
+        session.onChange = [this] { grid.rebuild(); timeline.rebuildIO(); detail.refresh(); if (mixerWin) mixerWin->grid.rebuild(); };
         session.onSelect = [this] { detail.refresh(); timeline.repaint(); };
         timeline.onMidiClipCreated = [this] { if (! detail.isVisible()) top.panel.triggerClick(); };
         addChildComponent (splitter);
@@ -5320,7 +5338,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
                     item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
-            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M");
+            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M"); item (49, mixerWin ? String ("Cerrar ventana del mezclador") : String::fromUTF8 ("Mezclador en otra ventana (2.º monitor)"), "");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
                     item (44, top.editing ? "Terminar de personalizar" : "Personalizar barra", "");
                     item (45, "Restablecer barra", ""); m.addSeparator();
@@ -5393,6 +5411,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 40: top.browser.triggerClick(); break;
             case 41: top.panel.triggerClick(); break;
             case 42: showGrid (! gridView.isVisible()); break;
+            case 49: toggleMixerWindow(); break;
             case 48: showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); break;
             case 43: timeline.ioToggle.triggerClick(); break;
             case 44: top.setEditing (! top.editing); break;
@@ -5684,6 +5703,13 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     Browser browser { previewer, session.engine.getPluginManager().knownPluginList };
     Timeline timeline { session };
     ClipGrid grid { session };
+    std::unique_ptr<MixerWindow> mixerWin;
+    void toggleMixerWindow()
+    {
+        if (mixerWin) { mixerWin.reset(); return; }
+        mixerWin = std::make_unique<MixerWindow> (session);
+        mixerWin->onClose = [this] { mixerWin.reset(); };
+    }
     Viewport gridView;
     CommandFinder finder;
     DetailPanel detail { session };
