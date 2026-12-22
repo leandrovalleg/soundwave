@@ -1,6 +1,5 @@
 # SWIRL plan v2 (user ref: a DAW chorus panel, in our aesthetic): dot-matrix screen with ONLY the two
-# voices' waveforms; physical frosted mode keys (CLASSIC / ENSEMBLE / VIBRATO -> new param at the final
-# compile batch); violet anodized metal RATE knob; frosted BYPASS. mm. python3 swirl_plan.py
+# voices' waveforms; violet anodized metal RATE knob; frosted BYPASS. No mode keys (plugin has no modes). mm. python3 swirl_plan.py
 import math
 SRCP = open("wall_plan.py").read()
 exec(SRCP[:SRCP.index("a(f'<svg")])
@@ -14,8 +13,8 @@ a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropS
 <linearGradient id="frostV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ddfc"/><stop offset="1" stop-color="#c4b3f3"/></linearGradient>
 <linearGradient id="frostVon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3eeff"/><stop offset="1" stop-color="#d9ccfb"/></linearGradient></defs>''')
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
-rr(-74, -56, 74, 60, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
-for sx, sy in ((-70, 56), (70, 56), (-70, -52), (70, -52)): screw(sx, sy)
+rr(-74, -44, 74, 60, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
+for sx, sy in ((-70, 56), (70, 56), (-70, -40), (70, -40)): screw(sx, sy)
 # ---- waveform screen: two voices only ----
 rr(-66, 12, 26, 52, 1.6, "#120f0e")
 for c in range(44):
@@ -26,12 +25,6 @@ for c in range(44):
         y = 32 + math.sin(c / 43 * 2 * math.pi * 1.5 + ph) * 15
         yr = 14.5 + round((y - 14.5) / 2.05) * 2.05
         circ(x, yr, 0.6, col, 'filter="url(#glow)"')
-# ---- mode keys (physical, frosted, lit when active) ----
-for k, (lbl, on) in enumerate((("CLASSIC", True), ("ENSEMBLE", False), ("VIBRATO", False))):
-    x = -50.5 + k * 31
-    rr(x - 13.5, -0.5, x + 13.5, 7.5, 1.6, "url(#frostVon)" if on else "url(#frostV)", 'filter="url(#sh)"')
-    circ(x - 9.5, 3.5, 0.9, BRAND_RED if on else "#8a78c9", 'filter="url(#glow)"' if on else "")
-    t(lbl, x + 1.5, 2.4, 2.0, fill="#3a2a70")
 # ---- right column: name + bypass ----
 t("SWIRL", 33, 47, 5.2, "start", **DOT); t("CHORUS  /  SW-1", 33, 42, 1.7, "start", "#555")
 BX, BY = 50, 22
@@ -42,6 +35,6 @@ t("BYPASS", BX, BY - 10, 1.7, fill="#555")
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 for i, (l, c, v, n_) in enumerate((("RATE", "url(#mknob)", 0.12, N("0.05", "", "5")), ("DEPTH", "#e3e3e0", 0.35, N("0", "", "100")),
                                    ("DELAY", "#e3e3e0", 0.3, N("5", "", "30")), ("FEEDBK", "#0d0d0f", 0.0, N("0", "", "50")), ("MIX", "#0d0d0f", 0.5, N("0", "", "100")))):
-    knob(-56 + i * 28, -26, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
+    knob(-56 + i * 28, -14, c, "#111" if c == "#e3e3e0" else "#fff", l, v, n_)
 a("</svg>")
 open("out/swirl_plan.svg", "w").write("\n".join(o))
