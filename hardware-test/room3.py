@@ -38,6 +38,7 @@ for sx, sy in ((-70, 58), (70, 58), (-70, -62), (70, -62)): screw(sx, sy, T)
 TFR = micro(mat("tfrost", (0.62, 0.92, 0.95), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BASE = mat("tbase", (0.75, 0.85, 0.86), rough=0.6, emit=(0.8, 0.95, 1.0), es=0.8)
 WH = mat("whon", (1, 1, 1), emit=(1, 0.98, 0.95), es=5)
+ROOMLED = mat("roomled", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=2.5)   # room plans are LED dots: active lit red, others dark
 GREYINK = mat("greyink", (0.18, 0.18, 0.17), rough=0.6)
 LED_GR = mat("ledgr", (0.05, 0.045, 0.04), emit=(1, 0.93, 0.85), es=0.25)
 text("ROOM", -64, 50, T + 0.01, 6, INK, "Doto.ttf", al="LEFT"); text("CONVOLUTION  /  FX-5", -64, 44.5, T + 0.01, 1.8, INK, al="LEFT")
@@ -52,7 +53,7 @@ def plan(x, y, kind, m, z0, z1):
 SX, SY = -38, 6
 for k, kind in enumerate(("ROOM", "HALL", "PLATE", "FILE")):
     a_ = math.radians(-120 + k * 80); x = SX + math.sin(a_) * 21; y = SY + math.cos(a_) * 21; on = kind == "HALL"
-    plan(x, y, kind, INK if on else GREYINK, T, T + 0.02); text(kind, x, y - 5.5, T + 0.01, 1.6, INK if on else GREYINK)
+    plan(x, y, kind, ROOMLED if on else LED_DIM, T - 0.1, T + 0.25); text(kind, x, y - 5.5, T + 0.01, 1.6, INK if on else GREYINK)
 text("SPACE", SX, SY - 25, T + 0.01, 2.1, INK)
 # IR screen
 prism("disp", rrect(64, 36, 1.6), T - 0.5, T + 0.1, [DISP], 34, 30, chamfer=0.2, cseg=2)
