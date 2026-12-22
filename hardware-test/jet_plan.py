@@ -13,7 +13,9 @@ a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropS
 <radialGradient id="mknob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c4b4f7"/><stop offset=".6" stop-color="#7b5ce0"/><stop offset="1" stop-color="#3f2b8f"/></radialGradient>
 <linearGradient id="frostV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ddfc"/><stop offset="1" stop-color="#c4b3f3"/></linearGradient></defs>''')
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
-rr(-80, -46, 80, 46, 7, "#f3f3f1", 'filter="url(#drop)" stroke="#d6d6d4"')
+a('<defs><linearGradient id="alu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d9d7"/><stop offset=".5" stop-color="#a9a9a7"/><stop offset="1" stop-color="#e2e2e0"/></linearGradient></defs>')
+rr(-82, -48, 82, 48, 8.5, "url(#alu)", 'filter="url(#drop)"')
+rr(-80, -46, 80, 46, 7, "#f3f3f1", 'stroke="#c9c9c7"')
 # ---- PULSE-style perforated graphite grille, LEDs behind the holes: L (white) and R (red) sweeps ----
 rr(-72, 8, 72, 38, 1.2, "#2a2b2e")
 for c in range(56):
@@ -27,7 +29,11 @@ for c in range(56):
 t("L", -74.5, 30, 1.6, fill="#555"); t("R", -74.5, 14, 1.6, fill=BRAND_RED)
 # ---- name + readout (as PULSE) ----
 t("JET", -72, -2, 6, "start", **DOT); t("FLANGER  /  STEREO  /  JT-1", -72, -8, 1.7, "start", "#555")
-rr(18, -6, 50, 4, 1.4, "#120f0e"); t("2.0 MS", 34, -2.4, 3.4, fill="#fff", **DOT); t("DELAY", 53, -1.6, 1.6, "start", "#555")
+rr(4, -6, 36, 4, 1.4, "#120f0e"); t("2.0 MS", 20, -2.4, 3.4, fill="#fff", **DOT)
+for kx, lbl, on in ((52, "INV", False), (68, "MONO", False)):
+    rr(kx - 6, -6, kx + 6, 4, 1.6, "#d71921" if on else "#5a5b5e", 'filter="url(#sh)" stroke="#1a1a1a" stroke-width=".4"')
+    t(lbl, kx, -10.5, 1.6, fill="#555")
+t("DELAY", 20, -10.5, 1.6, fill="#555")
 # ---- knob row ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 for i, (l, c, v, n_) in enumerate((("RATE", "#e3e3e0", 0.05, N("0.02", "", "5")), ("DEPTH", "#cfcfcc", 0.7, N("0", "", "100")),
