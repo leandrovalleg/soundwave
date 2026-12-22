@@ -102,6 +102,9 @@ namespace launch
 // letter of a shortcut, always upper case: on Linux Ctrl+T arrives as 't' (only Shift makes it 'T')
 static int keyUp (const KeyPress& k) { return (int) CharacterFunctions::toUpperCase ((juce_wchar) k.getKeyCode()); }
 static std::function<bool (const KeyPress&)> appKeys;
+// user shortcuts (Ctrl+K > right-click a command): settings "key<menu id>" = key description, normalised like keyUp
+static String keyText (const KeyPress& k) { return KeyPress (keyUp (k), k.getModifiers().withoutMouseButtons(), 0).getTextDescription(); }
+static String userKey (int id) { return settings().getValue ("key" + String (id)); }
 static std::function<bool (bool)> appKeyState;
 struct ForwardKeys : KeyListener
 {
@@ -5390,8 +5393,10 @@ struct MixerWindow : DocumentWindow
 // Command finder (Ctrl+K): type a few letters, Enter runs it. Every menu command plus the keys-only shortcuts, with their keys
 struct CommandFinder : Component, KeyListener
 {
-    struct Entry { String name, keys; std::function<void()> run; };
+    struct Entry { String name, keys; std::function<void()> run; int id = 0; };
     std::vector<Entry> all, shown; int sel = 0;
+    int assigning = 0;   // menu id waiting for its new key
+    std::function<void (int id, const String& key)> onAssign;
     TextEditor search;
     static constexpr int rowH = 30, w = 620, rows = 12;
     CommandFinder()
@@ -5403,7 +5408,7 @@ struct CommandFinder : Component, KeyListener
         search.onReturnKey = [this] { runSelected(); };
         search.addKeyListener (this);
     }
-    void open (std::vector<Entry> e) { all = std::move (e); search.clear(); filter(); setVisible (true); toFront (true); search.grabKeyboardFocus(); }
+    void open (std::vector<Entry> e) { all = std::move (e); assigning = 0; search.clear(); filter(); setVisible (true); toFront (true); search.grabKeyboardFocus(); }
     void filter()
     {
         shown.clear();
@@ -5424,13 +5429,19 @@ struct CommandFinder : Component, KeyListener
     }
     bool keyPressed (const KeyPress& k, Component*) override
     {
-        const int n = (int) shown.size(), top = jmax (0, sel - rows + 1);
-        ignoreUnused (top);
+        if (assigning != 0)   // the next key becomes the shortcut; Esc removes it; Backspace cancels
+        {
+            const int code = k.getKeyCode();
+            if (code == KeyPress::backspaceKey) { assigning = 0; repaint(); return true; }
+            if (onAssign) onAssign (assigning, k == KeyPress::escapeKey ? String() : keyText (k));
+            ignoreUnused (code); assigning = 0; return true;
+        }
+        const int n = (int) shown.size();
         if (k == KeyPress::downKey) { sel = jmin (n - 1, sel + 1); repaint(); return true; }
         if (k == KeyPress::upKey) { sel = jmax (0, sel - 1); repaint(); return true; }
         return false;
     }
-    Rectangle<int> box() const { return Rectangle<int> (w, 70 + rows * rowH).withCentre ({ getWidth() / 2, 0 }).withY (90); }
+    Rectangle<int> box() const { return Rectangle<int> (w, 92 + rows * rowH).withCentre ({ getWidth() / 2, 0 }).withY (90); }
     int first() const { return jmax (0, sel - rows + 1); }
     void resized() override { search.setBounds (box().reduced (16).removeFromTop (38)); }
     void paint (Graphics& g) override
@@ -5450,12 +5461,20 @@ struct CommandFinder : Component, KeyListener
             g.drawText (e.keys, r.reduced (12, 0), Justification::centredRight);
         }
         if (shown.empty()) { g.setColour (sw::colour::text2); g.setFont (sw::mono (12.0f)); g.drawText ("Nada con ese nombre", list.removeFromTop (rowH), Justification::centred); }
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
+        g.drawText (assigning != 0 ? String::fromUTF8 ("PULSA LA TECLA NUEVA  ·  ESC = EL DE SIEMPRE  ·  BORRAR = CANCELAR")
+                                   : String::fromUTF8 ("CLIC DERECHO EN UN COMANDO PARA CAMBIAR SU ATAJO"),
+                    box().withTop (box().getBottom() - 22), Justification::centred);
+        if (assigning != 0) { g.setColour (sw::colour::accent); g.drawRoundedRectangle (box().toFloat().reduced (1.5f), 18.0f, 2.0f); }
     }
     void mouseDown (const MouseEvent& e) override
     {
         if (! box().contains (e.getPosition())) { setVisible (false); return; }
         auto list = box().reduced (16).withTrimmedTop (48);
-        if (list.contains (e.getPosition())) { sel = first() + (e.y - list.getY()) / rowH; runSelected(); }
+        if (! list.contains (e.getPosition())) return;
+        sel = first() + (e.y - list.getY()) / rowH;
+        if (e.mods.isPopupMenu()) { if (isPositiveAndBelow (sel, (int) shown.size()) && shown[(size_t) sel].id > 0) assigning = shown[(size_t) sel].id; repaint(); search.grabKeyboardFocus(); }
+        else runSelected();
     }
     void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override
     { sel = jlimit (0, jmax (0, (int) shown.size() - 1), sel + (w.deltaY < 0 ? 1 : -1)); repaint(); }
@@ -5469,6 +5488,19 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         applyTextSize();
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
+        finder.onAssign = [this] (int id, const String& key)
+        {
+            if (key.isEmpty()) settings().removeValue ("key" + String (id));
+            else
+            {
+                for (auto& n : settings().getAllProperties().getAllKeys())   // one key, one command
+                    if (n.startsWith ("key") && settings().getValue (n) == key) settings().removeValue (n);
+                settings().setValue ("key" + String (id), key);
+            }
+            const auto q = finder.search.getText(); const int keep = finder.sel;
+            openFinder(); finder.search.setText (q); finder.sel = keep; finder.repaint();
+            menuItemsChanged();
+        };
         titleTimer.fn = [this]   // "SoundWave - Name *" while unsaved; autosave every ~2 minutes
         {
             updateTitle();
@@ -5560,7 +5592,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             {
                 auto& item = it.getItem();
                 if (item.itemID <= 0 || item.subMenu || ! item.isEnabled || item.itemID == 50) continue;
-                e.push_back ({ names[i] + "  >  " + item.text, item.shortcutKeyDescription, [this, id = item.itemID] { menuItemSelected (id, 0); } });
+                e.push_back ({ names[i] + "  >  " + item.text, item.shortcutKeyDescription, [this, id = item.itemID] { menuItemSelected (id, 0); }, item.itemID });
             }
         }
         auto u = [] (const char* t) { return String::fromUTF8 (t); };
@@ -5582,7 +5614,14 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     PopupMenu getMenuForIndex (int i, const String&) override
     {
         PopupMenu m;
-        auto item = [&] (int id, const String& name, const String& keys) { PopupMenu::Item it (name); it.setID (id); it.shortcutKeyDescription = keys; m.addItem (it); };
+        auto item = [&] (int id, const String& name, const String& keys)
+        {
+            PopupMenu::Item it (name); it.setID (id);
+            auto u = userKey (id).replace (" + ", "+");   // "ctrl + J" -> "Ctrl+J", like the built-in ones
+            for (auto* mod : { "ctrl", "shift", "alt", "command", "cmd" }) u = u.replace (String (mod) + "+", String (mod).substring (0, 1).toUpperCase() + String (mod).substring (1) + "+");
+            it.shortcutKeyDescription = u.isNotEmpty() ? u : keys;
+            m.addItem (it);
+        };
         switch (i)
         {
             case 0: { item (1, "Nuevo proyecto", "Ctrl+N");
@@ -5780,6 +5819,10 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 
     bool keyPressed (const KeyPress& k) override
     {
+        if (! top.editing)   // the user's own shortcuts come first
+            for (auto& name : settings().getAllProperties().getAllKeys())
+                if (name.startsWith ("key") && name.substring (3).containsOnly ("0123456789") && settings().getValue (name) == keyText (k))
+                { menuItemSelected (name.substring (3).getIntValue(), 0); return true; }
         auto& tc = session.edit->getTransport();
         const auto c = k.getModifiers().isCommandDown();
         if (top.editing && (k == KeyPress::returnKey || k == KeyPress::escapeKey)) { menuItemSelected (44, 0); return true; }
