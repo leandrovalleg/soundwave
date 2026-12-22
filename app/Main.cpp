@@ -2775,6 +2775,14 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
     void paint (Graphics& g) override
     {
         paintBackground (g, getLocalBounds());
+        if (mixerOnly)   // names over the strips
+        {
+            auto trs = tracks();
+            g.setColour (sw::colour::text); g.setFont (sw::display (15.0f));
+            for (int c = 0; c < trs.size(); ++c)
+                g.drawText (String (c + 1) + " " + trs[c]->getName().toUpperCase(), Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (8, 6), Justification::centredLeft, true);
+            return;
+        }
         auto trs = tracks();
         auto area = Rectangle<int> (sw::space::m, gridTop(), trs.size() * colW, headerH + NumScenes * slotH).toFloat();
         sw::paintCard (g, area.expanded (4), 16.0f);
@@ -2823,12 +2831,14 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         }
     }
 
-    int neededHeight() const { return gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l + stripH + 160 + sw::space::m; }
+    bool mixerOnly = false;   // MIXER view: the same strips, full height, without clip slots
+    int neededHeight() const { return mixerOnly ? stripH + 200 : gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l + stripH + 160 + sw::space::m; }
     void resized() override
     {
-        auto top = gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l;
+        auto top = mixerOnly ? gridTop() + headerH : gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l;
+        stopAll.setVisible (! mixerOnly);
         // [tracks][scenes][returns][master], returns and master start at the top: they have no clip slots
-        int x = sw::space::m, rx = scenesX() + sceneW + 16;
+        int x = sw::space::m, rx = mixerOnly ? sw::space::m + tracks().size() * colW + 16 : scenesX() + sceneW + 16;
         for (auto* s : strips)
         {
             const int h = jmax (stripH, getHeight() - top - sw::space::m);
@@ -2847,6 +2857,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
 
     void mouseDown (const MouseEvent& e) override
     {
+        if (mixerOnly) return;
         auto trs = tracks();
         for (int r = 0; r < NumScenes; ++r)
             if (sceneBounds (r).contains (e.getPosition())) { launch::scene (*session.edit, r); return; }
@@ -3521,7 +3532,7 @@ struct DotButton : TextButton, Timer
     static constexpr int animSteps = 16;
     void timerCallback() override { if (++animStep > animSteps) { animStep = -1; stopTimer(); } repaint(); }
 
-    enum Glyph { none, play, stop, rec, loop, browser, panel, timeline, grid, plus, gear, exportUp, chevron, metro, power, window, arrowL, arrowR, dup, cross };
+    enum Glyph { none, play, stop, rec, loop, browser, panel, timeline, grid, plus, gear, exportUp, chevron, metro, power, window, arrowL, arrowR, dup, cross, mixer };
     enum class OnStyle { grey, redSoft, redSolid };
     int beatLight = 0;   // metro: 0 idle, 1 first beat of the bar, 2 other beats
     OnStyle onStyle = OnStyle::grey;
@@ -3540,6 +3551,7 @@ struct DotButton : TextButton, Timer
             case panel    : return "11111111.....11.....11111111122222112222211111111";
             case timeline : return "1111............33333.......111..............2222";
             case grid     : return "111.333111.333111.333.......222.111222.111222.111";
+            case mixer    : return ".1.2.3.1112.3..1.2.3..1.2333.12223..1.2.3..1.2.3.";
             case plus     : return "...1......1......1...1113111...1......1......1...";
             case gear     : return "2..1..2.11111..1...1.11.3.11.1...1..11111.2..1..2";
             case exportUp : return "...3.....333...3.3.3....3......1...1.....11111111";
@@ -4365,7 +4377,7 @@ struct TopBar : Component, Timer
 {
     TopBar (Session& s) : session (s)
     {
-        for (auto* b : std::initializer_list<Component*> { &browser, &panel, &timeline, &grid, &tap, &bpm, &sig, &metro, &quant,
+        for (auto* b : std::initializer_list<Component*> { &browser, &panel, &timeline, &grid, &mixer, &tap, &bpm, &sig, &metro, &quant,
                                                           &play, &stop, &rec, &loop, &loopLen, &key, &scale, &addTrack, &exportBtn, &settingsBtn })
             addAndMakeVisible (b);
         for (auto* b : { &browser, &panel, &metro, &loop }) b->setClickingTogglesState (true);
@@ -4531,7 +4543,7 @@ struct TopBar : Component, Timer
     // "|" is a divider, "pos" / "loopInfo" / "cpu" are painted read-outs.
     static StringArray defaultRow (int row)
     {
-        return row == 1 ? StringArray { "browser", "panel", "timeline", "grid", "track", "export", "settings" }
+        return row == 1 ? StringArray { "browser", "panel", "timeline", "grid", "mixer", "track", "export", "settings" }
                         : StringArray { "tap", "bpm", "sig", "metro", "quant", "|", "play", "stop", "rec", "pos", "|",
                                         "loop", "loopLen", "loopInfo", "~", "key", "scale", "cpu" };
     }
@@ -4542,14 +4554,14 @@ struct TopBar : Component, Timer
 
     Component* itemComponent (const String& id)
     {
-        static const char* ids[] { "browser", "panel", "timeline", "grid", "track", "export", "settings", "tap", "bpm", "sig", "metro", "quant", "play", "stop", "rec", "loop", "loopLen", "key", "scale" };
-        Component* comps[] { &browser, &panel, &timeline, &grid, &addTrack, &exportBtn, &settingsBtn, &tap, &bpm, &sig, &metro, &quant, &play, &stop, &rec, &loop, &loopLen, &key, &scale };
+        static const char* ids[] { "browser", "panel", "timeline", "grid", "mixer", "track", "export", "settings", "tap", "bpm", "sig", "metro", "quant", "play", "stop", "rec", "loop", "loopLen", "key", "scale" };
+        Component* comps[] { &browser, &panel, &timeline, &grid, &mixer, &addTrack, &exportBtn, &settingsBtn, &tap, &bpm, &sig, &metro, &quant, &play, &stop, &rec, &loop, &loopLen, &key, &scale };
         for (int i = 0; i < (int) std::size (ids); ++i) if (id == ids[i]) return comps[i];
         return nullptr;
     }
     static int itemWidth (const String& id)
     {
-        static const std::map<String, int> w { { "browser", 82 }, { "panel", 66 }, { "timeline", 82 }, { "grid", 60 }, { "track", 74 }, { "export", 74 },
+        static const std::map<String, int> w { { "browser", 82 }, { "panel", 66 }, { "timeline", 82 }, { "grid", 60 }, { "mixer", 70 }, { "track", 74 }, { "export", 74 },
             { "settings", 88 }, { "tap", 42 }, { "bpm", 90 }, { "sig", 66 }, { "metro", 86 }, { "quant", 74 }, { "play", 62 }, { "stop", 62 }, { "rec", 58 },
             { "pos", 84 }, { "loop", 64 }, { "loopLen", 84 }, { "loopInfo", 40 }, { "key", 72 }, { "scale", 96 }, { "cpu", 46 }, { "|", 8 }, { "~", 24 } };
         auto it = w.find (id); return it != w.end() ? it->second : 40;
@@ -4655,6 +4667,7 @@ struct TopBar : Component, Timer
     Session& session;
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
               timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "GRID", DotButton::grid, "Vista GRID (Tab)" },
+              mixer { "MIXER", DotButton::mixer, "Vista MIXER (Ctrl+Alt+M)" },
               metro { "CLICK", DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
               play { "PLAY", DotButton::play, "Play / pausa (Espacio)" },
               stop { "STOP", DotButton::stop, "Stop (dos veces: volver al inicio)" },
@@ -5074,6 +5087,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         setupTour();
         top.timeline.onClick = [this] { showGrid (false); };
         top.grid.onClick = [this] { showGrid (true); };
+        top.mixer.onClick = [this] { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); };
         top.browser.onClick = [this] { browser.setVisible (top.browser.getToggleState()); resized(); };
         top.panel.onClick = [this] { detail.setVisible (top.panel.getToggleState()); resized(); };
         session.onChange = [this] { grid.rebuild(); timeline.rebuildIO(); detail.refresh(); };
@@ -5140,7 +5154,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     { PopupMenu::Item it (String::fromUTF8 ("Teclado del ordenador como piano")); it.setID (35); it.shortcutKeyDescription = "M"; it.setTicked (kbdMidi); m.addItem (it); m.addSeparator(); }
                     item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
-            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab");
+            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
                     item (44, top.editing ? "Terminar de personalizar" : "Personalizar barra", "");
                     item (45, "Restablecer barra", ""); m.addSeparator();
@@ -5212,6 +5226,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 40: top.browser.triggerClick(); break;
             case 41: top.panel.triggerClick(); break;
             case 42: showGrid (! gridView.isVisible()); break;
+            case 48: showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); break;
             case 43: timeline.ioToggle.triggerClick(); break;
             case 44: top.setEditing (! top.editing); break;
             case 45: top.resetLayout(); break;
@@ -5302,11 +5317,14 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         if (t) session.addMidiClip (*t, session.edit->tempoSequence.toBarsAndBeats (session.edit->getTransport().getPosition()).bars);
     }
 
-    void showGrid (bool g)
+    void showGrid (bool g) { showView (g ? 1 : 0); }
+    void showView (int v)   // 0 TIMELINE, 1 GRID, 2 MIXER (GRID's strips on their own)
     {
-        gridView.setVisible (g); timeline.setVisible (! g);
-        top.grid.setToggleState (g, dontSendNotification); top.timeline.setToggleState (! g, dontSendNotification);
-        if (g) grid.rebuild();
+        gridView.setVisible (v > 0); timeline.setVisible (v == 0);
+        top.timeline.setToggleState (v == 0, dontSendNotification);
+        top.grid.setToggleState (v == 1, dontSendNotification); top.mixer.setToggleState (v == 2, dontSendNotification);
+        grid.mixerOnly = v == 2;
+        if (v > 0) { grid.rebuild(); resized(); }
         grabKeyboardFocus();
     }
 
@@ -5315,7 +5333,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         auto& tc = session.edit->getTransport();
         const auto c = k.getModifiers().isCommandDown();
         if (top.editing && (k == KeyPress::returnKey || k == KeyPress::escapeKey)) { menuItemSelected (44, 0); return true; }
-        if (k == KeyPress::tabKey)   { showGrid (! gridView.isVisible()); return true; }
+        if (k == KeyPress::tabKey)   { showView (grid.mixerOnly || gridView.isVisible() ? 0 : 1); return true; }
+        if (k == KeyPress ('m', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)) { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); return true; }
         if (k == KeyPress::spaceKey) { tc.isPlaying() ? tc.stop (false, false) : tc.play (false); return true; }
         if (k.getTextCharacter() == 'r' && ! c) { top.rec.triggerClick(); return true; }
         if (c && k.getKeyCode() == 'T') { session.addTrack (k.getModifiers().isShiftDown()); return true; }
