@@ -1,6 +1,6 @@
-# TUNE plan (pitch correction, utility green) in PULSE language: dot-matrix pitch graph (white = input pitch,
+# TUNE plan (pitch correction, red anodized aluminium accent, no other accent colour) in PULSE language: dot-matrix pitch graph (white = input pitch,
 # red = corrected, dim rows = scale notes), KEY as a one-octave piano of square keys, SCALE 8-detent selector,
-# VOICE keys, green metal SPEED knob, AMOUNT, MIX, frosted BYPASS. Real params from plugins/Tune.cpp. mm.
+# VOICE keys, red anodized metal SPEED knob, AMOUNT, MIX, frosted BYPASS. Real params from plugins/Tune.cpp. mm.
 import math
 SRCP = open("wall_plan.py").read()
 exec(SRCP[:SRCP.index("a(f'<svg")])
@@ -10,9 +10,10 @@ a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W*S}" height="{H*S}" viewBox
 a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1" dy="2.5" stdDeviation="1.6" flood-opacity=".4"/></filter>
 <filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-opacity=".25"/></filter>
 <filter id="glow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<radialGradient id="mknob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c9ecb8"/><stop offset=".6" stop-color="#6cc04a"/><stop offset="1" stop-color="#346e20"/></radialGradient>
-<linearGradient id="frostG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3f5da"/><stop offset="1" stop-color="#bfe6ad"/></linearGradient>
-<linearGradient id="alu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d9d7"/><stop offset=".5" stop-color="#a9a9a7"/><stop offset="1" stop-color="#e2e2e0"/></linearGradient></defs>''')
+<radialGradient id="mknob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ff9a8c"/><stop offset=".55" stop-color="#c8121b"/><stop offset="1" stop-color="#5e0609"/></radialGradient>
+<linearGradient id="frostG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1efee"/><stop offset="1" stop-color="#d9d6d5"/></linearGradient>
+<linearGradient id="alu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d9d7"/><stop offset=".5" stop-color="#a9a9a7"/><stop offset="1" stop-color="#e2e2e0"/></linearGradient>
+<linearGradient id="ralu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a5e"/><stop offset=".45" stop-color="#c8121b"/><stop offset=".7" stop-color="#e8443c"/><stop offset="1" stop-color="#8a0a10"/></linearGradient></defs>''')
 a(f'<rect width="{W*S}" height="{H*S}" fill="#e6e6e4"/>')
 rr(-104, -60, 104, 58, 8.5, "url(#alu)", 'filter="url(#drop)"')
 rr(-102, -58, 102, 56, 7, "#f3f3f1", 'stroke="#c9c9c7"')
@@ -44,7 +45,7 @@ t("OUT", GX0 + C * P - 3, GY0 - 4, 1.5, fill="#555"); circ(GX0 + C * P - 7.5, GY
 # ---- pod 1: KEY as one octave of square keys (LED = note in scale) ----
 pod(-92, -52, -12, 6)
 names = "C D E F G A B".split()
-for i, n in enumerate(names): key(-85 + i * 10.8, -34, n, "#d71921" if n == "C" else "#d9d9d6", led=True)
+for i, n in enumerate(names): key(-85 + i * 10.8, -34, n, "url(#ralu)" if n == "C" else "#d9d9d6", led=True)
 for i, n in ((0, "C#"), (1, "D#"), (3, "F#"), (4, "G#"), (5, "A#")): key(-85 + (i + 0.5) * 10.8, -13, n, "#5a5b5e", led=False)
 t("KEY", -52, -49, 1.8)
 # ---- pod 2: SCALE selector (8 detents) + VOICE keys ----
@@ -57,7 +58,7 @@ for k, lbl in enumerate(("CHROM", "MAJOR", "MINOR", "H.MIN", "PENT+", "PENT-", "
 circ(SX, SY, 5.6, "#0d0d0f", 'filter="url(#sh)"')
 tt = math.radians(-100); line(SX + math.sin(tt) * 1.4, SY + math.cos(tt) * 1.4, SX + math.sin(tt) * 4.3, SY + math.cos(tt) * 4.3, "#fff", 0.9)
 t("SCALE", SX, SY - 17, 2.0)
-for i, v in enumerate(("LOW", "MID", "HIGH")): key(3 + i * 14, -38, v, "#d71921" if v == "MID" else "#5a5b5e")
+for i, v in enumerate(("LOW", "MID", "HIGH")): key(3 + i * 14, -38, v, "url(#ralu)" if v == "MID" else "#5a5b5e")
 t("VOICE", 17, -49, 1.8)
 # ---- pod 3: SPEED (green metal), AMOUNT, MIX, BYPASS ----
 pod(46, -52, 92, 6)
@@ -66,7 +67,7 @@ knob(81, -5, "#e3e3e0", "#111", "AMOUNT", 1.0, N("0", "", "100"))
 knob(58, -34, "#0d0d0f", "#fff", "MIX", 1.0, N("0", "", "100"))
 BX, BY = 81, -32
 circ(BX, BY, 6.5, "url(#frostG)", 'filter="url(#sh)"')
-for k in range(7): u = k / 6; circ(BX - 3.4 + u * 6.8, BY + (0 if u > 0.4 else (0.4 - u) * 5), 0.36, "#fff", 'filter="url(#glow)"')
+for k in range(7): u = k / 6; circ(BX - 3.4 + u * 6.8, BY + (0 if u > 0.4 else (0.4 - u) * 5), 0.36, BRAND_RED, 'filter="url(#glow)"')
 t("BYPASS", BX, BY - 10.5, 1.6, fill="#555")
 a("</svg>")
 open("out/tune_plan.svg", "w").write("\n".join(o))
