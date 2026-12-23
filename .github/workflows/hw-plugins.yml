@@ -6,6 +6,8 @@ on:
     paths: ["hardware-test/HW/**", "hardware-test/out/*_hw*", "plugins/**", ".github/workflows/hw-plugins.yml"]
   workflow_dispatch:
 
+concurrency: { group: hw-${{ github.ref }}, cancel-in-progress: true }   # a newer push supersedes the running build
+
 jobs:
   windows:
     runs-on: windows-latest
