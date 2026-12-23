@@ -26,14 +26,15 @@ for _cx, _cy, _w, _h in PODS_:
         _m = _pd.modifiers.new(_c.name, "BOOLEAN"); _m.operand_type = "COLLECTION"; _m.collection = _c; _m.solver = "EXACT"
 '''
 name = sys.argv[1]; smp = sys.argv[2] if len(sys.argv) > 2 else "16"; pct = sys.argv[3] if len(sys.argv) > 3 else "40"
-FINAL = len(sys.argv) > 4 and sys.argv[4] == "final"   # python pods.py NAME 48 100 final -> front + hero finals with pods, in place
+FINAL = len(sys.argv) > 4 and sys.argv[4] in ("final", "hw")
+VIEWS = ("hw",) if len(sys.argv) > 4 and sys.argv[4] == "hw" else ("front", "hero")   # hw: UI layer + JSON for the HW builds   # python pods.py NAME 48 100 final -> front + hero finals with pods, in place
 src = open(name + ".py").read()
 for mark in ("REST = SRC", "finish(", "# ================= studio"):
     i = src.find("\n" + mark)
     if i >= 0: break
 src = src[:i] + "\nPODS_ = " + repr(PODS[name]) + CODE + src[i:]
 open("_pods_tmp.py", "w").write(src)
-for view in (("front", "hero") if FINAL else ("front",)):
+for view in (VIEWS if FINAL else ("front",)):
     subprocess.run([".venv/bin/python", "-c", f"import sys;sys.argv=['x','--','alu','{view}','{smp}','{pct}'];__file__='{name}.py';exec(open('_pods_tmp.py').read())"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 if not FINAL:
     os.replace(f"out/{name}_alu_front.png", f"out/pods/{name}.png")
