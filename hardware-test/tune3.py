@@ -55,10 +55,10 @@ text("SCALE", SX, 25.5, TOPZ + 0.01, 1.8, INK)
 pod(48, 23, 90, 53)
 knob(60, 41, BLK, IW, "", 135); numbers(60, 41, N("0", "", "100"))
 text("MIX", 60, 26.5, TOPZ + 0.01, 1.8, INK)
-pod(-90, -17, -32, 19)
+pod(-90, -15, -32, 19)
 knob(-61, 3, SILV, INK, "SPEED", -122, metal=True); numbers(-61, 3, N("0", "200", "400"))
 TEXTS[-1 - 3].location.y -= 3.8 * U
-pod(32, -17, 90, 19)
+pod(32, -15, 90, 19)
 knob(61, 3, LGT, INK, "AMOUNT", 135); numbers(61, 3, N("0", "", "100"))
 TEXTS[-1 - 2].location.y -= 3.8 * U
 # ---- BYPASS: frosted clear round, red dot icon backlit ----
@@ -98,26 +98,26 @@ for c_ in (-100, -50, 0, 50, 100):
     text(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * 22.4, MY + math.cos(th) * 22.4, TOPZ + 0.01, 1.5, INK)
 # ---- three-octave piano, hyper-real: glossy translucent naturals with rounded fronts lit softly from below,
 # glossy black sharps with bevelled tops, keys running under a matte red alu back rail ----
-pod(-90, -55, 90, -23)
-KW, KH, KX0, KY0 = 7.6, 24, -79.8, -53.5
-cutter(rrect(3 * 7 * KW + 0.8, KH + 0.8, 1.2), 0, KY0 + KH / 2)
+pod(-90, -56, 90, -19)                      # 22 naturals (C..C) leave the same 6.4 mm margin on all four sides
+KW, KH, KX0, KY0 = 7.6, 23.1, -83.6, -49.6
+NK = 22
+cutter(rrect(NK * KW + 0.8, KH + 0.8, 1.2), 0, KY0 + KH / 2)
 FKEY = micro(mat("fkey", (0.93, 0.92, 0.90), rough=0.12, coat=1.0, coat_r=0.04, trans=0.55, ior=1.49), 900, 0.05, 0.02)
-FKEYR = micro(mat("fkeyr", (0.95, 0.30, 0.26), rough=0.12, coat=1.0, coat_r=0.04, trans=0.55, ior=1.49), 900, 0.05, 0.02)
+FKEYD = micro(mat("fkeyd", (0.30, 0.295, 0.29), rough=0.14, coat=1.0, coat_r=0.05, trans=0.25, ior=1.49), 900, 0.05, 0.02)   # pressed = just darker
 LITW = mat("litw", (0.9, 0.9, 0.9), emit=(1, 0.96, 0.92), es=0.9)
-LITR = mat("litr", (0.5, 0, 0), emit=(1, 0.03, 0.02), es=2.2)
 EBONY = micro(mat("ebony", (0.012, 0.012, 0.014), rough=0.18, coat=1.0, coat_r=0.03), 900, 0.05, 0.02)
-prism("keybed", rrect(3 * 7 * KW + 0.6, KH + 0.6, 1.0), T - 3.0, T - 2.8, [GASKET], 0, KY0 + KH / 2)
+prism("keybed", rrect(NK * KW + 0.6, KH + 0.6, 1.0), T - 3.0, T - 2.8, [GASKET], 0, KY0 + KH / 2)
+NAT = "C D E F G A B".split()
+for k in range(NK):
+    x = KX0 + (k + 0.5) * KW
+    down = NAT[k % 7] == "C" and k < 21          # the selected KEY (C) sits pressed: darker and 0.8 mm lower
+    if not down: prism("klit", rrect(KW - 1.6, KH - 3, 0.8), T - 2.75, T - 2.6, [LITW], x, KY0 + KH / 2 - 1)
+    prism("nkey", rrect(KW - 0.7, KH, 0.6), T - 2.4, T + 1.2 - (0.8 if down else 0), [FKEYD if down else FKEY], x, KY0 + KH / 2, chamfer=0.9, cseg=6)
 for o_ in range(3):
-    for i, n in enumerate("C D E F G A B".split()):
-        x = KX0 + (o_ * 7 + i + 0.5) * KW
-        root = n == "C"
-        prism("klit", rrect(KW - 1.6, KH - 3, 0.8), T - 2.75, T - 2.6, [LITR if root else LITW], x, KY0 + KH / 2 - 1)
-        prism("nkey", rrect(KW - 0.7, KH, 0.6), T - 2.4, T + 1.2, [FKEYR if root else FKEY], x, KY0 + KH / 2, chamfer=0.9, cseg=6)
     for i in (0, 1, 3, 4, 5):
         x = KX0 + (o_ * 7 + i + 1) * KW
         prism("skey", rrect(4.4, 14.5, 0.5), T - 1.0, T + 3.6, [EBONY], x, KY0 + KH - 7.25 - 1.2, chamfer=1.1, cseg=6)
-prism("rail", rrect(3 * 7 * KW + 3.0, 4.2, 1.2, 12), T - 0.5, T + 4.6, [FRAME], 0, KY0 + KH - 1.0, chamfer=0.7, cseg=4)
-text("KEY", -86, -39,  TOPZ + 0.01, 1.6, INK)
+prism("rail", rrect(NK * KW + 3.0, 4.2, 1.2, 12), T - 0.5, T + 4.6, [FRAME], 0, KY0 + KH - 1.0, chamfer=0.7, cseg=4)
 # ---- cut glass / pods / gasket through every opening ----
 gb = glass.modifiers.new("cuts", "BOOLEAN"); gb.operand_type = "COLLECTION"; gb.collection = CUT; gb.solver = "EXACT"
 glass.modifiers.move(len(glass.modifiers) - 1, 0)
