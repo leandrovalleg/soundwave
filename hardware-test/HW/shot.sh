@@ -8,8 +8,8 @@ W=$(xdotool search --name "SW ${N} HW" | head -1); xdotool windowmove $W 0 0; sl
 eval $(xdotool getwindowgeometry --shell $W)
 J=../out/$(echo $N | tr A-Z a-z)3_hw.json
 for c in "$@"; do
-  read x y < <(python3 -c "import json;J=json.load(open('$J'));x,y=map(float,'$c'.split(','));w,h=J['w']*4,J['h']*4;print(round((x-J['cx'])*4+w/2), round((J['cy']-y)*4+h/2))")
-  xdotool mousemove $((X+x)) $((Y+HEIGHT-$(python3 -c "import json;J=json.load(open('$J'));print(round(J['h']*4))")+y)); xdotool click 1; sleep 0.5
+  read x y < <(python3 -c "import json;J=json.load(open('$J'));x,y=map(float,'$c'.split(','));K=J['pxmm'];w,h=J['w']*K,J['h']*K;print(round((x-J['cx'])*K+w/2), round((J['cy']-y)*K+h/2))")
+  xdotool mousemove $((X+x)) $((Y+HEIGHT-$(python3 -c "import json;J=json.load(open('$J'));print(round(J['h']*J['pxmm']))")+y)); xdotool click 1; sleep 0.5
 done
 sleep 1; import -window root -crop ${WIDTH}x${HEIGHT}+${X}+${Y} /tmp/claude-0/s/580681926919/scratchpad/${N}_ui.png
 kill $APP $XV
