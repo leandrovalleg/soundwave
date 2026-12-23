@@ -39,7 +39,8 @@ a('<defs><radialGradient id="lit_w" cx=".5" cy=".5" r=".7"><stop offset="0" stop
   '<linearGradient id="frost_off" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b8b6" stop-opacity=".75"/><stop offset="1" stop-color="#c98a88" stop-opacity=".75"/></linearGradient>'
   '<radialGradient id="dome" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".06"/><stop offset="1" stop-color="#ffffff" stop-opacity=".18"/></radialGradient></defs>')
 # ---- top strip: name, VOICE, SCALE, MIX, BYPASS ----
-t("TUNE", -92, 43, 6, "start", **DOT); t("PITCH CORRECTION  /  TN-1", -92, 37.5, 1.7, "start", "#555")
+t("TUNE", -92, 46, 6, "start", **DOT); t("PITCH CORRECTION  /  TN-1", -92, 40.5, 1.7, "start", "#555")
+rr(-92, 23, -54, 33, 1.4, "#120f0e"); t("C MAJOR", -73, 26.4, 3.2, fill="#fff", **DOT)
 pod(-44, 22, -4, 52)
 for i, v in enumerate(("LOW", "MID", "HIGH")): key(-36 + i * 12, 40, v, "#f1f1ef" if v == "MID" else "#3a3b3e")
 t("VOICE", -24, 25.5, 1.8)
@@ -58,31 +59,49 @@ BX, BY = 79, 39
 circ(BX, BY, 6.5, "url(#frostW)", 'filter="url(#sh)"')
 for k in range(7): u = k / 6; circ(BX - 3.4 + u * 6.8, BY + (0 if u > 0.4 else (0.4 - u) * 5), 0.36, BRAND_RED, 'filter="url(#glow)"')
 t("BYPASS", BX, 25.5, 1.6, fill="#555")
-# ---- centre: round cents meter (dot ring) under a translucent dome, SPEED left, AMOUNT right ----
+# ---- centre: round dot-matrix meter (PULSE grille) in an alu bezel: cents ring + note letter in lit dots ----
 MX, MY, MR = 0, -1, 17
-circ(MX, MY, MR + 2.2, "#7e0a10")
-circ(MX, MY, MR + 1.4, "#141416")
+circ(MX, MY, MR + 2.6, "url(#alu)", 'filter="url(#sh)"')
+circ(MX, MY, MR + 1.2, "#2a2b2e")
+FONT = {"C": [" ### ", "#   #", "#    ", "#    ", "#    ", "#   #", " ### "]}
+P_ = 1.85
+for c in range(-8, 9):
+    for r in range(-8, 9):
+        x, y = c * P_, r * P_
+        if math.hypot(x, y) > 11.6: continue
+        col, f = "#111214", ""
+        gc, gr = c + 2, 3 - r
+        if 0 <= gc < 5 and 0 <= gr < 7 and FONT["C"][gr][gc] == "#": col, f = "#fff", 'filter="url(#glow)"'
+        circ(MX + x, MY + y + 0.6, 0.62, col, f)
 for i in range(41):
     c_ = -100 + i * 5; th = math.radians(-135 + 270 * i / 40)
     on = 0 <= c_ <= 15
-    col = BRAND_RED if on else ("#fff" if c_ == 0 else "#56565a")
-    circ(MX + math.sin(th) * (MR - 2.2), MY + math.cos(th) * (MR - 2.2), 0.85, col, 'filter="url(#glow)"' if on else "")
-    if c_ % 50 == 0: t(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * (MR + 4.2), MY + math.cos(th) * (MR + 4.2) - 0.6, 1.5, fill="#fff")
-t("C", MX, MY - 4.6, 13, fill="#fff", **DOT)
-t("CENTS", MX, MY - 12, 1.4, fill="#8a8a8d")
-circ(MX, MY, MR + 1.4, "url(#dome)", 'stroke="#ffffff55" stroke-width=".4"')          # translucent acrylic dome
-a(f'<path d="M{X(MX - 11):.1f},{Y(MY + 6):.1f} Q{X(MX - 6):.1f},{Y(MY + 13):.1f} {X(MX + 4):.1f},{Y(MY + 12.5):.1f}" stroke="#fff" stroke-opacity=".18" stroke-width="6" fill="none" stroke-linecap="round"/>')
+    col = BRAND_RED if on else ("#fff" if c_ == 0 else "#111214")
+    circ(MX + math.sin(th) * 14.6, MY + math.cos(th) * 14.6, 0.72, col, 'filter="url(#glow)"' if on or c_ == 0 else "")
+for c_ in (-100, -50, 0, 50, 100):
+    th = math.radians(-135 + 270 * (c_ + 100) / 200)
+    t(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * (MR + 5.4), MY + math.cos(th) * (MR + 5.4) - 0.6, 1.5, fill="#fff")
+t("CENTS", MX, MY - 14.6, 1.3, fill="#8a8a8d")
+circ(MX, MY, MR + 1.2, "url(#dome)", 'stroke="#ffffff40" stroke-width=".3"')          # clear acrylic window over the grille
 pod(-90, -18, -32, 18)
 knob(-61, 2, "url(#chrome)", "#111", "SPEED", 0.05, N("0", "200", "400"))
 pod(32, -18, 90, 18)
 knob(61, 2, "#f1f1ef", "#111", "AMOUNT", 1.0, N("0", "", "100"))
-# ---- bottom: translucent KEY keyboard (scale notes lit, root red) + KEY/SCALE readout ----
-pod(-90, -54, 90, -24)
-t("KEY", -72, -41, 1.8)
+# ---- bottom: two-octave piano, translucent naturals lit from below (scale = white, root = red), graphite sharps ----
+pod(-90, -56, 90, -24)
+KW, KH, KX0, KY0 = 10.2, 26, -71.4, -53.5
 nat = "C D E F G A B".split()
-for i, n in enumerate(nat): tkey(-36 + i * 12, -44.5, n, "root" if n == "C" else "on")
-for i, n in ((0, "C#"), (1, "D#"), (3, "F#"), (4, "G#"), (5, "A#")): tkey(-30 + i * 12, -31, "", "off")
-rr(52, -45, 84, -35, 1.4, "#120f0e"); t("C MAJOR", 68, -41.6, 3.2, fill="#fff", **DOT)
+for o_ in range(2):
+    for i, n in enumerate(nat):
+        x = KX0 + (o_ * 7 + i) * KW
+        g = "url(#lit_r)" if n == "C" else "url(#lit_w)"
+        rr(x + 0.25, KY0, x + KW - 0.25, KY0 + KH, 1.2, g, 'filter="url(#sh)" stroke="#ffffff88" stroke-width=".3"')
+        if n == "C": rr(x + 0.25, KY0, x + KW - 0.25, KY0 + KH, 1.2, "none", 'stroke="#ff3b30" stroke-width="1.2" opacity=".55" filter="url(#glow)"')
+        t(n, x + KW / 2, KY0 + 2.2, 1.6, fill="#d71921" if n != "C" else "#fff")
+    for i in (0, 1, 3, 4, 5):
+        x = KX0 + (o_ * 7 + i + 1) * KW
+        rr(x - 3.2, KY0 + KH - 15, x + 3.2, KY0 + KH, 1.0, "#2c2d30", 'filter="url(#sh)" stroke="#111" stroke-width=".3"')
+t("KEY", -82, -40, 1.8)
 a("</svg>")
 o = [l.replace('fill="#111"', 'fill="#fff"').replace('fill="#555"', 'fill="#ffd6d2"').replace('stroke="#222"', 'stroke="#fff"') for l in o]   # ink on red
 open("out/tune_plan.svg", "w").write("\n".join(o))
