@@ -361,8 +361,7 @@ if SHOT.startswith("hw"):     # hw = UI background; hw_down = every key pressed;
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.type = "ORTHO"; cam.data.ortho_scale = max(wm, hm) * U
     cc.mute = True; cam.location = (cxm * U, cym * U, 0.6); cam.rotation_euler = (0, 0, 0); cam.data.dof.use_dof = False
-    mx, my = 0.16 * (x1 - x0), 0.16 * (y1 - y0)            # framed like the product shots: white studio floor + full soft shadow
-    x0, x1, y0, y1 = x0 - mx, x1 + mx, y0 - my * 1.15, y1 + my * 0.85
+    x0, x1, y0, y1 = x0 + 2.4, x1 - 2.4, y0 + 2.4, y1 - 2.4    # framed tight to the body (0.6 mm): the floor shows only at the rounded corners
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.ortho_scale = max(wm, hm) * U; cam.location = (cxm * U, cym * U, 0.6)
     PXMM = 2 * min(4.0, 1000 / wm, 760 / hm)               # 1x editor fits ~1000 x 760, image at 2x
