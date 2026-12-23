@@ -26,6 +26,10 @@ function(hw_plugin NAME CODE SCRIPT)   # extra args (IS_SYNTH ...) go to juce_ad
   target_compile_definitions(${NAME}HW PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
   target_link_libraries(${NAME}HW PRIVATE SWFonts ${NAME}Data juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags)
+  juce_add_console_app(${NAME}HWTest)   # headless screen test (hwtest.cpp)
+  target_sources(${NAME}HWTest PRIVATE hwtest.cpp)
+  target_link_libraries(${NAME}HWTest PRIVATE ${NAME}HW juce::juce_audio_utils)
+  set_target_properties(${NAME}HWTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endfunction()
 
 hw_plugin(Prism   PrHW prism3)
