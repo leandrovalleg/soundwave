@@ -361,9 +361,11 @@ if SHOT == "hw":
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.type = "ORTHO"; cam.data.ortho_scale = max(wm, hm) * U
     cc.mute = True; cam.location = (cxm * U, cym * U, 0.6); cam.rotation_euler = (0, 0, 0); cam.data.dof.use_dof = False
-    x0, x1, y0, y1 = x0 - 9, x1 + 9, y0 - 12, y1 + 6      # room for the contact shadow on the studio floor
+    mx, my = 0.16 * (x1 - x0), 0.16 * (y1 - y0)            # framed like the product shots: white studio floor + full soft shadow
+    x0, x1, y0, y1 = x0 - mx, x1 + mx, y0 - my * 1.15, y1 + my * 0.85
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.ortho_scale = max(wm, hm) * U; cam.location = (cxm * U, cym * U, 0.6)
+    PXMM = 2 * min(4.0, 1000 / wm, 760 / hm)               # 1x editor fits ~1000 x 760, image at 2x
     r.resolution_x, r.resolution_y = int(round(wm * PXMM)), int(round(hm * PXMM))
     def mname(o): return o.data.materials[0].name if getattr(o.data, "materials", None) and len(o.data.materials) else ""
     texts = [o for o in scn.objects if o.type == "FONT"]
