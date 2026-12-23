@@ -338,6 +338,22 @@ struct LookAndFeel : juce::LookAndFeel_V4
         g.setColour(colour::line); g.drawRoundedRectangle(r, 12.0f, 1.0f);
     }
     int getPopupMenuBorderSize() override { return 6; }
+    // no native drop shadow: on Windows it's a square box that pokes out behind the round corners
+    int getMenuWindowFlags() override { return 0; }
+    // drop-down lists open just below their box, never on top of it (the box would peek out behind the round corners)
+    juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox& box, juce::Label& l) override
+    {
+        auto o = juce::LookAndFeel_V4::getOptionsForComboBoxPopupMenu(box, l);
+        auto b = box.getScreenBounds();
+        return o.withTargetScreenArea(b.withY(b.getBottom() + 4).withHeight(1));
+    }
+    // scroll arrows of long menus: just a chevron (the default fills a square box over the round corners)
+    void drawPopupMenuUpDownArrow(juce::Graphics& g, int w, int h, bool up) override
+    {
+        const float cx = w * 0.5f, cy = h * 0.5f;
+        juce::Path p; p.startNewSubPath(cx - 4, cy + (up ? 2 : -2)); p.lineTo(cx, cy + (up ? -2 : 2)); p.lineTo(cx + 4, cy + (up ? 2 : -2));
+        g.setColour(colour::text2); g.strokePath(p, juce::PathStrokeType(1.5f));
+    }
     juce::Font getPopupMenuFont() override { return mono(13.0f); }
     void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area, bool sep, bool active, bool hi, bool ticked,
                            bool sub, const juce::String& text, const juce::String& shortcut, const juce::Drawable*, const juce::Colour*) override

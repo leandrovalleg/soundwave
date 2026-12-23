@@ -285,6 +285,7 @@ struct Session
         if (! clickReady) { clickReady = true; setClickSound (settings().getIntValue ("clickSound", 0)); }
         edit->getTransport().ensureContextAllocated();
         settings().setValue ("lastProject", f.getFullPathName()); settings().saveIfNeeded();
+        if (auto ts = te::getAudioTracks (*edit); ! ts.isEmpty()) selTrack = ts.getFirst();   // something is always selected: Dispositivos has a chain to show
         changed(); if (onSelect) onSelect();
         old.reset();
     }
@@ -386,6 +387,15 @@ struct Session
     { return t.state.hasProperty ("swColour") ? Colour ((uint32) (int64) t.state["swColour"]) : Colour(); }
     static inline const Array<Colour> trackPalette { Colour (0xffe11d1d), Colour (0xffff7a1a), Colour (0xfff2c200), Colour (0xff2fb35a),
                                                      Colour (0xff15a5a5), Colour (0xff2f6fe0), Colour (0xff8a4fe0), Colour (0xffe04f9a), Colour (0xff8a8a8a) };
+    // every track has a colour (like Logic): the one the user picked, else a vivid one by position
+    static inline const Array<Colour> autoPalette { Colour (0xff7b4dff), Colour (0xff3d7bff), Colour (0xff19b6d4), Colour (0xff2fc46f), Colour (0xffff4fa3), Colour (0xffffb020) };
+    static Colour shownColour (te::Track& t, int index)
+    { auto c = trackColour (t); return ! c.isTransparent() ? c : autoPalette[((index % autoPalette.size()) + autoPalette.size()) % autoPalette.size()]; }
+    Colour colourOf (te::Track* t)   // a track's shown colour (by its place in the list); red if it's not a regular track
+    {
+        if (auto* at = dynamic_cast<te::AudioTrack*> (t)) if (const int i = regularTracks().indexOf (at); i >= 0) return shownColour (*at, i);
+        return sw::colour::accent;
+    }
     static bool isGroup (te::AudioTrack& t) { return t.state.getProperty ("swType").toString() == "group"; }
     te::AudioTrack* newGroup()
     {
@@ -1525,6 +1535,55 @@ struct Waveforms
     AudioFormatManager formats;
     AudioThumbnailCache cache { 64 };
     std::map<String, std::unique_ptr<AudioThumbnail>> thumbs;
+};
+
+//==============================================================================
+// Output level as two columns of dots (L/R), red near the top, with a slow fall.
+// Follows a track's meter plugin, or the master (whose measurer lives in the playback context and can be rebuilt).
+struct LevelDots : Component, Timer
+{
+    LevelDots (te::Edit& e, te::AudioTrack* t) : edit (e), track (t) { setInterceptsMouseClicks (false, false); startTimerHz (30); }
+    ~LevelDots() override { if (auto m = measurer.get()) m->removeClient (client); }
+    te::LevelMeasurer* source()
+    {
+        if (track) { if (auto* lm = track->getLevelMeterPlugin()) return &lm->measurer; return nullptr; }
+        if (auto* ctx = edit.getCurrentPlaybackContext()) return &ctx->masterLevels;
+        return nullptr;
+    }
+    void timerCallback() override
+    {
+        auto* m = source();
+        if (m != measurer.get())
+        {
+            if (auto old = measurer.get()) old->removeClient (client);
+            measurer = m;
+            if (m) m->addClient (client);
+        }
+        bool changed = false;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float db = m ? client.getAndClearAudioLevel (ch).dB : -100.0f;
+            const float v = jmax (jlimit (0.0f, 1.0f, (db + 60.0f) / 66.0f), level[ch] - 0.035f);   // -60..+6 dB; rises at once, falls slowly
+            changed |= std::abs (v - level[ch]) > 0.002f; level[ch] = v;
+        }
+        if (changed) repaint();
+    }
+    void paint (Graphics& g) override
+    {
+        const int n = jlimit (6, 24, getHeight() / 7);
+        const float d = jmin (3.4f, getWidth() / 2.0f - 1.0f), step = (float) getHeight() / n;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < n; ++i)
+            {
+                const bool lit = i < (int) std::round (level[ch] * n), hot = i >= n - jmax (1, n / 8);
+                g.setColour (lit ? (hot ? sw::colour::accent : sw::colour::text) : sw::colour::line);
+                g.fillRoundedRectangle (getWidth() * (ch == 0 ? 0.25f : 0.75f) - d / 2, getHeight() - (i + 1) * step + (step - d) / 2, d, d, d * 0.3f);
+            }
+    }
+    te::Edit& edit; te::AudioTrack::Ptr track;
+    te::LevelMeasurer::Client client;
+    WeakReference<te::LevelMeasurer> measurer;
+    float level[2] {};
 };
 
 //==============================================================================
@@ -2919,6 +2978,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
             fader.setValue (vol->getVolumeDb(), dontSendNotification);
             fader.onValueChange = [this, vol] { vol->setVolumeDb ((float) fader.getValue()); };
             addAndMakeVisible (fader);
+            meter = std::make_unique<LevelDots> (*s.edit, t); addAndMakeVisible (*meter);
             if (t)
             {
                 for (auto* b : { &mute, &solo }) { b->setClickingTogglesState (true); addAndMakeVisible (b); }
@@ -2985,8 +3045,10 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 mute.setBounds (row.removeFromLeft (row.getWidth() / 2 - 2)); row.removeFromLeft (4); solo.setBounds (row);
                 r.removeFromBottom (6);
             }
+            meter->setBounds (r.removeFromRight (14).withTrimmedBottom (24).withTrimmedTop (6));   // beside the fader, above its value box
             fader.setBounds (r);
         }
+        std::unique_ptr<LevelDots> meter;
         Session& session; te::AudioTrack* track; bool isReturn = false;
         OwnedArray<Slider> sends;
         Slider fader;
@@ -3238,7 +3300,7 @@ struct PianoRoll : Component
     {
         grid.addItemList (gridNames, 1); grid.setSelectedId (3, dontSendNotification);
         grid.onChange = [this] { repaint(); };
-        length.addItemList ({ String::fromUTF8 ("1 COMPÁS"), "2 COMPASES", "4 COMPASES", "8 COMPASES" }, 1);
+        length.addItemList ({ String::fromUTF8 ("1 COMPÁS"), "2 COMPASES", "4 COMPASES", "8 COMPASES" }, 1); length.setTextWhenNothingSelected ("LARGO");
         length.onChange = [this] { if (clip) { auto bars = std::array { 1, 2, 4, 8 }[(size_t) length.getSelectedItemIndex()];
                                                setClipBars (bars); } };
         quantise.onClick = [this] { quantiseAll(); };
@@ -3255,7 +3317,7 @@ struct PianoRoll : Component
         lane.setTooltip (String::fromUTF8 ("Carril de abajo: dibuja la velocidad de las notas o un controlador. Clic derecho borra un punto."));
         lane.onChange = [this] { repaint(); };
         addAndMakeVisible (lane);
-        chord.addItemList ({ "Nota", String::fromUTF8 ("Tríada"), String::fromUTF8 ("Cuatriada") }, 1);
+        chord.addItemList ({ "1 NOTA", String::fromUTF8 ("TRÍADA"), String::fromUTF8 ("CUATRIADA") }, 1);
         chord.setSelectedId (1, dontSendNotification);
         chord.setTooltip ("Cada clic pone una nota o un acorde entero, dentro de la escala elegida arriba (KEY)");
         addAndMakeVisible (chord);
@@ -3268,6 +3330,14 @@ struct PianoRoll : Component
             arpeggiate (seq(), ns, grd(), um()); sel.clear(); session.changed(); repaint();
         };
         addAndMakeVisible (arp);
+        for (auto* b : { &stepsBtn, &pianoBtn })
+        {
+            b->setClickingTogglesState (true); b->setRadioGroupId (88); addAndMakeVisible (b);
+            b->setColour (TextButton::buttonOnColourId, sw::colour::text); b->setColour (TextButton::textColourOnId, sw::colour::card);
+        }
+        stepsBtn.setTooltip ("Secuenciador de pasos: una fila por sonido de bateria, clic para poner o quitar");
+        stepsBtn.onClick = [this] { setSteps (true); }; pianoBtn.onClick = [this] { setSteps (false); };
+        pianoBtn.setToggleState (true, dontSendNotification);
         setWantsKeyboardFocus (true);
     }
 
@@ -3371,6 +3441,7 @@ struct PianoRoll : Component
         g.setColour (sw::colour::card); g.fillRect (getLocalBounds().withTrimmedTop (toolH));
         const_cast<PianoRoll*> (this)->pruneSel();
         if (! clip) { sw::paintCaption (g, "DOBLE CLIC EN UN HUECO DE UNA PISTA PARA CREAR UN CLIP MIDI", r, Justification::centred); return; }
+        if (steps) { paintSteps (g); return; }
         // rows
         for (int n = topNote; yFor (n) < r.getBottom(); --n)
         {
@@ -3461,6 +3532,7 @@ struct PianoRoll : Component
 
     void mouseDown (const MouseEvent& e) override
     {
+        if (steps) { if (clip) stepClick (e.getPosition()); return; }
         if ((laneDrag = laneMouse (e, true))) return;
         if (! clip || ! rollArea().contains (e.getPosition())) return;
         pruneSel();
@@ -3488,6 +3560,7 @@ struct PianoRoll : Component
     }
     void mouseDrag (const MouseEvent& e) override
     {
+        if (steps) return;
         if (laneDrag) { laneMouse (e, false); return; }
         if (pendingAdd)
         {
@@ -3521,6 +3594,7 @@ struct PianoRoll : Component
     }
     void mouseUp (const MouseEvent& e) override
     {
+        if (steps) return;
         if (laneDrag) { laneDrag = false; return; }
         if (pendingAdd && marquee.isEmpty() && clip)   // a plain click on an empty spot draws a note
         {
@@ -3621,14 +3695,23 @@ struct PianoRoll : Component
     void resized() override
     {
         auto t = getLocalBounds().removeFromTop (toolH).reduced (0, 4);
-        labels[0]->setBounds (t.removeFromLeft (40)); grid.setBounds (t.removeFromLeft (90)); t.removeFromLeft (10);
-        labels[1]->setBounds (t.removeFromLeft (56)); length.setBounds (t.removeFromLeft (96)); t.removeFromLeft (10);
-        quantise.setBounds (t.removeFromLeft (92)); t.removeFromLeft (6);
-        octDown.setBounds (t.removeFromLeft (64)); t.removeFromLeft (4); octUp.setBounds (t.removeFromLeft (64)); t.removeFromLeft (10);
-        listen.setBounds (t.removeFromLeft (56)); t.removeFromLeft (10);
-        lane.setBounds (t.removeFromLeft (140)); t.removeFromLeft (10);
-        chord.setBounds (t.removeFromLeft (104)); t.removeFromLeft (6);
-        arp.setBounds (t.removeFromLeft (88));
+        // the toolbar shrinks together to fit the width (labels only when there is room)
+        const bool wide = t.getWidth() >= 1100;
+        for (auto* l : labels) l->setVisible (wide);
+        std::vector<std::pair<Component*, int>> row;
+        row.push_back ({ &stepsBtn, 70 }); row.push_back ({ &pianoBtn, 70 });
+        if (wide) row.push_back ({ labels[0], 40 });
+        row.push_back ({ &grid, 90 });
+        if (wide) row.push_back ({ labels[1], 56 });
+        row.push_back ({ &length, 96 });
+        row.push_back ({ &quantise, 96 });
+        if (! steps) { row.push_back ({ &octDown, 60 }); row.push_back ({ &octUp, 60 }); }
+        row.push_back ({ &listen, 56 });
+        if (! steps) { row.push_back ({ &lane, 130 }); row.push_back ({ &arp, 92 }); row.push_back ({ &chord, 104 }); }
+        const int gap = 6; int total = 0;
+        for (auto& [c, w] : row) total += w;
+        const float k = jmin (1.0f, (t.getWidth() - gap * ((int) row.size() - 1)) / (float) total);
+        for (auto& [c, w] : row) { c->setBounds (t.removeFromLeft (roundToInt (w * k))); t.removeFromLeft (gap); }
     }
 
     Session& session;
@@ -3638,6 +3721,68 @@ struct PianoRoll : Component
     Pill listen { "OIR" };
     ComboBox lane, chord;
     Pill arp { "ARPEGIAR" };
+    // ---- PASOS: a drum step sequencer on the same clip (one row per drum, 16 steps a bar)
+    Pill stepsBtn { "PASOS" }, pianoBtn { "PIANO" };
+    bool steps = false;
+    struct Drum { const char* name; int note; };
+    static constexpr Drum drums[] { { "KICK", 36 }, { "SNARE", 38 }, { "CLAP", 39 }, { "HATS", 42 }, { "OPEN HAT", 46 }, { "TOM", 45 }, { "PERC", 37 }, { "RIDE", 51 } };
+    int numSteps() const { return jlimit (16, 32, roundToInt (lenBeats() * 4)); }
+    Rectangle<int> stepArea() const { return getLocalBounds().withTrimmedTop (toolH + 10).withTrimmedBottom (6); }
+    Rectangle<int> stepCell (int row, int k) const
+    {
+        auto a = stepArea().withTrimmedLeft (134);
+        const int n = numSteps(), groups = n / 4 - 1, gap = 5, ggap = 10;
+        const int w = jmax (6, (a.getWidth() - gap * (n - 1) - (ggap - gap) * groups) / n), h = jmin (26, (a.getHeight() - 6 * 7) / 8);
+        return { a.getX() + k * (w + gap) + (k / 4) * (ggap - gap), a.getY() + row * (h + 6), w, h };
+    }
+    te::MidiNote* stepNote (int row, int k)
+    {
+        for (auto n : seq().getNotes())
+            if (n->getNoteNumber() == drums[row].note && std::abs (n->getStartBeat().inBeats() - k * 0.25) < 0.06) return n;
+        return nullptr;
+    }
+    void paintSteps (Graphics& g)
+    {
+        auto& tc = session.edit->getTransport();
+        int playing = -1;
+        if (tc.isPlaying())
+        {
+            const double b = session.edit->tempoSequence.toBeats (tc.getPosition()).inBeats() - clip->getStartBeat().inBeats();
+            if (b >= 0) playing = (int) std::floor (std::fmod (b, lenBeats()) * 4);
+        }
+        for (int r = 0; r < 8; ++r)
+        {
+            const Colour col = Session::autoPalette[r % Session::autoPalette.size()];
+            auto c0 = stepCell (r, 0);
+            auto label = Rectangle<int> (stepArea().getX(), c0.getY(), 122, c0.getHeight()).toFloat();
+            g.setColour (sw::colour::subtle); g.fillRoundedRectangle (label, 6.0f);
+            g.setColour (col); g.fillRoundedRectangle (label.getX() + 9, label.getCentreY() - 4, 8, 8, 2.0f);
+            g.setColour (sw::colour::text); g.setFont (sw::label (9.0f));
+            g.drawText (drums[r].name, label.withTrimmedLeft (26).toNearestInt(), Justification::centredLeft);
+            for (int k = 0; k < numSteps(); ++k)
+            {
+                auto b = stepCell (r, k).toFloat();
+                g.setColour (stepNote (r, k) ? col : sw::colour::subtle); g.fillRoundedRectangle (b, 5.0f);
+                if (k == playing) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.expanded (1.0f), 6.0f, 2.0f); }
+            }
+        }
+    }
+    void stepClick (Point<int> p)
+    {
+        for (int r = 0; r < 8; ++r) for (int k = 0; k < numSteps(); ++k)
+            if (stepCell (r, k).contains (p))
+            {
+                if (auto* n = stepNote (r, k)) seq().removeNote (*n, um());
+                else { seq().addNote (drums[r].note, te::BeatPosition::fromBeats (k * 0.25), te::BeatDuration::fromBeats (0.25), 100, 0, um()); if (listen.getToggleState()) preview (drums[r].note); }
+                session.changed(); repaint(); return;
+            }
+    }
+    void setSteps (bool on)
+    {
+        steps = on; stepsBtn.setToggleState (on, dontSendNotification); pianoBtn.setToggleState (! on, dontSendNotification);
+        for (auto* c : std::initializer_list<Component*> { &octUp, &octDown, &lane, &chord, &arp }) c->setVisible (! on);
+        resized(); repaint();
+    }
     OwnedArray<Label> labels;
     int topNote = 84;
     te::MidiNote* dragNote = nullptr;
@@ -3816,7 +3961,7 @@ struct AudioClipEditor : Component, ChangeListener
     void resized() override
     {
         auto r = getLocalBounds(); r.removeFromTop (getHeight() / 2 - 10);
-        auto knobs = r.removeFromLeft (jmin (420, r.getWidth() * 3 / 5));
+        auto knobs = r.removeFromLeft (jmin (420, r.getWidth() < 700 ? r.getWidth() / 2 : r.getWidth() * 3 / 5));
         Slider* ks[] { &transpose, &detune, &gain, &fadeIn, &fadeOut };
         const int kw = knobs.getWidth() / 5;
         for (int i = 0; i < 5; ++i)
@@ -3824,14 +3969,23 @@ struct AudioClipEditor : Component, ChangeListener
             auto c = knobs.removeFromLeft (kw);
             labels[i]->setBounds (c.removeFromTop (16));
             values[i]->setBounds (c.removeFromBottom (20));
-            ks[i]->setBounds (c.reduced (4, 0));
+            ks[i]->setBounds (c.reduced (4, 0).withSizeKeepingCentre (jmin (c.getWidth() - 8, c.getHeight()), jmin (c.getWidth() - 8, c.getHeight())));   // square: the arc never clips
         }
         r.removeFromLeft (12);
-        auto row = [&] { auto x = r.removeFromTop (26); r.removeFromTop (6); return x; };
-        auto a = row(); warp.setBounds (a.removeFromLeft (70)); a.removeFromLeft (4); reverse.setBounds (a.removeFromLeft (84)); a.removeFromLeft (4); loop.setBounds (a.removeFromLeft (64));
-        { auto a2 = row(); stretch.setBounds (a2.removeFromLeft (170)); a2.removeFromLeft (6); speed.setBounds (a2.removeFromLeft (130)); }
+        // each row of buttons shrinks together to fit the width that is left
+        auto row = [&] (std::initializer_list<std::pair<Component*, int>> items)
+        {
+            auto x = r.removeFromTop (26); r.removeFromTop (6);
+            const int gap = 4; int total = 0; for (auto& [c, w] : items) total += w;
+            const float k = jmin (1.0f, (x.getWidth() - gap * ((int) items.size() - 1)) / (float) total);
+            for (auto& [c, w] : items) { c->setBounds (x.removeFromLeft (roundToInt (w * k))); x.removeFromLeft (gap); }
+        };
+        row ({ { &warp, 70 }, { &reverse, 84 }, { &loop, 64 } });
+        row ({ { &stretch, 170 }, { &speed, 110 } });
         labels[5]->setBounds (r.removeFromTop (16));
-        auto c = row(); chopGrid.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); chop.setBounds (c.removeFromLeft (80)); c.removeFromLeft (6); quant.setBounds (c.removeFromLeft (100)); c.removeFromLeft (6); toKit.setBounds (c.removeFromLeft (80));
+        row ({ { &chopGrid, 80 }, { &chop, 56 }, { &quant, 90 }, { &toKit, 56 } });
+        quant.setButtonText (quant.getWidth() < 84 ? "CUANT." : "CUANTIZAR");
+        toKit.setButtonText (toKit.getWidth() < 54 ? "KIT" : "A KIT");
     }
 
     Session& session;
@@ -4831,7 +4985,13 @@ struct TopBar : Component, Timer
         play.onClick = [this] { auto& tc = transport(); tc.isPlaying() ? tc.stop (false, false) : tc.play (false); };
         stop.onClick = [this] { auto& tc = transport(); if (! tc.isPlaying()) tc.setPosition (te::TimePosition()); tc.stop (false, false); };
         rec.onClick  = [this] { session.toggleRecord(); };
-        loop.onClick = [this] { transport().looping = loop.getToggleState(); };
+        loop.onClick = [this]
+        {
+            auto& tc = transport();
+            if (loop.getToggleState() && tc.getLoopRange().getLength().inSeconds() < 0.01)   // no range yet: 4 bars from the playhead
+                setLoopFromPlayhead (4);
+            tc.looping = loop.getToggleState();
+        };
         metro.onClick = [this] { session.edit->clickTrackEnabled = metro.getToggleState(); };
         metro.onMenu = [this] { metronomeMenu(); };
         addTrack.onClick = [this]
@@ -5976,6 +6136,15 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             if (kbdKeys.containsChar (ch)) return true;   // played in keyStateChanged
         }
         if (k == KeyPress::homeKey) { tc.setPosition (te::TimePosition()); return true; }
+        if (! k.getModifiers().isAnyModifierKeyDown() && (k.getKeyCode() == KeyPress::leftKey || k.getKeyCode() == KeyPress::rightKey))   // arrows: the playhead jumps a bar
+        {
+            auto& ts = session.edit->tempoSequence;
+            auto bb = ts.toBarsAndBeats (tc.getPosition());
+            const bool onBar = bb.beats.inBeats() < 0.001;
+            const int bar = jmax (0, k.getKeyCode() == KeyPress::rightKey ? bb.bars + 1 : (onBar ? bb.bars - 1 : bb.bars));
+            tc.setPosition (ts.toTime (te::tempo::BarsAndBeats { .bars = bar }));
+            return true;
+        }
         if (c && keyUp (k) == 'S') { saveProject(); return true; }
         if (c && keyUp (k) == 'L') { top.loop.triggerClick(); return true; }
         if (c && keyUp (k) == 'E' && Session::alive (session.selClip.get()))   // split at the playhead
@@ -5984,7 +6153,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                 if (auto right = ct->splitClip (*session.selClip, tc.getPosition())) { session.select (session.selTrack.get(), right); session.changed(); }
             return true;
         }
-        if (c && keyUp (k) == 'Z') { session.edit->getUndoManager().undo(); return true; }
+        if (c && keyUp (k) == 'Z') { auto& um = session.edit->getUndoManager(); k.getModifiers().isShiftDown() ? um.redo() : um.undo(); return true; }   // Ctrl+Shift+Z redoes
         if (c && keyUp (k) == 'Y') { session.edit->getUndoManager().redo(); return true; }
         if (c && k.getModifiers().isAltDown() && keyUp (k) == 'B') { top.browser.triggerClick(); return true; }
         if (c && k.getModifiers().isAltDown() && keyUp (k) == 'L') { top.panel.triggerClick(); return true; }
