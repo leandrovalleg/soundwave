@@ -28,6 +28,7 @@ inline On  is(juce::String id, int idx)     { return [=](SWEffect& p) { return p
 inline Act toggle(juce::String id)          { return [=](SWEffect& p) { setReal(p, id, p.geti(id.toRawUTF8()) ? 0.0f : 1.0f); }; }
 inline juce::String num(float v, int dec = 0) { return dec ? juce::String(v, dec) : juce::String((int) std::round(v)); }
 inline juce::String hz(float v) { return v >= 1000 ? juce::String(v / 1000, v >= 10000 ? 0 : 1) + "K" : juce::String((int) std::round(v)); }
+inline juce::String hzTxt(float v) { return v >= 1000 ? juce::String(v / 1000, 1) + " KHZ" : juce::String((int) std::round(v)) + " HZ"; }
 
 // Wrapper: the engine untouched, plus a saved BYPASS for the round frosted button.
 template <class P>

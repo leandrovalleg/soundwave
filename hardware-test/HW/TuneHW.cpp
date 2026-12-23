@@ -10,7 +10,7 @@ static Spec::Key pianoKey(juce::String label, int pc) { return { label, choose("
 static Spec make()
 {
     Spec s {
-        { { "SPEED", "speed" }, { "AMOUNT", "amount" }, { "MIX", "mix" }, { "", "scale", { -140, -100, -60, -20, 20, 60, 100, 140 } } },
+        { { "SPEED", "speed" }, { "AMOUNT", "amount" }, { "MIX", "mix" }, { "SCALE", "scale", { -140, -100, -60, -20, 20, 60, 100, 140 } } },
         { { "LOW", choose("range", 0), is("range", 0) }, { "MID", choose("range", 1), is("range", 1) }, { "HIGH", choose("range", 2), is("range", 2) } },
         { { "C MAJOR", [](SWEffect& p) { return (Tune::keys[p.geti("key")] + " " + Tune::scales[p.geti("scale")]).toUpperCase(); } } } };
     for (int k = 0; k < 22; ++k) s.keys.push_back(pianoKey("nkey#" + juce::String(k), nat[k % 7]));
