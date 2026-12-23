@@ -7,15 +7,15 @@ HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "tune3.py")))
 sys.path.insert(0, HERE)
 SRC = open(os.path.join(HERE, "pulse3.py")).read()
 exec(SRC[:SRC.index("# ================= body")])
-FRAME = micro(mat("frame", (0.55, 0.012, 0.02), metal=1, rough=0.30), 1600, 0.08, 0.04)       # red anodized tray
-GLASS = micro(mat("glass", (0.50, 0.010, 0.018), metal=1, rough=0.42), 1600, 0.1, 0.05)        # bead-blasted red alu top plate
+FRAME = micro(mat("frame", (0.46, 0.012, 0.02), metal=1, rough=0.56), 4000, 0.05, 0.03)       # matte bead-blasted red alu (phone-frame finish)
+GLASS = micro(mat("glass", (0.46, 0.010, 0.017), metal=1, rough=0.52), 5000, 0.04, 0.03)        # fine matte red alu top plate
 INK = mat("ink", (0.92, 0.9, 0.88), rough=0.5)
 IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 B = SRC[SRC.index("# ================= body"):SRC.index("# antenna-style")]
 B = B.replace("W, H, T, R = 200, 124, 22, 9", "W, H, T, R = 208, 118, 30, 8.5")
 exec(B)
 PODS = []
-POD = micro(mat("pod", (0.32, 0.006, 0.01), metal=1, rough=0.5), 1600, 0.08, 0.04)
+POD = micro(mat("pod", (0.30, 0.006, 0.01), metal=1, rough=0.58), 5000, 0.04, 0.03)
 def pod(x0, y0, x1, y1):
     PODS.append(prism("pod", rrect(x1 - x0, y1 - y0, 9, 16), TOPZ - 0.1, TOPZ + 0.004, [POD], (x0 + x1) / 2, (y0 + y1) / 2, smooth=False))
 LED_RO = mat("ledro", (0.3, 0.0, 0.0), emit=(1, 0.0, 0.0), es=4)
@@ -96,28 +96,28 @@ prism("cover", circ(18.0, 160), T + 1.5, T + 3.0, [CLEAR], MX, MY, chamfer=1.2, 
 for c_ in (-100, -50, 0, 50, 100):
     th = math.radians(-135 + 270 * (c_ + 100) / 200)
     text(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * 22.4, MY + math.cos(th) * 22.4, TOPZ + 0.01, 1.5, INK)
-# ---- three-octave piano: translucent naturals lit from below, graphite sharps ----
+# ---- three-octave piano, hyper-real: glossy translucent naturals with rounded fronts lit softly from below,
+# glossy black sharps with bevelled tops, keys running under a matte red alu back rail ----
 pod(-90, -55, 90, -23)
 KW, KH, KX0, KY0 = 7.6, 24, -79.8, -53.5
 cutter(rrect(3 * 7 * KW + 0.8, KH + 0.8, 1.2), 0, KY0 + KH / 2)
-FKEY = micro(mat("fkey", (0.95, 0.94, 0.93), rough=0.35, trans=1.0, ior=1.49), 600, 0.12, 0.05)
-FKEYR = micro(mat("fkeyr", (1.0, 0.55, 0.5), rough=0.35, trans=1.0, ior=1.49), 600, 0.12, 0.05)
-LITW = mat("litw", (0.9, 0.9, 0.9), emit=(1, 0.96, 0.92), es=2.2)
-LITR = mat("litr", (0.5, 0, 0), emit=(1, 0.03, 0.02), es=3)
-GRAPH = micro(mat("graph", (0.03, 0.03, 0.034), rough=0.5, sheen=0.3), 700, 0.15, 0.05)
-KINK = mat("kink", (0.6, 0.02, 0.03), rough=0.6)
-prism("keybed", rrect(3 * 7 * KW, KH, 1.0), T - 3.0, T - 2.8, [PCB], 0, KY0 + KH / 2)
+FKEY = micro(mat("fkey", (0.93, 0.92, 0.90), rough=0.12, coat=1.0, coat_r=0.04, trans=0.55, ior=1.49), 900, 0.05, 0.02)
+FKEYR = micro(mat("fkeyr", (0.95, 0.30, 0.26), rough=0.12, coat=1.0, coat_r=0.04, trans=0.55, ior=1.49), 900, 0.05, 0.02)
+LITW = mat("litw", (0.9, 0.9, 0.9), emit=(1, 0.96, 0.92), es=0.9)
+LITR = mat("litr", (0.5, 0, 0), emit=(1, 0.03, 0.02), es=2.2)
+EBONY = micro(mat("ebony", (0.012, 0.012, 0.014), rough=0.18, coat=1.0, coat_r=0.03), 900, 0.05, 0.02)
+prism("keybed", rrect(3 * 7 * KW + 0.6, KH + 0.6, 1.0), T - 3.0, T - 2.8, [GASKET], 0, KY0 + KH / 2)
 for o_ in range(3):
     for i, n in enumerate("C D E F G A B".split()):
         x = KX0 + (o_ * 7 + i + 0.5) * KW
         root = n == "C"
-        prism("klit", rrect(KW - 1.2, KH - 1.2, 0.8), T - 2.75, T - 2.6, [LITR if root else LITW], x, KY0 + KH / 2)
-        prism("nkey", rrect(KW - 0.45, KH, 1.0), T - 2.4, T + 1.4, [FKEYR if root else FKEY], x, KY0 + KH / 2, chamfer=0.5, cseg=3)
-        text(n, x, KY0 + 2.4, T + 1.41, 1.3, IW if root else KINK)
+        prism("klit", rrect(KW - 1.6, KH - 3, 0.8), T - 2.75, T - 2.6, [LITR if root else LITW], x, KY0 + KH / 2 - 1)
+        prism("nkey", rrect(KW - 0.7, KH, 0.6), T - 2.4, T + 1.2, [FKEYR if root else FKEY], x, KY0 + KH / 2, chamfer=0.9, cseg=6)
     for i in (0, 1, 3, 4, 5):
         x = KX0 + (o_ * 7 + i + 1) * KW
-        prism("skey", rrect(4.6, 14.5, 0.8), T - 1.0, T + 3.4, [GRAPH], x, KY0 + KH - 7.25, chamfer=0.6, cseg=3)
-text("KEY", 0, -26.4, TOPZ + 0.01, 1.6, INK)
+        prism("skey", rrect(4.4, 14.5, 0.5), T - 1.0, T + 3.6, [EBONY], x, KY0 + KH - 7.25 - 1.2, chamfer=1.1, cseg=6)
+prism("rail", rrect(3 * 7 * KW + 3.0, 4.2, 1.2, 12), T - 0.5, T + 4.6, [FRAME], 0, KY0 + KH - 1.0, chamfer=0.7, cseg=4)
+text("KEY", -86, -39,  TOPZ + 0.01, 1.6, INK)
 # ---- cut glass / pods / gasket through every opening ----
 gb = glass.modifiers.new("cuts", "BOOLEAN"); gb.operand_type = "COLLECTION"; gb.collection = CUT; gb.solver = "EXACT"
 glass.modifiers.move(len(glass.modifiers) - 1, 0)
