@@ -4220,7 +4220,7 @@ struct DotButton : TextButton, Timer
         {
             switch (onStyle)
             {
-                case OnStyle::grey:     bg = C::dark ? Colour (0xff303036) : Colour (0xffe4e4e4); border = bg; break;
+                case OnStyle::grey:     bg = C::dark ? Colour (0xff303036) : C::line; border = bg; break;
                 case OnStyle::redSoft:  bg = C::accent.withAlpha (0.09f); border = C::accent.withAlpha (0.35f);
                                         txt = main = detail = C::accent; second = C::accent.withAlpha (0.35f); break;
                 case OnStyle::redSolid: bg = border = C::accent; txt = main = detail = C::card; second = C::card.withAlpha (0.5f); break;
@@ -4232,7 +4232,7 @@ struct DotButton : TextButton, Timer
         const float rad = iconOnly && borderless ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
         if (borderless)
         {
-            if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : Colour (0xffe9e9e9)) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
+            if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : C::line) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
         }
         else
         {
@@ -6059,7 +6059,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 {
     MainComponent()
     {
-        if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th != 0) { sw::colour::setTheme (th); laf.applyColours(); }
+        if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th >= 0) { sw::colour::setTheme (th); laf.applyColours(); }
         applyTextSize();
         LookAndFeel::setDefaultLookAndFeel (&laf);
         appKeys = [this] (const KeyPress& k) { return keyPressed (k); };
