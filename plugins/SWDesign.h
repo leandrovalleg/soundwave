@@ -26,7 +26,7 @@ namespace colour
     {
         struct P { juce::uint32 bg, dot, card, line, subtle, text, text2, accent; bool dark; };
         static const P p[] {
-            { 0xffefefef, 0xffcfcfcf, 0xffffffff, 0xffdadada, 0xfff4f4f4, 0xff111111, 0xff8a8a8a, 0xffd71921, false },
+            { 0xffd3d4d8, 0xffbfc0c5, 0xffe6e7ea, 0xffc4c5ca, 0xffd9dade, 0xff141518, 0xff767880, 0xffd71921, false },   // light: soft greys, no pure white (same family as the dark one)
             { 0xff2b2c30, 0xff3b3c41, 0xff36373c, 0xff4a4b51, 0xff404147, 0xfff0f0f2, 0xffa3a3ab, 0xffe8343b, true },
             { 0xff261a36, 0xff3a2a52, 0xff33244a, 0xff523d77, 0xff40305e, 0xffeaffdc, 0xffa3d98a, 0xff8ef542, true },
             { 0xff2a1414, 0xff4a2020, 0xff3b1b1b, 0xff612a2a, 0xff4b2222, 0xfffff0e3, 0xfff0a46e, 0xffff8a1f, true },
@@ -338,6 +338,22 @@ struct LookAndFeel : juce::LookAndFeel_V4
         g.setColour(colour::line); g.drawRoundedRectangle(r, 12.0f, 1.0f);
     }
     int getPopupMenuBorderSize() override { return 6; }
+    // no native drop shadow: on Windows it's a square box that pokes out behind the round corners
+    int getMenuWindowFlags() override { return 0; }
+    // drop-down lists open just below their box, never on top of it (the box would peek out behind the round corners)
+    juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox& box, juce::Label& l) override
+    {
+        auto o = juce::LookAndFeel_V4::getOptionsForComboBoxPopupMenu(box, l);
+        auto b = box.getScreenBounds();
+        return o.withTargetScreenArea(b.withY(b.getBottom() + 4).withHeight(1));
+    }
+    // scroll arrows of long menus: just a chevron (the default fills a square box over the round corners)
+    void drawPopupMenuUpDownArrow(juce::Graphics& g, int w, int h, bool up) override
+    {
+        const float cx = w * 0.5f, cy = h * 0.5f;
+        juce::Path p; p.startNewSubPath(cx - 4, cy + (up ? 2 : -2)); p.lineTo(cx, cy + (up ? -2 : 2)); p.lineTo(cx + 4, cy + (up ? 2 : -2));
+        g.setColour(colour::text2); g.strokePath(p, juce::PathStrokeType(1.5f));
+    }
     juce::Font getPopupMenuFont() override { return mono(13.0f); }
     void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area, bool sep, bool active, bool hi, bool ticked,
                            bool sub, const juce::String& text, const juce::String& shortcut, const juce::Drawable*, const juce::Colour*) override
