@@ -1335,14 +1335,105 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         tree.setDragAndDropDescription ("swfile");
         tree.setColour (FileTreeComponent::backgroundColourId, sw::colour::card);
         tree.setColour (TreeView::backgroundColourId, sw::colour::card);
-        addAndMakeVisible (tree);
+        addChildComponent (tree);   // kept for its folder model; the list is what you see
+        thumbFormats.registerBasicFormats();
+        thumb.addChangeListener (this);
+        samplesView.setViewedComponent (&samples, false); samplesView.setScrollBarsShown (true, false);
+        addAndMakeVisible (samplesView);
         reloadFolders();
     }
     ~Browser() override { tree.removeListener (this); known.removeChangeListener (this); }
 
+    // the folder's samples as a list grouped by kind (like Logic's library); click: select (and listen), drag: onto a track
+    struct SampleList : Component
+    {
+        SampleList (Browser& b) : owner (b) {}
+        static String groupOf (const File& f, const File& root)
+        {
+            if (f.getParentDirectory() != root) return f.getParentDirectory().getFileName().toUpperCase();   // its own subfolder
+            const auto n = f.getFileNameWithoutExtension().toLowerCase();
+            auto has = [&] (std::initializer_list<const char*> ws) { for (auto w : ws) if (n.contains (w)) return true; return false; };
+            if (has ({ "kick", "snare", "hat", "clap", "perc", "drum", "tom", "ride", "crash", "rim", "shaker" })) return String::fromUTF8 ("BATERÍA");
+            if (has ({ "bass", "808", "sub" })) return "BAJOS";
+            if (has ({ "vox", "vocal", "voice" })) return "VOCES";
+            if (has ({ "pad", "chord", "key", "piano", "synth", "lead", "pluck", "string" })) return "TEXTURAS";
+            return "SONIDOS";
+        }
+        void setFolder (const File& dir)
+        {
+            rows.clear();
+            std::map<String, Array<File>> groups;
+            if (dir.isDirectory())
+                for (auto& f : dir.findChildFiles (File::findFiles, true, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg"))
+                    if (groups.size() < 40) groups[groupOf (f, dir)].add (f);
+            for (auto& [name, files] : groups)
+            {
+                files.sort(); rows.add ({ name, {} });
+                for (auto& f : files) rows.add ({ {}, f });
+            }
+            setSize (getWidth(), jmax (10, rowY (rows.size())));
+            repaint();
+        }
+        struct Row { String group; File file; };
+        Array<Row> rows;
+        int rowY (int i) const { int y = 0; for (int k = 0; k < i; ++k) y += rows[k].group.isNotEmpty() ? (k ? 34 : 24) : 26; return y; }
+        int rowAt (int y) const { for (int i = 0; i < rows.size(); ++i) if (y >= rowY (i) && y < rowY (i + 1)) return i; return -1; }
+        void paint (Graphics& g) override
+        {
+            if (rows.isEmpty()) { sw::paintCaption (g, String::fromUTF8 ("AÑADE UNA CARPETA CON TUS SAMPLES"), getLocalBounds().withHeight (40), Justification::centred); return; }
+            for (int i = 0; i < rows.size(); ++i)
+            {
+                auto r = Rectangle<int> (0, rowY (i), getWidth(), rowY (i + 1) - rowY (i));
+                if (rows[i].group.isNotEmpty()) { sw::paintCaption (g, rows[i].group, r.withTrimmedLeft (4).removeFromBottom (18), Justification::centredLeft); continue; }
+                const bool sel = rows[i].file == draggedFile;
+                auto pill = r.toFloat().reduced (0, 1);
+                if (sel) { g.setColour (Colour (0xff7b4dff)); g.fillRoundedRectangle (pill, 7.0f); }
+                else if (i == hover) { g.setColour (sw::colour::subtle); g.fillRoundedRectangle (pill, 7.0f); }
+                const Colour ink = sel ? Colours::white : sw::colour::text;
+                for (int d = 0; d < 3; ++d) { g.setColour (sel ? ink : sw::colour::text2); g.fillRoundedRectangle (pill.getX() + 10 + d * 4.5f, pill.getCentreY() - 1.2f, 2.5f, 2.5f, 0.8f); }
+                g.setColour (ink); g.setFont (sw::mono (11.0f));
+                g.drawText (rows[i].file.getFileNameWithoutExtension().toUpperCase(), r.withTrimmedLeft (34).withTrimmedRight (6), Justification::centredLeft, true);
+            }
+        }
+        int hover = -1;
+        void mouseMove (const MouseEvent& e) override { if (auto h = rowAt (e.y); h != hover) { hover = h; repaint(); } }
+        void mouseExit (const MouseEvent&) override { hover = -1; repaint(); }
+        void mouseDown (const MouseEvent& e) override
+        {
+            const int i = rowAt (e.y); if (i < 0 || rows[i].group.isNotEmpty()) return;
+            draggedFile = rows[i].file;
+            if (owner.previewToggle.getToggleState()) owner.preview.play (draggedFile);
+            owner.showPreview (draggedFile);
+            repaint();
+        }
+        void mouseDrag (const MouseEvent& e) override
+        {
+            const int i = rowAt (e.getMouseDownY());
+            if (e.getDistanceFromDragStart() < 6 || i < 0 || rows[i].group.isNotEmpty()) return;
+            if (auto* dc = DragAndDropContainer::findParentDragContainerFor (this); dc && ! dc->isDragAndDropActive()) dc->startDragging ("swfile", this);
+        }
+        Browser& owner;
+    } samples { *this };
+    Viewport samplesView;
+    // the chosen sample's waveform, in a small box at the bottom
+    AudioFormatManager thumbFormats; AudioThumbnailCache thumbCache { 4 };
+    AudioThumbnail thumb { 256, thumbFormats, thumbCache };
+    File thumbFile;
+    void showPreview (const File& f)
+    {
+        if (f == thumbFile) return;
+        thumbFile = f; thumb.setSource (f.existsAsFile() ? new FileInputSource (f) : nullptr);
+        repaint (previewBox);
+    }
+    Rectangle<int> previewBox;
+
     // ---- plugin tabs
     bool samplesTab() const { return tabSamples.getToggleState(); }
-    void changeListenerCallback (ChangeBroadcaster*) override { MessageManager::callAsync ([sp = SafePointer (this)] { if (sp) sp->refreshPlugins(); }); }
+    void changeListenerCallback (ChangeBroadcaster* b) override
+    {
+        if (b == &thumb) { repaint (previewBox); return; }   // the preview's waveform finished loading
+        MessageManager::callAsync ([sp = SafePointer (this)] { if (sp) sp->refreshPlugins(); });
+    }
     void refreshPlugins()
     {
         const bool nativeOnly = tabNative.getToggleState();
@@ -1371,7 +1462,8 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         tiles.setSize (jmax (100, tilesView.getWidth() - 10), tiles.getHeight());
         tiles.setGroups (std::move (groups));
         const bool s = samplesTab();
-        for (auto* c : { (Component*) &tree, (Component*) &folders, (Component*) &add, (Component*) &remove, (Component*) &previewToggle }) c->setVisible (s);
+        for (auto* c : { (Component*) &samplesView, (Component*) &folders, (Component*) &add, (Component*) &remove, (Component*) &previewToggle }) c->setVisible (s);
+        tree.setVisible (false);
         for (auto* c : { (Component*) &search, (Component*) &typeFilter, (Component*) &tilesView })
             c->setVisible (! s);
         repaint();
@@ -1427,6 +1519,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
     void showFolder (const String& path)
     {
         list.setDirectory (File (path), true, true);
+        samples.setFolder (File (path));
     }
 
     void selectionChanged() override
@@ -1440,26 +1533,34 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
 
     void paint (Graphics& g) override
     {
-        paintBackground (g, getLocalBounds());
-        auto r = getLocalBounds().reduced (sw::space::m).toFloat();
-        sw::paintCard (g, r);
-        g.setColour (sw::colour::text); g.setFont (sw::display (20.0f));
-        g.drawText (String::fromUTF8 ("LIBRERÍA"), r.reduced (16, 12).removeFromTop (24), Justification::centredLeft);
+        g.fillAll (sw::colour::bg);
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (getLocalBounds().toFloat(), 12.0f);
+        g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
+        g.drawText (String::fromUTF8 ("Librería"), getLocalBounds().reduced (16, 0).withHeight (40), Justification::centredLeft);
         if (! samplesTab())
         {
             if (shown.isEmpty()) sw::paintCaption (g, search.isEmpty() ? "BUSCANDO PLUGINS..." : "NADA ENCONTRADO", tilesView.getBounds().withHeight (30), Justification::centred);
             else sw::paintCaption (g, String::fromUTF8 ("ARRASTRA UN PLUGIN A UNA PISTA"), tilesView.getBounds().withY (tilesView.getBottom() + 4).withHeight (16), Justification::centredLeft);
             return;
         }
-        sw::paintCaption (g, "CARPETAS", getLocalBounds().reduced (28).withTrimmedTop (64).removeFromTop (14));
+        sw::paintCaption (g, "CARPETAS", getLocalBounds().reduced (16).withTrimmedTop (62).removeFromTop (14));
         if (savedFolders().isEmpty())
             sw::paintCaption (g, String::fromUTF8 ("AÑADE UNA CARPETA CON TUS SAMPLES"), tree.getBounds().withHeight (30), Justification::centred);
+        if (! previewBox.isEmpty())   // the chosen sample, its length and its waveform
+        {
+            g.setColour (sw::colour::subtle); g.fillRoundedRectangle (previewBox.toFloat(), 10.0f);
+            auto b = previewBox.reduced (12, 10);
+            sw::paintCaption (g, thumbFile.existsAsFile() ? thumbFile.getFileNameWithoutExtension().toUpperCase() + String::fromUTF8 ("  ·  ")
+                                                            + String (thumb.getTotalLength(), 2) + " s" : String ("ELIGE UN SONIDO"), b.removeFromTop (14), Justification::centredLeft);
+            g.setColour (Colour (0xff7b4dff));
+            if (thumb.getTotalLength() > 0) thumb.drawChannel (g, b.withTrimmedTop (6), 0.0, thumb.getTotalLength(), 0, 1.0f);
+        }
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (sw::space::m).reduced (16, 12);
-        r.removeFromTop (30);
+        auto r = getLocalBounds().reduced (14, 12);
+        r.removeFromTop (28);
         auto tabs = r.removeFromTop (24);
         tabSamples.setBounds (tabs.removeFromLeft (76)); tabs.removeFromLeft (3);
         tabInst.setBounds (tabs.removeFromLeft (76)); tabs.removeFromLeft (3);
@@ -1483,7 +1584,9 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         r.removeFromTop (8);
         previewToggle.setBounds (r.removeFromBottom (26).removeFromLeft (110));
         r.removeFromBottom (8);
-        tree.setBounds (r);
+        previewBox = r.removeFromBottom (86); r.removeFromBottom (10);
+        tree.setBounds (r); samplesView.setBounds (r);
+        samples.setSize (r.getWidth() - 8, samples.getHeight());
     }
 
     Previewer& preview;
@@ -1683,8 +1786,7 @@ struct IORow : Component, Timer
 
     void paint (Graphics& g) override
     {
-        auto r = getLocalBounds().toFloat().reduced (4, 6);
-        sw::paintCard (g, r, 12.0f);
+        // no card of its own: the Timeline paints one panel behind all the rows (with a line between tracks)
         g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         auto out = outArea();
         auto* dest = track->getOutput().getDestinationTrack();
@@ -1992,12 +2094,21 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         auto trs = tracks();
         g.saveState();
         g.reduceClipRegion (0, rulerH, getWidth(), getHeight() - rulerH);   // rows scroll under the ruler
+        if (! io.isEmpty() && ! trs.isEmpty())   // the I/O column: one panel for every track, not a card each
+        {
+            auto first = rowBounds (0), last = rowBounds (trs.size() - 1);
+            auto panel = Rectangle<int>::leftTopRightBottom (getWidth() - ioW + 4, first.getY() + 4, getWidth() - 4, last.getBottom() - 4).toFloat();
+            g.setColour (sw::colour::card); g.fillRoundedRectangle (panel, 12.0f);
+            g.setColour (sw::colour::line); g.drawRoundedRectangle (panel.reduced (0.5f), 12.0f, 1.0f);
+            for (int i = 0; i + 1 < trs.size(); ++i)
+                g.drawHorizontalLine (rowBounds (i).getBottom(), panel.getX() + 12, panel.getRight() - 12);
+        }
         for (int i = 0; i < trs.size(); ++i)
         {
             auto* t = trs[i];
             auto row = rowBounds (i);
             if (row.getBottom() < rulerH || row.getY() > getHeight()) continue;
-            g.setColour (sw::colour::line); g.drawHorizontalLine (row.getBottom() - 1, 0, (float) getWidth());
+            g.setColour (sw::colour::line); g.drawHorizontalLine (row.getBottom() - 1, 0, (float) (getWidth() - (io.isEmpty() ? 0 : ioW)));
 
             for (auto c : t->getClips())
             {
@@ -4502,7 +4613,11 @@ struct DeviceChain : Component, DragAndDropTarget
             auto mid = bar.withSizeKeepingCentre (b * 2 + 2, b);
             left.setBounds (mid.removeFromLeft (b)); right.setBounds (mid.removeFromRight (b));
             r.removeFromBottom (6);
-            const int cols = 4, cw = r.getWidth() / cols, ch = jmin (64, r.getHeight() / 2);
+            int cols = jlimit (4, 8, r.getWidth() / 110);
+            if (const int fitRows = jmax (1, r.getHeight() / 52); (knobs.size() + cols - 1) / cols > fitRows)   // short card: more columns, fewer rows
+                cols = jmin (jmax (1, knobs.size()), (knobs.size() + fitRows - 1) / fitRows);
+            const int rows = jmax (1, (knobs.size() + cols - 1) / cols);
+            const int cw = r.getWidth() / jmax (1, cols), ch = jmin (64, r.getHeight() / jmax (2, rows));
             for (int i = 0; i < knobs.size(); ++i)
             {
                 auto cell = Rectangle<int> (r.getX() + (i % cols) * cw, r.getY() + (i / cols) * ch, cw, ch);
@@ -4616,26 +4731,51 @@ struct DeviceChain : Component, DragAndDropTarget
         addLfo.setVisible (session.selTrack != nullptr);
         add.setVisible (session.selTrack != nullptr);
         paste.setVisible (session.selTrack != nullptr && session.pluginClipboard.isValid());
+        tabs.clear();   // one tab per device; the chosen one opens below
+        for (int i = 0; i < numItems(); ++i)
+        {
+            String n = i < cards.size() ? cards[i]->plugin->getName().toUpperCase() : "LFO " + String (i - cards.size() + 1);
+            if (n.startsWith ("SW ")) n = n.substring (3);
+            auto* b = tabs.add (new Pill (n));
+            b->setClickingTogglesState (true); b->setRadioGroupId (77);
+            b->setColour (TextButton::buttonOnColourId, sw::colour::text); b->setColour (TextButton::textColourOnId, sw::colour::card);
+            b->onClick = [this, i] { shown = i; resized(); };
+            addAndMakeVisible (b);
+        }
+        shown = jlimit (0, jmax (0, numItems() - 1), shown);
         resized(); repaint();
     }
+    OwnedArray<Pill> tabs; int shown = 0;
+    int numItems() const { return cards.size() + lfoCards.size(); }
+    Component* item (int i) const { return i < cards.size() ? (Component*) cards[i] : (Component*) lfoCards[i - cards.size()]; }
     void paint (Graphics& g) override
     {
-        g.setColour (sw::colour::text); g.setFont (sw::display (16.0f));
         auto t = session.selTrack;
-        g.drawText ("DISPOSITIVOS" + (t ? "  ( " + t->getName().toUpperCase() + " )" : String()), 4, 0, getWidth(), 24, Justification::centredLeft);
-        if (! t) sw::paintCaption (g, "ELIGE UNA PISTA", getLocalBounds().withTrimmedTop (24), Justification::centred);
+        g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
+        g.drawText ("Dispositivos", 4, 0, getWidth(), 24, Justification::centredLeft);
+        if (t) sw::paintCaption (g, t->getName().toUpperCase(), Rectangle<int> (0, 0, getWidth() - 4, 24), Justification::centredRight);
+        else sw::paintCaption (g, "ELIGE UNA PISTA", getLocalBounds().withTrimmedTop (24), Justification::centred);
     }
     void resized() override
     {
-        viewport.setBounds (getLocalBounds().withTrimmedTop (28));
-        const int h = viewport.getHeight() - 10, w = 250;
-        int x = 0;
-        for (auto* c : cards) { c->setBounds (x, 0, w, h); x += w + 6; }
-        for (auto* c : lfoCards) { c->setBounds (x, 0, 210, h); x += 216; }
-        add.setBounds (x + 6, h / 2 - 34, 90, 32);
-        addLfo.setBounds (x + 6, h / 2 + 4, 90, 26);
-        paste.setBounds (x + 6, h / 2 + 36, 90, 26);
-        content.setSize (x + 110, h);
+        // tabs (one per device) and the + buttons on one row, the chosen device below at full width
+        for (auto* b : { (Component*) &add, (Component*) &addLfo, (Component*) &paste }) if (b->getParentComponent() != this) addChildComponent (b);
+        add.setVisible (session.selTrack != nullptr); addLfo.setVisible (session.selTrack != nullptr);
+        paste.setVisible (session.selTrack != nullptr && session.pluginClipboard.isValid());
+        auto row = getLocalBounds().withTrimmedTop (34).removeFromTop (28);
+        for (int i = 0; i < tabs.size(); ++i)
+        {
+            const int w = jmin (140, GlyphArrangement::getStringWidthInt (sw::label (9.0f), tabs[i]->getButtonText()) + 30);
+            tabs[i]->setBounds (row.removeFromLeft (jmin (w, row.getWidth()))); row.removeFromLeft (6);
+            tabs[i]->setToggleState (i == shown, dontSendNotification);
+        }
+        for (auto* b : { &add, &addLfo, &paste })
+            if (b->isVisible()) { const int w = b == &add ? 92 : 64; b->setBounds (row.removeFromLeft (jmin (w, row.getWidth()))); row.removeFromLeft (6); }
+        viewport.setScrollBarsShown (false, false);
+        viewport.setBounds (getLocalBounds().withTrimmedTop (72));
+        const int w = viewport.getWidth(), h = viewport.getHeight();
+        for (int i = 0; i < numItems(); ++i) { item (i)->setVisible (i == shown); item (i)->setBounds (0, 0, w, h); }
+        content.setSize (w, h);
     }
     Session& session;
     Viewport viewport; Component content;
@@ -4666,24 +4806,174 @@ struct DetailPanel : Component, Timer
     void timerCallback() override { if (roll.isVisible() && session.edit->getTransport().isPlaying()) roll.repaint(); }
     void paint (Graphics& g) override
     {
-        g.setColour (sw::colour::line); g.drawHorizontalLine (0, 0, (float) getWidth());
-        auto r = getLocalBounds().reduced (sw::space::m);
-        sw::paintCard (g, editorArea (r).toFloat().expanded (6), 16.0f);
-        g.setColour (sw::colour::text); g.setFont (sw::display (16.0f));
+        g.fillAll (sw::colour::bg);
+        g.setColour (sw::colour::card);
+        g.fillRoundedRectangle (edPanel().toFloat(), 12.0f); if (! devicesOutside) g.fillRoundedRectangle (devPanel().toFloat(), 12.0f);
+        g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
+        g.drawText ("Editor", edPanel().reduced (16, 0).withHeight (40), Justification::centredLeft);
         auto c = Session::alive (session.selClip.get()) ? session.selClip.get() : nullptr;
-        g.drawText (dynamic_cast<te::AudioClipBase*> (c) ? "AUDIO CLIP" : "MIDI", editorArea (r).removeFromTop (24).translated (0, -2), Justification::centredRight);
+        const String kind = dynamic_cast<te::AudioClipBase*> (c) ? "AUDIO" : "MIDI";
+        sw::paintCaption (g, ! c ? String ("SIN CLIP") : c->getName().toUpperCase() == kind ? kind : c->getName().toUpperCase() + String::fromUTF8 ("  ·  ") + kind,
+                          edPanel().reduced (16, 0).withHeight (40).withTrimmedLeft (90), Justification::centredLeft);
     }
-    Rectangle<int> editorArea (Rectangle<int> r) const { return r.removeFromLeft (r.getWidth() * 3 / 5).reduced (6); }
+    // two white panels: the clip editor, and the devices of the selected track beside it (or, in wide windows, in the right column)
+    bool devicesOutside = false;
+    Rectangle<int> edPanel() const  { auto r = getLocalBounds(); return devicesOutside ? r : r.removeFromLeft (r.getWidth() * 62 / 100); }
+    Rectangle<int> devPanel() const { auto r = getLocalBounds(); r.removeFromLeft (r.getWidth() * 62 / 100 + 12); return r; }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (sw::space::m);
-        auto ed = editorArea (r);
+        auto ed = edPanel().reduced (12).withTrimmedTop (30);
         roll.setBounds (ed); audio.setBounds (ed);
-        r.removeFromLeft (r.getWidth() * 3 / 5);
-        devices.setBounds (r.withTrimmedLeft (sw::space::l));
+        if (! devicesOutside) devices.setBounds (devPanel().reduced (14, 12));
     }
     Session& session;
     PianoRoll roll; AudioClipEditor audio; DeviceChain devices;
+};
+
+//==============================================================================
+// ESCENAS (right column): the clip slots at a glance, one column per track in its colour. Click a clip: play / stop.
+// Click a scene's key: launch the row. Drop a sample on a cell, double-click an empty one for a MIDI clip.
+// The full GRID view (Tab) is still there for editing the slots.
+struct ScenesPanel : Component, Timer, DragAndDropTarget, TooltipClient
+{
+    ScenesPanel (Session& s) : session (s)
+    {
+        addAndMakeVisible (stopAll);
+        stopAll.onClick = [this] { for (auto t : te::getAudioTracks (*session.edit)) launch::stopTrack (*t); };
+        stopAll.setTooltip ("Para todos los bucles");
+        startTimerHz (12);
+    }
+    void timerCallback() override { if (isShowing()) repaint(); }
+    static constexpr int numW = 40, headH = 24;
+    Rectangle<int> gridArea() const { return getLocalBounds().reduced (14, 0).withTrimmedTop (44).withTrimmedBottom (12); }
+    int cols() const { return jmax (1, session.regularTracks().size()); }
+    Rectangle<int> cell (int c, int r) const
+    {
+        auto a = gridArea().withTrimmedLeft (numW).withTrimmedTop (headH);
+        const int gap = 8, w = (a.getWidth() - gap * (cols() - 1)) / cols(), h = jmin (60, (a.getHeight() - gap * (NumScenes - 1)) / NumScenes);
+        return { a.getX() + c * (w + gap), a.getY() + r * (h + gap), w, h };
+    }
+    Rectangle<int> sceneKey (int r) const { auto c = cell (0, r); return { gridArea().getX(), c.getY(), numW - 8, c.getHeight() }; }
+    Point<int> cellAt (Point<int> p) const
+    {
+        for (int r = 0; r < NumScenes; ++r) for (int c = 0; c < cols(); ++c) if (cell (c, r).contains (p)) return { c, r };
+        return { -1, -1 };
+    }
+    te::Clip* clipAt (Point<int> cr) const
+    {
+        auto trs = session.regularTracks();
+        if (! isPositiveAndBelow (cr.x, trs.size()) || ! isPositiveAndBelow (cr.y, NumScenes)) return nullptr;
+        auto slots = trs[cr.x]->getClipSlotList().getClipSlots();
+        return cr.y < slots.size() ? slots[cr.y]->getClip() : nullptr;
+    }
+    String getTooltip() override
+    {
+        auto p = getMouseXYRelative();
+        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (p)) return String::fromUTF8 ("Lanza la escena ") + String (r + 1) + String::fromUTF8 (": todos sus clips a la vez");
+        auto cr = cellAt (p); if (cr.x < 0) return {};
+        return clipAt (cr) ? String::fromUTF8 ("Clic: sonar / parar este bucle") : String::fromUTF8 ("Arrastra aquí un sonido de la librería · doble clic: clip MIDI nuevo");
+    }
+    Point<int> dropCell { -1, -1 }, hover { -1, -1 }; int hoverScene = -1;
+    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description == "swfile"; }
+    void itemDragMove (const SourceDetails& d) override { dropCell = cellAt (d.localPosition); }
+    void itemDragExit (const SourceDetails&) override { dropCell = { -1, -1 }; }
+    void itemDropped (const SourceDetails& d) override
+    {
+        auto c = cellAt (d.localPosition); dropCell = { -1, -1 };
+        auto trs = session.regularTracks();
+        if (! isAudioFile (draggedFile) || ! isPositiveAndBelow (c.x, trs.size())) return;
+        session.addAudioFile (*trs[c.x]->getClipSlotList().getClipSlots()[c.y], draggedFile, {}, true);
+        session.changed();
+    }
+    void mouseMove (const MouseEvent& e) override
+    {
+        hover = cellAt (e.getPosition()); hoverScene = -1;
+        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (e.getPosition())) hoverScene = r;
+        setMouseCursor (hover.x >= 0 || hoverScene >= 0 ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
+    }
+    void mouseExit (const MouseEvent&) override { hover = { -1, -1 }; hoverScene = -1; }
+    void paint (Graphics& g) override
+    {
+        g.fillAll (sw::colour::bg);
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (getLocalBounds().toFloat(), 12.0f);
+        g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
+        g.drawText ("Escenas", getLocalBounds().reduced (16, 0).withHeight (40), Justification::centredLeft);
+        auto trs = session.regularTracks();
+        for (int c = 0; c < trs.size(); ++c)   // column heads: each column is a track, in its colour
+        {
+            auto h = cell (c, 0).withY (gridArea().getY()).withHeight (headH - 6);
+            g.setColour (Session::shownColour (*trs[c], c)); g.fillRoundedRectangle ((float) h.getX(), h.getCentreY() - 3.5f, 7.0f, 7.0f, 2.0f);
+            sw::paintCaption (g, trs[c]->getName().toUpperCase(), h.withTrimmedLeft (12), Justification::centredLeft);
+        }
+        bool any = false;
+        for (int r = 0; r < NumScenes; ++r)
+        {
+            auto k = sceneKey (r).toFloat();   // the scene key: play and its number; it launches the whole row
+            g.setColour (r == hoverScene ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (k, 8.0f);
+            Path tri; tri.addTriangle (k.getX() + 8, k.getCentreY() - 5, k.getX() + 8, k.getCentreY() + 5, k.getX() + 16, k.getCentreY());
+            g.setColour (sw::colour::text); g.fillPath (tri);
+            g.setFont (sw::mono (10.0f)); g.drawText (String (r + 1), k.withTrimmedLeft (18).toNearestInt(), Justification::centredLeft);
+            for (int c = 0; c < trs.size(); ++c)
+            {
+                auto b = cell (c, r).toFloat();
+                auto* clip = clipAt ({ c, r });
+                if (! clip)
+                {
+                    g.setColour (dropCell == Point<int> (c, r) || hover == Point<int> (c, r) ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (b, 8.0f);
+                    g.setColour (sw::colour::line); g.fillRoundedRectangle (b.getCentreX() - 3, b.getCentreY() - 3, 6.0f, 6.0f, 2.0f);
+                    continue;
+                }
+                any = true;
+                const Colour col = Session::shownColour (*trs[c], c);
+                const bool playing = launch::isPlaying (*clip);
+                g.setColour (hover == Point<int> (c, r) ? col.brighter (0.15f) : col); g.fillRoundedRectangle (b, 8.0f);
+                if (playing) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 8.0f, 2.0f); }
+                g.setColour (Colours::white); g.setFont (sw::label (9.0f));
+                g.drawText (clip->getName().toUpperCase(), b.reduced (8, 6).toNearestInt(), Justification::topLeft, true);
+                auto ring = Rectangle<float> (b.getRight() - 26, b.getBottom() - 26, 18, 18);
+                if (b.getHeight() >= 40)
+                {
+                    g.setColour (Colours::white.withAlpha (0.45f)); g.drawEllipse (ring, 2.0f);
+                    if (playing)   // playing: the ring turns, like Logic's live loops
+                    {
+                        Path arc; const float a0 = (float) (Time::getMillisecondCounter() % 1000) / 1000.0f * MathConstants<float>::twoPi;
+                        arc.addCentredArc (ring.getCentreX(), ring.getCentreY(), 9, 9, 0, a0, a0 + 4.2f, true);
+                        g.setColour (Colours::white); g.strokePath (arc, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+                    }
+                    else { Path t; t.addTriangle (ring.getCentreX() - 2.5f, ring.getCentreY() - 4, ring.getCentreX() - 2.5f, ring.getCentreY() + 4, ring.getCentreX() + 4, ring.getCentreY()); g.setColour (Colours::white); g.fillPath (t); }
+                }
+            }
+        }
+        if (! any)   // empty: say what this is and how to use it
+        {
+            auto box = gridArea().withTrimmedLeft (numW).withTrimmedTop (headH).withSizeKeepingCentre (jmin (300, gridArea().getWidth() - 60), 74).toFloat();
+            g.setColour (sw::colour::card.withAlpha (0.92f)); g.fillRoundedRectangle (box, 10.0f);
+            g.setColour (sw::colour::line); g.drawRoundedRectangle (box, 10.0f, 1.0f);
+            g.setColour (sw::colour::text); g.setFont (sw::mono (11.0f));
+            g.drawText (String::fromUTF8 ("Bucles para tocar en directo"), box.removeFromTop (30).toNearestInt(), Justification::centredBottom);
+            sw::paintCaption (g, String::fromUTF8 ("ARRASTRA SONIDOS A LAS CELDAS"), box.removeFromTop (18).toNearestInt(), Justification::centred);
+            sw::paintCaption (g, String::fromUTF8 ("CLIC: SONAR / PARAR  ·  ▶: TODA LA FILA"), box.removeFromTop (16).toNearestInt(), Justification::centred);
+        }
+    }
+    void mouseUp (const MouseEvent& e) override
+    {
+        if (e.getNumberOfClicks() > 1) return;
+        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (e.getPosition())) { launch::scene (*session.edit, r); return; }
+        auto cr = cellAt (e.getPosition());
+        if (auto* clip = clipAt (cr)) { launch::toggle (*clip); session.select (session.regularTracks()[cr.x], clip); }
+    }
+    void mouseDoubleClick (const MouseEvent& e) override   // an empty cell: a new 1-bar MIDI clip there, open in the editor
+    {
+        auto cr = cellAt (e.getPosition()); auto trs = session.regularTracks();
+        if (cr.x < 0 || clipAt (cr) || ! isPositiveAndBelow (cr.x, trs.size())) return;
+        auto slot = trs[cr.x]->getClipSlotList().getClipSlots()[cr.y];
+        auto& ts = session.edit->tempoSequence;
+        if (auto mc = te::insertMIDIClip (*slot, "MIDI", { te::TimePosition(), ts.toTime (te::tempo::BarsAndBeats { .bars = 1 }) }))
+        { mc->setLoopRangeBeats ({ 0_bp, 4_bd }); session.select (trs[cr.x], mc.get()); session.changed(); }
+    }
+    void resized() override { stopAll.setBounds (getLocalBounds().reduced (14, 0).withHeight (40).removeFromRight (100).withSizeKeepingCentre (100, 26)); }
+    Session& session;
+    Pill stopAll { "PARAR TODO" };
 };
 
 //==============================================================================
@@ -4967,8 +5257,15 @@ struct BpmBox : Component
     double value = 120.0, dragStartValue = 120.0;
 
     void setValue (double v) { if (v != value) { value = v; repaint(); } }
+    bool lcd = false;   // inside the bar's display: just the number, big and thin
     void paint (Graphics& g) override
     {
+        if (lcd)
+        {
+            g.setColour (sw::colour::text.withAlpha (isMouseOverOrDragging() ? 0.7f : 1.0f)); g.setFont (readout (24.0f));
+            g.drawText (std::abs (value - std::round (value)) < 0.005 ? String (roundToInt (value)) : String (value, 1), getLocalBounds(), Justification::centredLeft);
+            return;
+        }
         g.setColour (isMouseOverOrDragging() ? sw::colour::subtle : sw::colour::card);
         g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1), 10.0f);
         g.setColour (sw::colour::line); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.5f), 10.0f, 1.0f);
@@ -5078,8 +5375,15 @@ struct TopBar : Component, Timer
         exportBtn.onClick = [this] { openDialog ("Exportar", new ExportPanel (session)); };
         settingsBtn.onClick = [this] { openDialog ("Ajustes", new SettingsPanel (session)); };
         syncFromEdit();
-        loadLayout();
-        for (auto* c : { &sig, &quant, &loopLen, &key, &scale }) c->setWantsKeyboardFocus (false);   // keys stay with the app (Space, Tab, R...)
+        for (auto* c : { &sig, &quant, &loopLen, &key, &scale }) c->setWantsKeyboardFocus (false);
+        for (auto* c : { &sig, &key }) c->getProperties().set ("lcd", 1);          // big readouts in the display
+        for (auto* c : { &scale, &loopLen }) c->getProperties().set ("lcd", 2);    // small captions you can click
+        for (auto* c : { &sig, &key, &scale, &loopLen }) c->sendLookAndFeelChange();
+        key.setColour (ComboBox::textColourId, Colour (0xff7b4dff));
+        loopLen.setTextWhenNothingSelected ("LOOP");
+        bpm.lcd = true;
+        loop.redKey = true;
+        metro.borderless = true;   // keys stay with the app (Space, Tab, R...)
         startTimerHz (20);
     }
 
@@ -5168,157 +5472,68 @@ struct TopBar : Component, Timer
         for (auto* c = Desktop::getInstance().getMainMouseSource().getComponentUnderMouse(); c && in.isEmpty(); c = c->getParentComponent())
             if (auto* tt = dynamic_cast<TooltipClient*> (c)) in = tt->getTooltip();
             else if (auto* ih = dynamic_cast<InfoHint*> (c)) in = ih->infoHint();
+        if (lp != loopText) loopLen.setText ("LOOP " + lp.replace (">", String::fromUTF8 ("→")), dontSendNotification);
         if (pos != position || lp != loopText || cp != cpu || in != info) { position = pos; loopText = lp; cpu = cp; info = in; repaint(); }
     }
     String info;
 
     void paint (Graphics& g) override
     {
-        g.setColour (sw::colour::card); g.fillRect (getLocalBounds());
-        g.setColour (sw::colour::line); g.drawHorizontalLine (getHeight() - 1, 0, (float) getWidth());
-        g.drawHorizontalLine (rowH, 0, (float) getWidth());
-        for (auto x : dividers) g.drawVerticalLine (x, rowH + 12.0f, getHeight() - 12.0f);
-        g.setColour (sw::colour::text); g.setFont (sw::display (16.0f));
-        g.drawText ("SOUNDWAVE", 12, rowH, 110, getHeight() - rowH, Justification::centredLeft);
-        g.setFont (sw::display (17.0f));
-        g.drawText (position, positionArea, Justification::centred);
-        g.setColour (sw::colour::text2); g.setFont (sw::mono (10.0f));
-        g.drawText (loopText, loopArea, Justification::centredLeft);
+        g.fillAll (sw::colour::bg);
+        g.setColour (sw::colour::text); g.setFont (sw::display (22.0f));
+        g.drawText ("SOUNDWAVE", 16, 0, 150, getHeight(), Justification::centredLeft);
+        // the display: one rounded block with position · tempo · signature · key · click/loop
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (lcdArea.toFloat(), 10.0f);
+        g.setColour (sw::colour::line);
+        for (auto x : dividers) g.drawVerticalLine (x, lcdArea.getY() + 6.0f, lcdArea.getBottom() - 6.0f);
+        g.setColour (sw::colour::text); g.setFont (readout (24.0f));
+        g.drawText (position, positionArea, Justification::centredLeft);
+        for (auto& [r, cap] : captions) sw::paintCaption (g, cap, r, Justification::centredLeft);
+        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         g.drawText (cpu, cpuArea, Justification::centredRight);
-        if (info.isNotEmpty() && itemRects.count ("~"))
-        {
-            g.setColour (sw::colour::text2); g.setFont (sw::mono (11.0f));
-            g.drawText (info, itemRects["~"].reduced (12, 0), Justification::centred, true);
-        }
     }
 
-    static constexpr int rowH = 28;   // row 1: menus (placed by MainComponent) + views/project buttons on the right
-
-    // ---- customisable layout: VER > Personalizar barra, then drag items within their row. Saved in the settings.
-    // Row 1 is right-aligned. Row 2 flows from the left; "~" is a spacer that pushes what follows to the right,
-    // "|" is a divider, "pos" / "loopInfo" / "cpu" are painted read-outs.
-    static StringArray defaultRow (int row)
-    {
-        return row == 1 ? StringArray { "browser", "panel", "timeline", "grid", "mixer", "track", "export", "settings" }
-                        : StringArray { "tap", "bpm", "sig", "metro", "quant", "|", "play", "stop", "rec", "pos", "|",
-                                        "loop", "loopLen", "loopInfo", "~", "key", "scale", "cpu" };
-    }
-    StringArray rowItems[3];
-    bool editing = false;
-    String dragId; int dragRow = 0;
-    std::map<String, Rectangle<int>> itemRects;
-
-    Component* itemComponent (const String& id)
-    {
-        static const char* ids[] { "browser", "panel", "timeline", "grid", "mixer", "track", "export", "settings", "tap", "bpm", "sig", "metro", "quant", "play", "stop", "rec", "loop", "loopLen", "key", "scale" };
-        Component* comps[] { &browser, &panel, &timeline, &grid, &mixer, &addTrack, &exportBtn, &settingsBtn, &tap, &bpm, &sig, &metro, &quant, &play, &stop, &rec, &loop, &loopLen, &key, &scale };
-        for (int i = 0; i < (int) std::size (ids); ++i) if (id == ids[i]) return comps[i];
-        return nullptr;
-    }
-    static int itemWidth (const String& id)
-    {
-        static const std::map<String, int> w { { "browser", 82 }, { "panel", 66 }, { "timeline", 82 }, { "grid", 60 }, { "mixer", 70 }, { "track", 74 }, { "export", 74 },
-            { "settings", 88 }, { "tap", 42 }, { "bpm", 90 }, { "sig", 66 }, { "metro", 86 }, { "quant", 74 }, { "play", 62 }, { "stop", 62 }, { "rec", 58 },
-            { "pos", 84 }, { "loop", 64 }, { "loopLen", 84 }, { "loopInfo", 40 }, { "key", 72 }, { "scale", 96 }, { "cpu", 46 }, { "|", 8 }, { "~", 24 } };
-        auto it = w.find (id); return it != w.end() ? it->second : 40;
-    }
-    void loadLayout()
-    {
-        for (int row : { 1, 2 })
-        {
-            StringArray saved; saved.addTokens (settings().getValue ("barRow" + String (row)), ",", {});
-            auto def = defaultRow (row);
-            auto sorted = [] (StringArray a) { a.sort (false); return a; };
-            rowItems[row] = sorted (saved) == sorted (def) ? saved : def;   // ignore stale or broken layouts
-        }
-    }
-    void saveLayout()
-    {
-        for (int row : { 1, 2 }) settings().setValue ("barRow" + String (row), rowItems[row].joinIntoString (","));
-        settings().saveIfNeeded();
-    }
-    void resetLayout() { rowItems[1] = defaultRow (1); rowItems[2] = defaultRow (2); saveLayout(); resized(); repaint(); }
-    std::function<void (bool)> onEditingChanged;
-    Rectangle<int> doneRect() const { return { 12, 4, 64, rowH - 8 }; }
-    void setEditing (bool e)
-    {
-        editing = e;
-        for (auto* c : getChildren()) c->setInterceptsMouseClicks (! e, ! e);
-        if (onEditingChanged) onEditingChanged (e);
-        repaint();
-    }
+    static constexpr int rowH = 64;   // one row (menus placed by MainComponent)
 
     void resized() override
     {
-        itemRects.clear(); dividers.clear();
-        const int gap = 4;
-        // row 1: right-aligned
+        dividers.clear(); captions.clear();
+        for (auto* c : std::initializer_list<Component*> { &browser, &panel, &tap }) c->setVisible (false);   // VER menu / shortcuts; views and + PISTA sit in the tracks panel
+        const int cy = getHeight() / 2;
+        const bool narrow = getWidth() < 1600;
+        auto right = getLocalBounds().reduced (16, 0);
+        cpuArea = narrow ? Rectangle<int>() : right.removeFromRight (52).withSizeKeepingCentre (52, 20);
+        if (! narrow) right.removeFromRight (8);
+        for (auto* b : { &settingsBtn, &exportBtn })
         {
-            auto r = getLocalBounds().removeFromTop (rowH).reduced (10, 4);
-            int total = 0; for (auto& id : rowItems[1]) total += itemWidth (id) + gap;
-            int x = r.getRight() - total + gap;
-            for (auto& id : rowItems[1]) { itemRects[id] = { x, r.getY(), itemWidth (id), r.getHeight() }; x += itemWidth (id) + gap; }
+            b->setButtonText (narrow ? "" : b == &exportBtn ? "EXPORTAR" : "AJUSTES");
+            const int w = narrow ? 36 : 96;
+            b->setBounds (right.removeFromRight (w).withSizeKeepingCentre (w, 32)); right.removeFromRight (6);
         }
-        // row 2: left flow after the logo, spacers share the room left
-        {
-            auto r = getLocalBounds().withTrimmedTop (rowH).reduced (10, 6);
-            r.removeFromLeft (118);
-            int fixed = 0, spacers = 0;
-            for (auto& id : rowItems[2]) { if (id == "~") ++spacers; else fixed += itemWidth (id); fixed += gap; }
-            const int flex = spacers > 0 ? jmax (itemWidth ("~"), (r.getWidth() - fixed) / spacers) : 0;
-            int x = r.getX();
-            for (auto& id : rowItems[2])
-            {
-                const int w = id == "~" ? flex : itemWidth (id);
-                itemRects[id] = { x, r.getY(), w, r.getHeight() };
-                if (id == "|") dividers.add (x + w / 2);
-                x += w + gap;
-            }
-        }
-        for (auto& [id, rect] : itemRects) if (auto* c = itemComponent (id)) c->setBounds (rect);
-        positionArea = itemRects["pos"]; loopArea = itemRects["loopInfo"]; cpuArea = itemRects["cpu"];
+        const int key = 40, gap = 8;
+        const int cells[] { 150, 110, 84, 96, 130 };   // position, bpm, signature, key, click/loop
+        int lcdW = 0; for (int c : cells) lcdW += c;
+        const int groupW = 3 * key + 2 * gap + 12 + lcdW + 12 + key;
+        const int minX = 540, maxRight = right.getRight() - 12;
+        const float k = jmin (1.0f, (maxRight - minX - (groupW - lcdW)) / (float) lcdW);
+        const int lw = roundToInt (lcdW * k);
+        int x = jmax (minX, (getWidth() - (groupW - lcdW + lw)) / 2);
+        for (auto* b : { &play, &stop, &rec }) { b->setButtonText (""); b->setBounds (x, cy - key / 2, key, key); x += key + gap; }
+        x += 12 - gap;
+        lcdArea = { x, cy - 23, lw, 46 };
+        auto cell = [&] (int i) { const int w = roundToInt (cells[i] * k); auto c = Rectangle<int> (x, lcdArea.getY(), w, lcdArea.getHeight()); x += w; if (i < 4) dividers.add (x); return c.reduced (12, 4); };
+        {   auto c = cell (0); positionArea = c.removeFromTop (26); captions.push_back ({ c, String::fromUTF8 ("COMPÁS · TIEMPO") }); }
+        {   auto c = cell (1); bpm.setBounds (c.removeFromTop (26)); captions.push_back ({ c, "BPM" }); }
+        {   auto c = cell (2); sig.setBounds (c.removeFromTop (26)); captions.push_back ({ c, String::fromUTF8 ("COMPÁS") }); }
+        {   auto c = cell (3); this->key.setBounds (c.removeFromTop (26)); scale.setBounds (c); }
+        {   auto c = cell (4); metro.setBounds (c.removeFromTop (19).withWidth (jmin (c.getWidth(), 84))); c.removeFromTop (2); loopLen.setBounds (c); }
+        x += 12;
+        loop.setButtonText (""); loop.setBounds (x, cy - key / 2, key, key);
+        loopArea = {};
     }
-
-    // ---- edit mode: drag an item left/right within its row
-    void mouseDown (const MouseEvent& e) override
-    {
-        if (! editing) return;
-        if (doneRect().contains (e.getPosition())) { setEditing (false); return; }
-        dragId = {};
-        for (auto& [id, rect] : itemRects)
-            if (rect.expanded (2).contains (e.getPosition())) { dragId = id; dragRow = rowItems[1].contains (id) ? 1 : 2; }
-    }
-    void mouseDrag (const MouseEvent& e) override
-    {
-        if (! editing || dragId.isEmpty()) return;
-        auto& items = rowItems[dragRow];
-        const int from = items.indexOf (dragId);
-        int to = 0;
-        for (int i = 0; i < items.size(); ++i)
-            if (e.x > itemRects[items[i]].getCentreX()) to = i + (i < from ? 1 : 0);
-        to = jlimit (0, items.size() - 1, to);
-        if (to != from) { items.move (from, to); resized(); repaint(); }
-    }
-    void mouseUp (const MouseEvent&) override { if (editing && dragId.isNotEmpty()) { saveLayout(); dragId = {}; repaint(); } }
-    void paintOverChildren (Graphics& g) override
-    {
-        if (! editing) return;
-        for (auto& [id, rect] : itemRects)
-        {
-            auto rf = rect.toFloat().expanded (1.5f);
-            g.setColour (id == dragId ? sw::colour::accent.withAlpha (0.18f) : sw::colour::accent.withAlpha (0.06f));
-            g.fillRoundedRectangle (rf, 9.0f);
-            Path p; p.addRoundedRectangle (rf, 9.0f);
-            PathStrokeType (1.0f).createDashedStroke (p, p, std::array { 3.0f, 3.0f }.data(), 2);
-            g.setColour (sw::colour::accent); g.fillPath (p);
-        }
-        auto done = doneRect().toFloat();
-        g.setColour (sw::colour::accent); g.fillRoundedRectangle (done, 8.0f);
-        g.setColour (sw::colour::card); g.setFont (sw::label (9.0f));
-        g.drawText ("LISTO", done, Justification::centred);
-        g.setColour (sw::colour::accent);
-        g.drawText (String::fromUTF8 ("ARRASTRA LOS CONTROLES PARA REORDENARLOS"), doneRect().getRight() + 12, 4, 380, rowH - 8, Justification::centredLeft);
-    }
+    bool editing = false;   // (the bar is fixed now)
+    std::vector<std::pair<Rectangle<int>, String>> captions;
+    Rectangle<int> lcdArea;
 
     Session& session;
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
@@ -5354,9 +5569,19 @@ struct AppLook : sw::LookAndFeel
         g.setColour (on ? b.findColour (TextButton::buttonOnColourId) : sw::colour::line);
         g.drawRoundedRectangle (r, rad, 1.0f);
     }
-    Font getComboBoxFont (ComboBox& cb) override { return sw::mono (jlimit (9.0f, 12.0f, cb.getHeight() * 0.42f)); }
+    Font getLabelFont (Label& l) override   // the display's readouts keep their own (big, thin) font
+    {
+        if (auto* cb = dynamic_cast<ComboBox*> (l.getParentComponent()); cb && (int) cb->getProperties()["lcd"] > 0) return getComboBoxFont (*cb);
+        return sw::LookAndFeel::getLabelFont (l);
+    }
+    Font getComboBoxFont (ComboBox& cb) override
+    {
+        const int lcd = cb.getProperties()["lcd"];
+        return lcd == 1 ? readout (24.0f) : lcd == 2 ? sw::label (9.0f) : sw::mono (jlimit (9.0f, 12.0f, cb.getHeight() * 0.42f));
+    }
     void positionComboBoxText (ComboBox& cb, Label& l) override
     {
+        if ((int) cb.getProperties()["lcd"] > 0) { l.setBounds (0, 0, cb.getWidth(), cb.getHeight()); l.setBorderSize ({}); l.setFont (getComboBoxFont (cb)); return; }
         l.setBounds (8, 0, cb.getWidth() - 26, cb.getHeight());
         l.setFont (getComboBoxFont (cb));
         l.setMinimumHorizontalScale (1.0f);
@@ -5364,6 +5589,7 @@ struct AppLook : sw::LookAndFeel
     void drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& cb) override
     {
         auto r = Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
+        if ((int) cb.getProperties()["lcd"] > 0) { if (cb.isMouseOver (true)) { g.setColour (sw::colour::subtle); g.fillRoundedRectangle (r, 4.0f); } return; }   // a readout: no box, no arrow
         g.setColour (cb.isMouseOver (true) ? sw::colour::subtle : sw::colour::card); g.fillRoundedRectangle (r, jmin (10.0f, r.getHeight() / 2));
         g.setColour (sw::colour::line); g.drawRoundedRectangle (r, jmin (10.0f, r.getHeight() / 2), 1.0f);
         const float sp = 2.2f, d = 1.6f, cx = w - 13.0f, cy = h / 2.0f - sp * 0.5f;
@@ -5409,7 +5635,7 @@ struct AppLook : sw::LookAndFeel
     }
 
     Font getMenuBarFont (MenuBarComponent&, int, const String&) override { return sw::label (11.0f); }
-    void drawMenuBarBackground (Graphics& g, int, int, bool, MenuBarComponent&) override { g.fillAll (sw::colour::card); }
+    void drawMenuBarBackground (Graphics& g, int, int, bool, MenuBarComponent&) override { g.fillAll (sw::colour::bg); }   // sits on the bar's grey
     void drawMenuBarItem (Graphics& g, int w, int h, int, const String& text, bool over, bool open, bool, MenuBarComponent& bar) override
     {
         if (over || open) { g.setColour (sw::colour::text); g.fillRoundedRectangle (Rectangle<float> (0, 5, (float) w, (float) h - 10), (h - 10) / 2.0f); }
@@ -5418,7 +5644,7 @@ struct AppLook : sw::LookAndFeel
         g.drawText (text, 0, 0, w, h, Justification::centred);
     }
     int getMenuBarItemWidth (MenuBarComponent& bar, int i, const String& text) override
-    { return GlyphArrangement::getStringWidthInt (getMenuBarFont (bar, i, text), text) + 26; }
+    { return GlyphArrangement::getStringWidthInt (getMenuBarFont (bar, i, text), text) + (bar.getWidth() < 400 ? 14 : 26); }
 };
 
 static const char* swVersionName = "BETA 0.9";
@@ -5876,7 +6102,6 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         splitter.onDrag = [this] (int dy) { if (dy == 0 || detailDownH == 0) detailDownH = detail.getHeight(); detailH = detailDownH - dy; resized(); };
         splitter.onDone = [this] { detailDownH = 0; settings().setValue ("detailH", detail.getHeight()); };
 
-        top.onEditingChanged = [this] (bool e) { menu.setVisible (! e); grabKeyboardFocus(); };
         session.onPluginsScanned = [this] { browser.refreshPlugins(); };
         browser.refreshPlugins();
         session.scanPluginsInBackground();
@@ -5996,8 +6221,6 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
             case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M"); item (49, mixerWin ? String ("Cerrar ventana del mezclador") : String::fromUTF8 ("Mezclador en otra ventana (2.º monitor)"), "");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
-                    item (44, top.editing ? "Terminar de personalizar" : "Personalizar barra", "");
-                    item (45, "Restablecer barra", ""); m.addSeparator();
                     { PopupMenu themes;
                       for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
                       m.addSubMenu ("Tema", themes); }
@@ -6072,8 +6295,6 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
             case 49: toggleMixerWindow(); break;
             case 48: showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); break;
             case 43: timeline.ioToggle.triggerClick(); break;
-            case 44: top.setEditing (! top.editing); break;
-            case 45: top.resetLayout(); break;
             case 50: openFinder(); break;
             case 51: AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "SOUNDWAVE",
                         "SoundWave " + JUCEApplication::getInstance()->getApplicationVersion() + String::fromUTF8 ("\nCódigo abierto (GPLv3).\n"
@@ -6164,19 +6385,19 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         top.timeline.setToggleState (v == 0, dontSendNotification);
         top.grid.setToggleState (v == 1, dontSendNotification); top.mixer.setToggleState (v == 2, dontSendNotification);
         grid.mixerOnly = v == 2;
-        if (v > 0) { grid.rebuild(); resized(); }
+        if (v > 0) grid.rebuild();
+        resized(); repaint();   // the panel's title and its buttons follow the view
         grabKeyboardFocus();
     }
 
     bool keyPressed (const KeyPress& k) override
     {
-        if (! top.editing)   // the user's own shortcuts come first
+        // the user's own shortcuts come first
             for (auto& name : settings().getAllProperties().getAllKeys())
                 if (name.startsWith ("key") && name.substring (3).containsOnly ("0123456789") && settings().getValue (name) == keyText (k))
                 { menuItemSelected (name.substring (3).getIntValue(), 0); return true; }
         auto& tc = session.edit->getTransport();
         const auto c = k.getModifiers().isCommandDown();
-        if (top.editing && (k == KeyPress::returnKey || k == KeyPress::escapeKey)) { menuItemSelected (44, 0); return true; }
         if (k == KeyPress::tabKey)   { showView (grid.mixerOnly || gridView.isVisible() ? 0 : 1); return true; }
         if (k == KeyPress ('m', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)) { showView (grid.mixerOnly && gridView.isVisible() ? 0 : 2); return true; }
         if (k == KeyPress ('k', ModifierKeys::commandModifier, 0)) { openFinder(); return true; }
@@ -6237,7 +6458,19 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         return false;
     }
 
-    void paint (Graphics& g) override { g.fillAll (sw::colour::bg); }   // behind the panels (follows night mode)
+    void paint (Graphics& g) override   // behind the panels (follows night mode)
+    {
+        g.fillAll (sw::colour::bg);
+        if (! devPanel.isEmpty()) { g.setColour (sw::colour::card); g.fillRoundedRectangle (devPanel.toFloat(), 12.0f); }
+        if (! arrPanel.isEmpty())
+        {
+            g.setColour (sw::colour::card); g.fillRoundedRectangle (arrPanel.toFloat(), 12.0f);
+            g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
+            g.drawText (gridView.isVisible() ? (grid.mixerOnly ? "Mezcla" : "Escenas") : "Pistas", arrPanel.withHeight (40).reduced (16, 0), Justification::centredLeft);
+        }
+    }
+    Rectangle<int> arrPanel, devPanel;
+    Array<Component*> arrButtons() { return { &top.timeline, &top.grid, &top.mixer, &top.addTrack, &top.quant }; }
 
     // text size: every small label is raised to a readable minimum (0 as designed, 1 big, 2 bigger)
     // ponytail: whole-interface zoom (text, icons and spacing grow together, nothing gets cut); per-label sizes only if this falls short
@@ -6286,17 +6519,46 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 
     void resized() override
     {
+        // white panels on the grey ground (like the approved mock-up): library · tracks over editor · Escenas over Dispositivos
         auto r = getLocalBounds();
-        top.setBounds (r.removeFromTop (TopBar::rowH + 36));
-        menu.setBounds (0, 0, 520, TopBar::rowH);
+        top.setBounds (r.removeFromTop (TopBar::rowH));
+        menu.setBounds (166, (TopBar::rowH - 28) / 2, getWidth() < 1600 ? 366 : 380, 28);
         menu.toFront (false);
-        if (browser.isVisible()) browser.setBounds (r.removeFromLeft (290));
+        r = r.withTrimmedLeft (12).withTrimmedRight (12).withTrimmedBottom (12);
+        if (browser.isVisible()) { browser.setBounds (r.removeFromLeft (getWidth() < 1600 ? 230 : 260)); r.removeFromLeft (12); }
+        const bool wide = getWidth() >= 1600;   // wide windows: a right column with Escenas over Dispositivos
+        if (scenes.getParentComponent() != this) addChildComponent (scenes);
+        scenes.setVisible (wide);
+        if (wide != detail.devicesOutside)
+        {
+            detail.devicesOutside = wide;
+            if (wide) addAndMakeVisible (detail.devices); else detail.addAndMakeVisible (detail.devices);
+            detail.resized(); detail.repaint();
+        }
+        devPanel = {};
+        if (wide)
+        {
+            auto col = r.removeFromRight (jlimit (380, 470, getWidth() / 4)); r.removeFromRight (12);
+            const int lower = detail.isVisible() ? jlimit (160, jmax (160, col.getHeight() - 180), detailH) : 0;
+            if (lower > 0) { devPanel = col.removeFromBottom (lower); col.removeFromBottom (12); detail.devices.setBounds (devPanel.reduced (14, 12)); }
+            detail.devices.setVisible (lower > 0);
+            scenes.setBounds (col);
+        }
         if (detail.isVisible())
         {
-            detail.setBounds (r.removeFromBottom (jlimit (160, jmax (160, r.getHeight() - 140), detailH)));
-            splitter.setBounds (r.removeFromBottom (8));
+            detail.setBounds (r.removeFromBottom (jlimit (160, jmax (160, r.getHeight() - 180), detailH)));
+            splitter.setBounds (r.removeFromBottom (12));
         }
         splitter.setVisible (detail.isVisible());
+        arrPanel = r;
+        auto head = r.removeFromTop (40).reduced (12, 6);   // "Pistas" · views · + PISTA
+        for (auto* b : arrButtons()) if (b->getParentComponent() != this) addAndMakeVisible (b);
+        top.addTrack.setBounds (head.removeFromRight (90)); head.removeFromRight (8);
+        top.quant.setVisible (gridView.isVisible() && ! grid.mixerOnly);
+        if (top.quant.isVisible()) { top.quant.setBounds (head.removeFromRight (110)); head.removeFromRight (8); }
+        head.removeFromLeft (110);
+        for (auto* b : { &top.timeline, &top.grid, &top.mixer }) { b->setBounds (head.removeFromLeft (96)); head.removeFromLeft (6); }
+        r = r.reduced (6, 0).withTrimmedBottom (6);
         timeline.setBounds (r); gridView.setBounds (r);   // GRID scrolls up/down when the window is short
         grid.setSize (r.getWidth() - (grid.neededHeight() > r.getHeight() ? gridView.getScrollBarThickness() : 0), jmax (r.getHeight(), grid.neededHeight()));
         tour.setBounds (getLocalBounds()); tour.resized(); finder.setBounds (getLocalBounds());
@@ -6384,6 +6646,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     Viewport gridView;
     CommandFinder finder;
     DetailPanel detail { session };
+    ScenesPanel scenes { session };
 };
 
 //==============================================================================
