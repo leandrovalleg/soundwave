@@ -4,11 +4,39 @@
 // A small Spec per plugin maps the printed labels to real parameters; everything else is generic.
 #pragma once
 #include "Common.h"
+#include <map>
+#include <set>
 
 namespace hwui
 {
 using Act = std::function<void(SWEffect&)>;
 using On  = std::function<bool(SWEffect&)>;
+
+struct Dot { float x, y, w, h, u, v; int col, row, ncol, nrow; juce::String n; juce::Colour c; };   // u,v: 0..1 inside its group (v up)
+struct Ctx
+{
+    SWEffect& p; double t; float in, out;              // t in s; in / out: smoothed peak (dB)
+    float K; std::function<juce::Point<float>(float, float)> px; int sel;
+};
+inline const juce::Colour RED { 255, 34, 18 }, WHITE { 255, 246, 236 }, OFF {};
+using Anim  = std::function<juce::Colour(const Dot&, Ctx&)>;          // transparent = unlit
+using Extra = std::function<void(juce::Graphics&, Ctx&)>;
+inline void glowDot(juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, bool round)
+{
+    const float a = c.getFloatAlpha();
+    g.setColour(c.withAlpha(0.22f * a));
+    if (round) g.fillEllipse(r.expanded(r.getWidth() * 0.7f)); else g.fillRoundedRectangle(r.expanded(r.getWidth() * 0.6f), r.getWidth());
+    g.setColour(c);
+    if (round) g.fillEllipse(r); else g.fillRoundedRectangle(r, r.getWidth() * 0.22f);
+    g.setColour(juce::Colours::white.withAlpha(0.45f * a));
+    if (round) g.fillEllipse(r.reduced(r.getWidth() * 0.3f)); else g.fillRoundedRectangle(r.reduced(r.getWidth() * 0.3f), 1);
+}
+inline float db(float lin) { return juce::Decibels::gainToDecibels(lin, -90.0f); }
+inline float lfo(int shape, double ph)                // -1..1: 0 sine, 1 triangle, 2 square
+{
+    ph -= std::floor(ph);
+    return shape == 1 ? (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph) : shape == 2 ? (ph < 0.5 ? 1.0f : -1.0f) : (float) std::sin(ph * juce::MathConstants<double>::twoPi);
+}
 
 struct Spec
 {
@@ -16,8 +44,10 @@ struct Spec
     struct Key     { juce::String label; Act press; On on; bool dark = false; };  // round key named "" / BYPASS = bypass; dark: "on" = pressed-darker
     struct Readout { juce::String orig; std::function<juce::String(SWEffect&)> text; };
     std::vector<Knob> knobs; std::vector<Key> keys; std::vector<Readout> readouts;
+    Anim anim = {}; Extra extra = {};                 // live screens: per-dot colour, plus free drawing on top
 };
 
+inline Spec with(Spec s, Anim a, Extra e = {}) { s.anim = std::move(a); s.extra = std::move(e); return s; }
 inline juce::RangedAudioParameter* par(SWEffect& p, const juce::String& id) { return p.state.getParameter(id); }
 inline void setReal(SWEffect& p, const juce::String& id, float v)
 {
@@ -37,14 +67,18 @@ struct HW : P
     std::atomic<bool> bypassed { false };
     std::atomic<unsigned> hits { 0 };   // synth pads: note-ons 36 + i injected on the next block
     std::atomic<int> sel { 0 };         // UI selection shared by keys / knobs (e.g. PULSE pad)
+    std::atomic<float> inPk { 0 }, outPk { 0 };       // block peaks for the meters / screens
     Spec spec;
     const char *png = nullptr, *json = nullptr; int pngSize = 0, jsonSize = 0;
 
     void processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
         for (auto h = hits.exchange(0), i = 0u; i < 12; ++i) if (h & (1u << i)) m.addEvent(juce::MidiMessage::noteOn(1, 36 + (int) i, 1.0f), 0);
-        if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); return; }
+        const float in = P::getTotalNumInputChannels() > 0 ? b.getMagnitude(0, b.getNumSamples()) : 0.0f;
+        inPk = juce::jmax(inPk.load(), in);
+        if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); outPk = juce::jmax(outPk.load(), in); return; }
         P::processBlock(b, m);
+        outPk = juce::jmax(outPk.load(), b.getMagnitude(0, b.getNumSamples()));
     }
     void setBypass(bool on) { bypassed = on; P::state.state.setProperty("hwbyp", on, nullptr); }
     void setStateInformation(const void* d, int n) override { P::setStateInformation(d, n); bypassed = (bool) P::state.state.getProperty("hwbyp", false); }
@@ -60,7 +94,8 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     struct KnobUI { juce::Point<float> c; bool dark; const Spec::Knob* s; bool hidden = false; };
     struct KeyUI  { juce::Rectangle<float> r; bool round; const Spec::Key* s; bool bypass; };
     struct TextUI { juce::Point<float> c; float size; juce::String orig; const Spec::Readout* s; };
-    std::vector<KnobUI> knobs; std::vector<KeyUI> keys; std::vector<TextUI> texts;
+    std::vector<KnobUI> knobs; std::vector<KeyUI> keys; std::vector<TextUI> texts; std::vector<Dot> dots;
+    float inS = 0, outS = 0; double t0 = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     int drag = -1, pressed = -1; float dragV = 0, dragY = 0; double focusUntil = 0; int focusKnob = -1;
 
     explicit Editor(HW<P>& proc) : juce::AudioProcessorEditor(proc), p(proc)
@@ -98,6 +133,30 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
             if (! s) s = find(p.spec.keys, l);
             keys.push_back({ rect(k["x"], k["y"], k["w"], k["h"]), round, s, byp && ! s });
         }
+        // ---- screen dots: every LED / dot the render had (and every grille hole), drawn live ----
+        if (auto* G = J["grille"].getDynamicObject())
+        {
+            const float gx = G->getProperty("x"), gy = G->getProperty("y"), pp = G->getProperty("p"); const int C = G->getProperty("cols"), R = G->getProperty("rows");
+            for (int c = 0; c < C; ++c) for (int r = 0; r < R; ++r)
+                dots.push_back({ gx - C * pp / 2 + pp * (c + 0.5f), gy - R * pp / 2 + pp * (r + 0.5f), 1.45f, 1.45f, 0, 0, 0, 0, 0, 0, "led", {} });
+        }
+        if (auto* da = J["dots"].getArray()) for (auto& d : *da)
+        {
+            juce::Colour c; if (auto* a = d["c"].getArray()) c = juce::Colour::fromFloatRGBA((float) (*a)[0], (float) (*a)[1], (float) (*a)[2], 1.0f);
+            Dot o { (float) d["x"], (float) d["y"], (float) d["w"], (float) d["h"], 0, 0, 0, 0, 0, 0, d["n"].toString(), c };
+            bool merged = false;
+            if (o.n == "led") for (auto& h : dots) if (h.n == "led" && std::abs(h.x - o.x) < 0.5f && std::abs(h.y - o.y) < 0.5f) { h.c = c; merged = true; }
+            if (! merged) dots.push_back(o);
+        }
+        std::map<juce::String, std::pair<std::set<int>, std::set<int>>> grid;   // distinct columns / rows per group (0.1 mm)
+        for (auto& d : dots) { grid[d.n].first.insert((int) std::round(d.x * 10)); grid[d.n].second.insert((int) std::round(d.y * 10)); }
+        for (auto& d : dots)
+        {
+            auto& [xs, ys] = grid[d.n];
+            d.col = (int) std::distance(xs.begin(), xs.find((int) std::round(d.x * 10))); d.ncol = (int) xs.size();
+            d.row = (int) std::distance(ys.begin(), ys.find((int) std::round(d.y * 10))); d.nrow = (int) ys.size();
+            d.u = d.ncol > 1 ? d.col / (d.ncol - 1.0f) : 0.5f; d.v = d.nrow > 1 ? d.row / (d.nrow - 1.0f) : 0.5f;
+        }
         for (auto& t : *J["texts"].getArray())
         {
             const juce::String o = t["text"].toString();
@@ -110,7 +169,11 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     { return { ((float) x - cx) * K + getWidth() * 0.5f, (cy - (float) y) * K + getHeight() * 0.5f }; }
     juce::Rectangle<float> rect(const juce::var& x, const juce::var& y, const juce::var& w, const juce::var& h) const
     { return juce::Rectangle<float>((float) w * K, (float) h * K).withCentre(pos(x, y)); }
-    void timerCallback() override { repaint(); }
+    void timerCallback() override
+    {
+        inS = juce::jmax(p.inPk.exchange(0), inS * 0.86f); outS = juce::jmax(p.outPk.exchange(0), outS * 0.86f);
+        repaint();
+    }
     juce::RangedAudioParameter* kp(const KnobUI& k) { return k.s ? par(p, k.s->pfn ? k.s->pfn(p) : k.s->param) : nullptr; }
 
     float angleOf(const KnobUI& k)
@@ -130,6 +193,17 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         const auto red = juce::Colour(255, 40, 24);
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(img, getLocalBounds().toFloat());
+        Ctx ctx { p, juce::Time::getMillisecondCounterHiRes() / 1000.0 - t0, db(inS), db(outS), K, [this](float x, float y) { return pos(x, y); }, p.sel.load() };
+        static const juce::StringArray dark { "led", "runled", "tap", "seg", "die" };   // dots on black screens keep a dim "off" body
+        for (auto& d : dots)
+        {
+            const auto c = p.bypassed ? OFF : p.spec.anim ? p.spec.anim(d, ctx) : d.c;
+            const auto r = juce::Rectangle<float>(juce::jmax(d.w, 0.6f) * K, juce::jmax(d.h, 0.6f) * K).withCentre(pos(d.x, d.y));
+            const bool round = d.n != "led" && d.n != "tap" && d.n != "pxbase" && d.n != "seg" && d.n != "thr" && d.n != "needle";
+            if (c.getAlpha() > 0) { if (d.n == "pxbase") { g.setColour(c.withMultipliedAlpha(0.5f)); g.fillRoundedRectangle(r, K * 1.2f); } else glowDot(g, r, c, round); }
+            else if (dark.contains(d.n)) { g.setColour(juce::Colour(30, 26, 26)); if (round) g.fillEllipse(r); else g.fillRoundedRectangle(r, r.getWidth() * 0.22f); }
+        }
+        if (p.spec.extra && ! p.bypassed) p.spec.extra(g, ctx);
         for (int i = 0; i < (int) keys.size(); ++i)
         {
             auto& k = keys[(size_t) i];

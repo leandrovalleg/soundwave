@@ -17,4 +17,13 @@ static Spec make()
     for (int k = 0; k < 15; ++k) s.keys.push_back(pianoKey("skey#" + juce::String(k), sharp[k % 5]));
     return s;
 }
-HW_ENTRY(Tune, tune3, make())
+// the frosted meter shows the selected KEY as a big dot letter
+static juce::Colour screen(const Dot& d, Ctx&) { return d.n == "mdot" ? OFF : d.c; }
+static void letter(juce::Graphics& g, Ctx& c)
+{
+    g.setFont(sw::display(15 * c.K));
+    const auto r = juce::Rectangle<float>(30 * c.K, 18 * c.K).withCentre(c.px(0, 0.6f));
+    for (auto al : { 0.25f, 1.0f })
+    { g.setColour(RED.withAlpha(al)); g.drawText(Tune::keys[c.p.geti("key")], r, juce::Justification::centred); }
+}
+HW_ENTRY(Tune, tune3, with(make(), screen, letter))

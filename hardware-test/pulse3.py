@@ -402,6 +402,23 @@ if SHOT == "hw":
             J["texts"].append({"text": t_.data.body, "x": t_.location.x / U, "y": t_.location.y / U, "size": t_.data.size / U,
                                "font": os.path.basename(t_.data.font.filepath)})
             t_.hide_render = True
+    # screen dots / LEDs: drawn live by the editor (animated), so hidden here; colour = how the render lit them
+    DOTN = ("led", "runled", "tap", "seg", "thr", "heat", "pxdot", "pxbase", "ring", "needle", "mdot", "cdot", "die")
+    J["dots"] = []
+    for o in scn.objects:
+        if o.type == "MESH" and o.name.split(".")[0] in DOTN and not o.hide_render:
+            bx = [(o.matrix_world @ Vector(v)) for v in o.bound_box]
+            dx0, dx1 = min(v.x for v in bx) / U, max(v.x for v in bx) / U; dy0, dy1 = min(v.y for v in bx) / U, max(v.y for v in bx) / U
+            col = None
+            if o.data.materials and o.data.materials[0] and o.data.materials[0].node_tree:
+                b_ = o.data.materials[0].node_tree.nodes.get("Principled BSDF")
+                if b_ and b_.inputs["Emission Strength"].default_value > 0.5:
+                    c_ = b_.inputs["Emission Color"].default_value; col = [round(c_[0], 3), round(c_[1], 3), round(c_[2], 3)]
+            J["dots"].append({"n": o.name.split(".")[0], "x": round((dx0 + dx1) / 2, 3), "y": round((dy0 + dy1) / 2, 3),
+                              "w": round(dx1 - dx0, 3), "h": round(dy1 - dy0, 3), "c": col})
+            o.hide_render = True
+    if "COLS" in globals() and "gw" in globals():   # PULSE-language grille: every hole, for patterns that light any of them
+        J["grille"] = {"x": GX, "y": GY, "p": P, "cols": COLS, "rows": ROWS}
     json.dump(J, open(os.path.join(OUT, HWNAME + "_hw.json"), "w"), indent=1)
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
