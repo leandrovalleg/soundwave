@@ -346,6 +346,59 @@ if SHOT == "layer_lit":
     for k, m in enumerate(BTN_MATS):
         b = m.node_tree.nodes["Principled BSDF"]
         b.inputs["Emission Color"].default_value = (1, 0.03, 0.02, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 0.5 if k == 0 else 1.5
+if SHOT == "hw":
+    # UI layer for the JUCE HW editors: top-down ortho framing the device at 8 px/mm (2x), transparent film,
+    # live-drawn parts hidden (knob indicators, readout text), selected-key red neutralised; geometry to JSON.
+    import json
+    HWNAME = "pulse3_"[:-1]
+    PXMM = 8.0
+    devs = [o for o in scn.objects if o.type == "MESH" and o.name != "cyc" and not o.hide_render]
+    xs, ys = [], []
+    for o in devs:
+        for v in o.bound_box:
+            w_ = o.matrix_world @ Vector(v); xs.append(w_.x / U); ys.append(w_.y / U)
+    x0, x1, y0, y1 = min(xs) - 3, max(xs) + 3, min(ys) - 3, max(ys) + 3
+    cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    cam.data.type = "ORTHO"; cam.data.ortho_scale = max(wm, hm) * U
+    cc.mute = True; cam.location = (cxm * U, cym * U, 0.6); cam.rotation_euler = (0, 0, 0); cam.data.dof.use_dof = False
+    r.resolution_x, r.resolution_y = int(round(wm * PXMM)), int(round(hm * PXMM)); r.film_transparent = True
+    cyc.hide_render = True
+    def mname(o): return o.data.materials[0].name if getattr(o.data, "materials", None) and len(o.data.materials) else ""
+    texts = [o for o in scn.objects if o.type == "FONT"]
+    def near(x, y, dmin, dmax):          # printed name centred under the part
+        best = None
+        for t_ in texts:
+            tx, ty = t_.location.x / U, t_.location.y / U
+            if abs(tx - x) < 1.0 and dmin <= y - ty <= dmax and any(ch.isalpha() for ch in t_.data.body):
+                if best is None or y - ty < best[0]: best = (y - ty, t_.data.body)
+        return best[1] if best else ""
+    J = {"name": HWNAME, "pxmm": PXMM / 2, "cx": cxm, "cy": cym, "w": wm, "h": hm, "knobs": [], "keys": [], "texts": []}
+    for o in scn.objects:
+        if o.name.startswith("ind") and o.type == "MESH":
+            x, y = o.location.x / U, o.location.y / U
+            J["knobs"].append({"x": x, "y": y, "dark": mname(o).startswith("ink"), "label": near(x, y, 10, 16)})
+            o.hide_render = True
+    KEYS = ("btn", "key", "pad", "obtn", "fkey", "nkey")
+    SIL_N = next((m for m in bpy.data.materials if m.name == "sil"), None)
+    for o in scn.objects:
+        if o.type == "MESH" and o.name.split(".")[0] in KEYS and not o.hide_render:
+            bx = [(o.matrix_world @ Vector(v)) for v in o.bound_box]
+            kx0, kx1 = min(v.x for v in bx) / U, max(v.x for v in bx) / U; ky0, ky1 = min(v.y for v in bx) / U, max(v.y for v in bx) / U
+            x, y = (kx0 + kx1) / 2, (ky0 + ky1) / 2
+            leg = ""
+            for t_ in texts:
+                if abs(t_.location.x / U - x) < (kx1 - kx0) / 2 and abs(t_.location.y / U - y) < (ky1 - ky0) / 2 and t_.location.z / U > T: leg = t_.data.body
+            red = mname(o).startswith("silr")
+            J["keys"].append({"x": x, "y": y, "w": kx1 - kx0, "h": ky1 - ky0, "round": o.name.startswith("obtn"), "red": red,
+                              "kind": o.name.split(".")[0], "legend": leg, "label": near(x, y, 4, 12)})
+            if red and SIL_N: o.data.materials[0] = SIL_N
+    for t_ in texts:
+        mats = t_.data.materials
+        if mats and mats[0].name.startswith("segon"):
+            J["texts"].append({"text": t_.data.body, "x": t_.location.x / U, "y": t_.location.y / U, "size": t_.data.size / U,
+                               "font": os.path.basename(t_.data.font.filepath)})
+            t_.hide_render = True
+    json.dump(J, open(os.path.join(OUT, HWNAME + "_hw.json"), "w"), indent=1)
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8
