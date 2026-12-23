@@ -220,6 +220,9 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
                 return true;
             };
             auto fill = [&] { if (k.round) g.fillEllipse(k.r.reduced(K * 0.3f)); else g.fillRoundedRectangle(k.r.reduced(K * 0.25f), K * 1.6f); };
+            juce::Graphics::ScopedSaveState ss(g);   // overlapping keys (piano sharps over naturals) keep their own pixels
+            for (auto& o : keys) if (&o != &k && o.r.intersects(k.r) && o.r.getWidth() < k.r.getWidth() * 0.9f) g.excludeClipRegion(o.r.toNearestInt());
+            if (k.r.getHeight() > k.r.getWidth() * 2.5f) g.reduceClipRegion(r.withTrimmedTop(K * 2.2f).toNearestInt());   // long keys: skip the rail over their top
             if (down || off || (on && k.s->dark)) crop(imgDown);        // physically pressed (or latched in)
             else if (on && ! crop(imgLit)) { g.setColour(red.withAlpha(0.62f)); fill(); }
             if (on && k.s->dark) { g.setColour(juce::Colours::black.withAlpha(0.3f)); fill(); }
