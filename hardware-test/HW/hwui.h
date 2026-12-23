@@ -12,8 +12,8 @@ using On  = std::function<bool(SWEffect&)>;
 
 struct Spec
 {
-    struct Knob    { juce::String label, param; std::vector<float> detents; };   // detents: angles (deg) of a choice selector
-    struct Key     { juce::String label; Act press; On on; };                     // label "" + round key = BYPASS
+    struct Knob    { juce::String label, param; std::vector<float> detents = {}; std::function<juce::String(SWEffect&)> pfn = {}; };   // detents: selector angles (deg); pfn: param chosen live
+    struct Key     { juce::String label; Act press; On on; bool dark = false; };  // round key named "" / BYPASS = bypass; dark: "on" = pressed-darker
     struct Readout { juce::String orig; std::function<juce::String(SWEffect&)> text; };
     std::vector<Knob> knobs; std::vector<Key> keys; std::vector<Readout> readouts;
 };
@@ -34,11 +34,14 @@ template <class P>
 struct HW : P
 {
     std::atomic<bool> bypassed { false };
+    std::atomic<unsigned> hits { 0 };   // synth pads: note-ons 36 + i injected on the next block
+    std::atomic<int> sel { 0 };         // UI selection shared by keys / knobs (e.g. PULSE pad)
     Spec spec;
     const char *png = nullptr, *json = nullptr; int pngSize = 0, jsonSize = 0;
 
     void processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
+        for (auto h = hits.exchange(0), i = 0u; i < 12; ++i) if (h & (1u << i)) m.addEvent(juce::MidiMessage::noteOn(1, 36 + (int) i, 1.0f), 0);
         if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); return; }
         P::processBlock(b, m);
     }
@@ -53,7 +56,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     HW<P>& p;
     juce::Image img;
     float K = 4, cx = 0, cy = 0;
-    struct KnobUI { juce::Point<float> c; bool dark; const Spec::Knob* s; };
+    struct KnobUI { juce::Point<float> c; bool dark; const Spec::Knob* s; bool hidden = false; };
     struct KeyUI  { juce::Rectangle<float> r; bool round; const Spec::Key* s; bool bypass; };
     struct TextUI { juce::Point<float> c; float size; juce::String orig; const Spec::Readout* s; };
     std::vector<KnobUI> knobs; std::vector<KeyUI> keys; std::vector<TextUI> texts;
@@ -66,12 +69,33 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         K = (float) J["pxmm"]; cx = (float) J["cx"]; cy = (float) J["cy"];
         setSize((int) std::round((float) J["w"] * K), (int) std::round((float) J["h"] * K));
         auto find = [](auto& v, const juce::String& l) -> decltype(&v[0]) { for (auto& e : v) if (e.label == l) return &e; return nullptr; };
+        std::map<juce::String, int> seen;   // repeated names (PRISM bands): "FREQ#2" = third FREQ knob, else plain "FREQ"
         for (auto& k : *J["knobs"].getArray())
-            knobs.push_back({ pos(k["x"], k["y"]), (bool) k["dark"], find(p.spec.knobs, k["label"].toString()) });
-        for (auto& k : *J["keys"].getArray())
         {
-            const bool round = k["round"], byp = round && k["label"].toString().isEmpty();
-            keys.push_back({ rect(k["x"], k["y"], k["w"], k["h"]), round, find(p.spec.keys, k["label"].toString()), byp });
+            const auto l = k["label"].toString(); const int n = seen[l]++;
+            auto* s = find(p.spec.knobs, l + "#" + juce::String(n)); if (! s) s = find(p.spec.knobs, l);
+            knobs.push_back({ pos(k["x"], k["y"]), (bool) k["dark"], s });
+        }
+        for (auto& s : p.spec.knobs)        // "@x,y": a control the JSON has no indicator for (thumbwheels): invisible drag zone
+            if (s.label.startsWith("@"))
+                knobs.push_back({ pos(s.label.substring(1).upToFirstOccurrenceOf(",", false, false).getFloatValue(),
+                                      s.label.fromFirstOccurrenceOf(",", false, false).getFloatValue()), false, &s, true });
+        auto& ka = *J["keys"].getArray();
+        auto rank = [&](const juce::var& k)   // "pad#3": 4th of its kind in reading order (rows top-down, then left-right)
+        {
+            int n = 0; auto row = [](const juce::var& v) { return (int) std::round(-(float) v["y"] / 3); };
+            for (auto& o : ka)
+                if (o["kind"] == k["kind"] && (row(o) < row(k) || (row(o) == row(k) && (float) o["x"] < (float) k["x"]))) ++n;
+            return n;
+        };
+        for (auto& k : ka)
+        {
+            const bool round = k["round"], byp = round && (k["label"].toString().isEmpty() || k["label"].toString() == "BYPASS") && k["legend"].toString().isEmpty();
+            const auto* s = find(p.spec.keys, k["kind"].toString() + "#" + juce::String(rank(k)));
+            const auto l = k["legend"].toString().isNotEmpty() ? k["legend"].toString() : k["label"].toString(); const int n = seen["key:" + l]++;
+            if (! s) s = find(p.spec.keys, l + "#" + juce::String(n));
+            if (! s) s = find(p.spec.keys, l);
+            keys.push_back({ rect(k["x"], k["y"], k["w"], k["h"]), round, s, byp && ! s });
         }
         for (auto& t : *J["texts"].getArray())
         {
@@ -86,10 +110,11 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     juce::Rectangle<float> rect(const juce::var& x, const juce::var& y, const juce::var& w, const juce::var& h) const
     { return juce::Rectangle<float>((float) w * K, (float) h * K).withCentre(pos(x, y)); }
     void timerCallback() override { repaint(); }
+    juce::RangedAudioParameter* kp(const KnobUI& k) { return k.s ? par(p, k.s->pfn ? k.s->pfn(p) : k.s->param) : nullptr; }
 
     float angleOf(const KnobUI& k)
     {
-        auto* q = k.s ? par(p, k.s->param) : nullptr;
+        auto* q = kp(k);
         if (q == nullptr) return 0;
         if (! k.s->detents.empty())
         {
@@ -109,12 +134,13 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
             auto& k = keys[(size_t) i];
             const bool on = k.s && k.s->on && k.s->on(p), off = k.bypass && p.bypassed;
             auto fill = [&] { if (k.round) g.fillEllipse(k.r.reduced(K * 0.3f)); else g.fillRoundedRectangle(k.r.reduced(K * 0.25f), K * 1.6f); };
-            if (on)  { g.setColour(red.withAlpha(0.62f)); fill(); }
+            if (on)  { g.setColour(k.s->dark ? juce::Colours::black.withAlpha(0.35f) : red.withAlpha(0.62f)); fill(); }
             if (off) { g.setColour(juce::Colours::black.withAlpha(0.42f)); fill(); }
             if (pressed == i) { g.setColour(juce::Colours::black.withAlpha(0.22f)); fill(); }
         }
         for (auto& k : knobs)
         {
+            if (k.hidden) continue;
             const float a = juce::degreesToRadians(angleOf(k));
             g.setColour(k.dark ? juce::Colour(24, 24, 26) : juce::Colour(236, 236, 233));
             g.drawLine({ k.c.translated(std::sin(a) * 1.4f * K, -std::cos(a) * 1.4f * K), k.c.translated(std::sin(a) * 4.3f * K, -std::cos(a) * 4.3f * K) }, 0.6f * K);
@@ -131,7 +157,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     }
     juce::String knobText(const KnobUI& k)
     {
-        auto* q = k.s ? par(p, k.s->param) : nullptr;
+        auto* q = kp(k);
         return q ? q->getCurrentValueAsText().toUpperCase() : juce::String();
     }
 
@@ -147,13 +173,13 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
             }
         for (int j = 0; j < (int) knobs.size(); ++j)
             if (knobs[(size_t) j].s && e.position.getDistanceFrom(knobs[(size_t) j].c) < 7 * K)
-                if (auto* q = par(p, knobs[(size_t) j].s->param))
+                if (auto* q = kp(knobs[(size_t) j]))
                 { drag = j; dragV = q->getValue(); dragY = e.position.y; q->beginChangeGesture(); focusKnob = j; focusUntil = juce::Time::getMillisecondCounterHiRes() + 1400; return; }
     }
     void mouseDrag(const juce::MouseEvent& e) override
     {
         if (drag < 0) return;
-        auto& k = knobs[(size_t) drag]; auto* q = par(p, k.s->param);
+        auto& k = knobs[(size_t) drag]; auto* q = kp(k);
         float v = juce::jlimit(0.0f, 1.0f, dragV + (dragY - e.position.y) / (e.mods.isShiftDown() ? 600.0f : 150.0f));
         if (! k.s->detents.empty()) v = q->convertTo0to1(std::round(q->convertFrom0to1(v)));
         q->setValueNotifyingHost(v);
@@ -161,14 +187,14 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     }
     void mouseUp(const juce::MouseEvent&) override
     {
-        if (drag >= 0) if (auto* q = par(p, knobs[(size_t) drag].s->param)) q->endChangeGesture();
+        if (drag >= 0) if (auto* q = kp(knobs[(size_t) drag])) q->endChangeGesture();
         drag = pressed = -1;
     }
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
         for (auto& k : knobs)
             if (k.s && e.position.getDistanceFrom(k.c) < 7 * K)
-                if (auto* q = par(p, k.s->param)) q->setValueNotifyingHost(q->getDefaultValue());
+                if (auto* q = kp(k)) q->setValueNotifyingHost(q->getDefaultValue());
     }
 };
 

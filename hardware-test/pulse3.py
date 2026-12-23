@@ -378,7 +378,7 @@ if SHOT == "hw":
             x, y = o.location.x / U, o.location.y / U
             J["knobs"].append({"x": x, "y": y, "dark": mname(o).startswith("ink"), "label": near(x, y, 10, 16)})
             o.hide_render = True
-    KEYS = ("btn", "key", "pad", "obtn", "fkey", "nkey")
+    KEYS = ("btn", "key", "pad", "obtn", "fkey", "nkey", "skey")
     SIL_N = next((m for m in bpy.data.materials if m.name == "sil"), None)
     for o in scn.objects:
         if o.type == "MESH" and o.name.split(".")[0] in KEYS and not o.hide_render:

@@ -105,7 +105,7 @@ prism("keybed", rrect(NK * KW + 0.6, KH + 0.6, 1.0), T - 3.0, T - 2.8, [GASKET],
 NAT = "C D E F G A B".split()
 for k in range(NK):
     x = KX0 + (k + 0.5) * KW
-    down = NAT[k % 7] == "C" and k < 21          # the selected KEY (C) sits pressed: darker and 0.8 mm lower
+    down = NAT[k % 7] == "C" and k < 21 and SHOT != "hw"          # the selected KEY (C) sits pressed: darker and 0.8 mm lower
     if not down: prism("klit", rrect(KW - 1.6, KH - 3, 0.8), T - 2.75, T - 2.6, [LITW], x, KY0 + KH / 2 - 1)
     prism("nkey", rrect(KW - 0.7, KH, 0.6), T - 2.4, T + 1.2 - (0.8 if down else 0), [FKEYD if down else FKEY], x, KY0 + KH / 2, chamfer=0.9, cseg=6)
 for o_ in range(3):
