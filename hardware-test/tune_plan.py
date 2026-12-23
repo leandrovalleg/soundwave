@@ -89,19 +89,19 @@ pod(32, -18, 90, 18)
 knob(61, 2, "#f1f1ef", "#111", "AMOUNT", 1.0, N("0", "", "100"))
 # ---- bottom: two-octave piano, translucent naturals lit from below (scale = white, root = red), graphite sharps ----
 pod(-90, -56, 90, -24)
-KW, KH, KX0, KY0 = 10.2, 26, -71.4, -53.5
+KW, KH, KX0, KY0 = 7.6, 24, -79.8, -54.5
 nat = "C D E F G A B".split()
-for o_ in range(2):
+for o_ in range(3):
     for i, n in enumerate(nat):
         x = KX0 + (o_ * 7 + i) * KW
         g = "url(#lit_r)" if n == "C" else "url(#lit_w)"
         rr(x + 0.25, KY0, x + KW - 0.25, KY0 + KH, 1.2, g, 'filter="url(#sh)" stroke="#ffffff88" stroke-width=".3"')
         if n == "C": rr(x + 0.25, KY0, x + KW - 0.25, KY0 + KH, 1.2, "none", 'stroke="#ff3b30" stroke-width="1.2" opacity=".55" filter="url(#glow)"')
-        t(n, x + KW / 2, KY0 + 2.2, 1.6, fill="#d71921" if n != "C" else "#fff")
+        t(n, x + KW / 2, KY0 + 2.2, 1.4, fill="#d71921" if n != "C" else "#fff")
     for i in (0, 1, 3, 4, 5):
         x = KX0 + (o_ * 7 + i + 1) * KW
-        rr(x - 3.2, KY0 + KH - 15, x + 3.2, KY0 + KH, 1.0, "#2c2d30", 'filter="url(#sh)" stroke="#111" stroke-width=".3"')
-t("KEY", -82, -40, 1.8)
+        rr(x - 2.3, KY0 + KH - 14.5, x + 2.3, KY0 + KH, 0.8, "#2c2d30", 'filter="url(#sh)" stroke="#111" stroke-width=".3"')
+t("KEY", 0, -28.2, 1.6)
 a("</svg>")
 o = [l.replace('fill="#111"', 'fill="#fff"').replace('fill="#555"', 'fill="#ffd6d2"').replace('stroke="#222"', 'stroke="#fff"') for l in o]   # ink on red
 open("out/tune_plan.svg", "w").write("\n".join(o))
