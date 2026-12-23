@@ -17,7 +17,7 @@ function(hw_plugin NAME CODE SCRIPT)   # extra args (IS_SYNTH ...) go to juce_ad
     return()
   endif()
   juce_add_binary_data(${NAME}Data HEADER_NAME HWData.h NAMESPACE HWData
-    SOURCES ${OUT}/${SCRIPT}_alu_hw.png ${OUT}/${SCRIPT}_hw.json)
+    SOURCES ${OUT}/${SCRIPT}_alu_hw.png ${OUT}/${SCRIPT}_alu_hw_down.png ${OUT}/${SCRIPT}_alu_hw_lit.png ${OUT}/${SCRIPT}_hw.json)
   juce_add_plugin(${NAME}HW ${ARGN}
     COMPANY_NAME "SoundWave" PLUGIN_MANUFACTURER_CODE Sndw PLUGIN_CODE ${CODE}
     PRODUCT_NAME "SW ${NAME} HW" FORMATS ${FORMATS} COPY_PLUGIN_AFTER_BUILD FALSE)

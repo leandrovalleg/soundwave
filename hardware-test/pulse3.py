@@ -346,7 +346,7 @@ if SHOT == "layer_lit":
     for k, m in enumerate(BTN_MATS):
         b = m.node_tree.nodes["Principled BSDF"]
         b.inputs["Emission Color"].default_value = (1, 0.03, 0.02, 1) if k == 0 else (1, 1, 1, 1); b.inputs["Emission Strength"].default_value = 0.5 if k == 0 else 1.5
-if SHOT == "hw":
+if SHOT.startswith("hw"):     # hw = UI background; hw_down = every key pressed; hw_lit = every key in its "on" colour
     # UI layer for the JUCE HW editors: top-down ortho framing the device at 8 px/mm (2x), transparent film,
     # live-drawn parts hidden (knob indicators, readout text), selected-key red neutralised; geometry to JSON.
     import json
@@ -419,7 +419,36 @@ if SHOT == "hw":
             o.hide_render = True
     if "COLS" in globals() and "gw" in globals():   # PULSE-language grille: every hole, for patterns that light any of them
         J["grille"] = {"x": GX, "y": GY, "p": P, "cols": COLS, "rows": ROWS}
-    json.dump(J, open(os.path.join(OUT, HWNAME + "_hw.json"), "w"), indent=1)
+    if SHOT == "hw": json.dump(J, open(os.path.join(OUT, HWNAME + "_hw.json"), "w"), indent=1)
+    keyobjs = [o for o in scn.objects if o.type == "MESH" and o.name.split(".")[0] in KEYS and not o.hide_render]
+    boxes = []
+    for o in keyobjs:
+        bx = [(o.matrix_world @ Vector(v)) / U for v in o.bound_box]
+        boxes.append((min(v.x for v in bx), max(v.x for v in bx), min(v.y for v in bx), max(v.y for v in bx), o))
+    def on_key(o):                        # legends / icons / bases that ride on a key
+        bx = [(o.matrix_world @ Vector(v)) / U for v in o.bound_box] if o.type == "MESH" else [o.location / U]
+        x, y = sum(v.x for v in bx) / len(bx), sum(v.y for v in bx) / len(bx)
+        return any(b[0] - 0.3 < x < b[1] + 0.3 and b[2] - 0.3 < y < b[3] + 0.3 and (max(v.x for v in bx) - min(v.x for v in bx)) <= (b[1] - b[0]) + 1 for b in boxes)
+    riders = [o for o in scn.objects if o not in keyobjs and o.type in ("MESH", "FONT") and o.name.split(".")[0] in ("btnleg", "kdot", "icon", "btnsym", "t_" + "") or
+              (o.type == "FONT" and o.location.z / U > T + 0.5)]
+    riders = [o for o in riders if on_key(o)]
+    if SHOT == "hw_down":
+        for o in keyobjs + riders: o.location.z -= 1.2 * U
+    if SHOT == "hw_lit":
+        LIT_R = mat("litkey", (0.62, 0.012, 0.018), rough=0.5, emit=(1, 0.06, 0.03), es=0.6)
+        for o in keyobjs:
+            m0 = o.data.materials[0] if o.data.materials else None
+            if m0 is None: continue
+            b_ = m0.node_tree.nodes.get("Principled BSDF") if m0.node_tree else None
+            frosted = b_ is not None and b_.inputs["Transmission Weight"].default_value > 0.5
+            if frosted:                       # translucent caps glow from below
+                m1 = m0.copy(); b1 = m1.node_tree.nodes.get("Principled BSDF")
+                b1.inputs["Emission Color"].default_value = (1, 0.12, 0.06, 1); b1.inputs["Emission Strength"].default_value = 1.2
+                o.data.materials[0] = m1
+            else:
+                o.data.materials[0] = SIL_R if "SIL_R" in globals() else LIT_R
+        for o in scn.objects:
+            if o.name.startswith("kled") and o.type == "MESH": o.data.materials[0] = LED_R
 r.resolution_percentage = PCT
 r.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
 scn.cycles.use_denoising = True; scn.cycles.max_bounces = 8

@@ -69,7 +69,7 @@ struct HW : P
     std::atomic<int> sel { 0 };         // UI selection shared by keys / knobs (e.g. PULSE pad)
     std::atomic<float> inPk { 0 }, outPk { 0 };       // block peaks for the meters / screens
     Spec spec;
-    const char *png = nullptr, *json = nullptr; int pngSize = 0, jsonSize = 0;
+    const char *png = nullptr, *json = nullptr, *pngDown = nullptr, *pngLit = nullptr; int pngSize = 0, jsonSize = 0, pngDownSize = 0, pngLitSize = 0;
 
     void processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
@@ -89,18 +89,20 @@ template <class P>
 struct Editor : juce::AudioProcessorEditor, juce::Timer
 {
     HW<P>& p;
-    juce::Image img;
+    juce::Image img, imgDown, imgLit;   // background, every key pressed, every key on: keys are cropped from these
     float K = 4, cx = 0, cy = 0;
     struct KnobUI { juce::Point<float> c; bool dark; const Spec::Knob* s; bool hidden = false; };
     struct KeyUI  { juce::Rectangle<float> r; bool round; const Spec::Key* s; bool bypass; };
     struct TextUI { juce::Point<float> c; float size; juce::String orig; const Spec::Readout* s; };
     std::vector<KnobUI> knobs; std::vector<KeyUI> keys; std::vector<TextUI> texts; std::vector<Dot> dots;
     float inS = 0, outS = 0; double t0 = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-    int drag = -1, pressed = -1; float dragV = 0, dragY = 0; double focusUntil = 0; int focusKnob = -1;
+    int drag = -1, pressed = -1, lastPressed = -1; double pressUntil = 0; float dragV = 0, dragY = 0; double focusUntil = 0; int focusKnob = -1;
 
     explicit Editor(HW<P>& proc) : juce::AudioProcessorEditor(proc), p(proc)
     {
         img = juce::ImageCache::getFromMemory(p.png, p.pngSize);
+        imgDown = juce::ImageCache::getFromMemory(p.pngDown, p.pngDownSize);
+        imgLit = juce::ImageCache::getFromMemory(p.pngLit, p.pngLitSize);
         auto J = juce::JSON::parse(juce::String::fromUTF8(p.json, p.jsonSize));
         K = (float) J["pxmm"]; cx = (float) J["cx"]; cy = (float) J["cy"];
         setSize((int) std::round((float) J["w"] * K), (int) std::round((float) J["h"] * K));
@@ -208,10 +210,20 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         {
             auto& k = keys[(size_t) i];
             const bool on = k.s && k.s->on && k.s->on(p), off = k.bypass && p.bypassed;
+            const bool down = pressed == i || (i == lastPressed && juce::Time::getMillisecondCounterHiRes() < pressUntil);
+            const auto r = k.r.expanded((k.round ? 1.0f : 0.35f) * K);   // tight: neighbours in the other layers are pressed too
+            auto crop = [&](const juce::Image& src)   // same pixels of another full render of the device
+            {
+                if (! src.isValid()) return false;
+                const float sx = src.getWidth() / (float) getWidth();
+                g.drawImage(src, r.getX(), r.getY(), r.getWidth(), r.getHeight(), r.getX() * sx, r.getY() * sx, r.getWidth() * sx, r.getHeight() * sx);
+                return true;
+            };
             auto fill = [&] { if (k.round) g.fillEllipse(k.r.reduced(K * 0.3f)); else g.fillRoundedRectangle(k.r.reduced(K * 0.25f), K * 1.6f); };
-            if (on)  { g.setColour(k.s->dark ? juce::Colours::black.withAlpha(0.35f) : red.withAlpha(0.62f)); fill(); }
-            if (off) { g.setColour(juce::Colours::black.withAlpha(0.42f)); fill(); }
-            if (pressed == i) { g.setColour(juce::Colours::black.withAlpha(0.22f)); fill(); }
+            if (down || off || (on && k.s->dark)) crop(imgDown);        // physically pressed (or latched in)
+            else if (on && ! crop(imgLit)) { g.setColour(red.withAlpha(0.62f)); fill(); }
+            if (on && k.s->dark) { g.setColour(juce::Colours::black.withAlpha(0.3f)); fill(); }
+            if (off) { g.setColour(juce::Colours::black.withAlpha(0.25f)); fill(); }
         }
         for (auto& k : knobs)
         {
@@ -241,7 +253,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         for (int i = 0; i < (int) keys.size(); ++i)
             if (keys[(size_t) i].r.contains(e.position))
             {
-                pressed = i;
+                pressed = lastPressed = i; pressUntil = juce::Time::getMillisecondCounterHiRes() + 140;   // a click always shows the travel
                 if (keys[(size_t) i].bypass) p.setBypass(! p.bypassed);
                 else if (auto* s = keys[(size_t) i].s; s && s->press) s->press(p);
                 return;
@@ -283,6 +295,8 @@ template <class P> juce::AudioProcessorEditor* HW<P>::createEditor() { return ne
         auto* p = new hwui::HW<Class>();                                                    \
         p->png = HWData::NAME##_alu_hw_png; p->pngSize = HWData::NAME##_alu_hw_pngSize;     \
         p->json = HWData::NAME##_hw_json; p->jsonSize = HWData::NAME##_hw_jsonSize;         \
+        p->pngDown = HWData::NAME##_alu_hw_down_png; p->pngDownSize = HWData::NAME##_alu_hw_down_pngSize; \
+        p->pngLit = HWData::NAME##_alu_hw_lit_png; p->pngLitSize = HWData::NAME##_alu_hw_lit_pngSize;     \
         p->spec = __VA_ARGS__;                                                              \
         return p;                                                                           \
     }

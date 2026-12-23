@@ -27,7 +27,7 @@ for _cx, _cy, _w, _h in PODS_:
 '''
 name = sys.argv[1]; smp = sys.argv[2] if len(sys.argv) > 2 else "16"; pct = sys.argv[3] if len(sys.argv) > 3 else "40"
 FINAL = len(sys.argv) > 4 and sys.argv[4] in ("final", "hw")
-VIEWS = ("hw",) if len(sys.argv) > 4 and sys.argv[4] == "hw" else ("front", "hero")   # hw: UI layer + JSON for the HW builds   # python pods.py NAME 48 100 final -> front + hero finals with pods, in place
+VIEWS = ("hw", "hw_down", "hw_lit") if len(sys.argv) > 4 and sys.argv[4] == "hw" else ("front", "hero")   # hw: UI layer + JSON for the HW builds   # python pods.py NAME 48 100 final -> front + hero finals with pods, in place
 src = open(name + ".py").read()
 for mark in ("REST = SRC", "finish(", "# ================= studio"):
     i = src.find("\n" + mark)
