@@ -361,8 +361,10 @@ if SHOT == "hw":
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.type = "ORTHO"; cam.data.ortho_scale = max(wm, hm) * U
     cc.mute = True; cam.location = (cxm * U, cym * U, 0.6); cam.rotation_euler = (0, 0, 0); cam.data.dof.use_dof = False
-    r.resolution_x, r.resolution_y = int(round(wm * PXMM)), int(round(hm * PXMM)); r.film_transparent = True
-    cyc.hide_render = True
+    x0, x1, y0, y1 = x0 - 9, x1 + 9, y0 - 12, y1 + 6      # room for the contact shadow on the studio floor
+    cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    cam.data.ortho_scale = max(wm, hm) * U; cam.location = (cxm * U, cym * U, 0.6)
+    r.resolution_x, r.resolution_y = int(round(wm * PXMM)), int(round(hm * PXMM))
     def mname(o): return o.data.materials[0].name if getattr(o.data, "materials", None) and len(o.data.materials) else ""
     texts = [o for o in scn.objects if o.type == "FONT"]
     def near(x, y, dmin, dmax):          # printed name centred under the part
