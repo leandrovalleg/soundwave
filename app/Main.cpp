@@ -3487,7 +3487,6 @@ struct PianoRoll : Component
         for (auto* b : { &stepsBtn, &pianoBtn })
         {
             b->setClickingTogglesState (true); b->setRadioGroupId (88); addAndMakeVisible (b);
-            b->setColour (TextButton::buttonOnColourId, sw::colour::text); b->setColour (TextButton::textColourOnId, sw::colour::card);
         }
         stepsBtn.setTooltip ("Secuenciador de pasos: una fila por sonido de bateria, clic para poner o quitar");
         stepsBtn.onClick = [this] { setSteps (true); }; pianoBtn.onClick = [this] { setSteps (false); };
@@ -4738,7 +4737,6 @@ struct DeviceChain : Component, DragAndDropTarget
             if (n.startsWith ("SW ")) n = n.substring (3);
             auto* b = tabs.add (new Pill (n));
             b->setClickingTogglesState (true); b->setRadioGroupId (77);
-            b->setColour (TextButton::buttonOnColourId, sw::colour::text); b->setColour (TextButton::textColourOnId, sw::colour::card);
             b->onClick = [this, i] { shown = i; resized(); };
             addAndMakeVisible (b);
         }
