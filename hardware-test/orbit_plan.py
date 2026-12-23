@@ -3,7 +3,7 @@
 import math
 SRCP = open("wall_plan.py").read()
 exec(SRCP[:SRCP.index("a(f'<svg")])
-W, H = 160, 144
+W, H = 166, 144
 DOT = dict(font="Doto", w=900)
 a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W*S}" height="{H*S}" viewBox="0 0 {W*S} {H*S}">')
 a('''<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1" dy="2.5" stdDeviation="1.6" flood-opacity=".4"/></filter>
@@ -39,11 +39,17 @@ circ(BX, BY, 7.6, "url(#frostV)", 'filter="url(#sh)"')
 for k in range(6): a_ = 2 * math.pi * k / 6; circ(BX + math.cos(a_) * 3.6, BY + math.sin(a_) * 3.6, 0.38, "#fff", 'filter="url(#glow)"')
 circ(BX, BY, 0.5, "#fff", 'filter="url(#glow)"')
 t("BYPASS", BX, BY - 11, 1.7, fill="#555")
+# ---- RATE: brushed aluminium thumbwheel through a slot in the right edge (PULSE VOL wheel) ----
+a('<defs><linearGradient id="whl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d8d8b"/><stop offset=".45" stop-color="#f4f4f2"/><stop offset="1" stop-color="#9a9a98"/></linearGradient></defs>')
+rr(63, -42, 71, -14, 1.6, "#1c1d1f")
+rr(64.5, -41, 74, -15, 1.4, "url(#whl)", 'filter="url(#sh)"')
+for k in range(17): line(64.8, -40 + k * 1.5, 73.8, -40 + k * 1.5, "#7d7d7b", 0.25)
+t("RATE", 61, -45.5, 1.6, "end", "#555"); t("0.4 HZ", 61, -28.5, 1.6, "end", "#555")
 # ---- knob row ----
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
-for i, (l, c, v, n_) in enumerate((("RATE", "#e3e3e0", 0.15, N("0.02", "", "10")), ("DEPTH", "#cfcfcc", 0.6, N("0", "", "100")),
+for i, (l, c, v, n_) in enumerate((("DEPTH", "#cfcfcc", 0.6, N("0", "", "100")),
                                    ("CENTRE", "url(#mknob)", 0.45, N("100", "1K", "8K")), ("FEEDBK", "#0d0d0f", 0.71, N("-95", "0", "+95")),
                                    ("MIX", "#0d0d0f", 0.5, N("0", "", "100")))):
-    knob(-48 + i * 24, -32, c, "#111" if c in ("#e3e3e0", "#cfcfcc") else "#fff", l, v, n_)
+    knob(-42 + i * 26, -32, c, "#111" if c in ("#e3e3e0", "#cfcfcc") else "#fff", l, v, n_)
 a("</svg>")
 open("out/orbit_plan.svg", "w").write("\n".join(o))
