@@ -63,12 +63,12 @@ for i, r in enumerate(["2:1", "4:1", "8:1", "20:1"]):
     key(-80 + (i % 2) * 15, -16 - (i // 2) * 21, LIGHT, "", r, LEG, r == "4:1")
 text("RATIO", -72.5, -47.5, TOPZ + 0.01, 2.0, INK)
 METAL = anod("kmetal", ACC, 0.42)                     # the metal part: meter keys in orange anodized aluminium
-for i, m in enumerate(["GR", "IN", "OUT"]):
-    key(60, -18 - i * 11, METAL, "", m, IW, None, s=0.68)
-    prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if m == "GR" else LED_OFF], 54, -18 - i * 11, smooth=False)
-text("METER", 58, -47.5, TOPZ + 0.01, 2.0, INK)
+for i, m in enumerate(["GR", "IN", "OUT"]):                 # secondary: small row under MIX
+    key(62.5 + i * 10, -42, METAL, "", m, IW, None, s=0.68)
+    prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if m == "GR" else LED_OFF], 62.5 + i * 10, -47.6, smooth=False)
+text("METER", 72.5, -51.5, TOPZ + 0.01, 2.0, INK)
 
-knob(84, -26, (0.86, 0.86, 0.84), INK, "MIX", 67)
+knob(72.5, -20, (0.86, 0.86, 0.84), INK, "MIX", 67)
 
 BTN_MATS = []
 HIDE = ("ind", "needle", "kled")
