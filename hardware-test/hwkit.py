@@ -20,14 +20,14 @@ def knob(kx, ky, col, ind, lbl, ang, metal=False, ticks=None):   # metal=True: s
         tk.rotation_euler.z = -tt
     text(lbl, kx, ky - 11.2, TOPZ + 0.01, 2.2, INK)
 
-def key(x, y, m, lbl, legend=None, legend_m=None, led=None):
-    cutter(rrect(12.2, 12.2, 2.2), x, y)
-    prism("btn", rrect(11.5, 11.5, 1.9), T - 2, T + 1.6, [m], x, y, chamfer=0.8, cseg=3)
-    prism("btnbase", rrect(11.3, 11.3, 1.8), T - 2.3, T - 2.1, [mat("diff", (0.9, 0.9, 0.9), rough=0.7)], x, y)
-    if legend: text(legend, x, y, T + 1.62, 2.4, legend_m).name = "btnleg"   # moves with the key in layer_pressed
+def key(x, y, m, lbl, legend=None, legend_m=None, led=None, s=1.0):   # s scales the key (small secondary keys)
+    cutter(rrect(12.2 * s, 12.2 * s, 2.2 * s), x, y)
+    prism("btn", rrect(11.5 * s, 11.5 * s, 1.9 * s), T - 2, T + 1.6, [m], x, y, chamfer=0.8 * s, cseg=3)
+    prism("btnbase", rrect(11.3 * s, 11.3 * s, 1.8 * s), T - 2.3, T - 2.1, [mat("diff", (0.9, 0.9, 0.9), rough=0.7)], x, y)
+    if legend: text(legend, x, y, T + 1.62, 2.4 * s, legend_m).name = "btnleg"   # moves with the key in layer_pressed
     if led is not None:
-        prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if led else LED_OFF], x + 4.6, y + 7.6, smooth=False)
-    if lbl: text(lbl, x, y - 8.7, TOPZ + 0.01, 2.2, INK)
+        prism("kled", circ(0.75, 24), TOPZ, TOPZ + 0.03, [LED_R if led else LED_OFF], x + 4.6 * s, y + 7.6 * s, smooth=False)
+    if lbl: text(lbl, x, y - 8.7 * s, TOPZ + 0.01, 2.2, INK)
 
 def window(cx, cy, w, h):
     cutter(rrect(w + 0.6, h + 0.6, 1.4), cx, cy)
