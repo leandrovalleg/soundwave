@@ -40,15 +40,15 @@ inline float lfo(int shape, double ph)                // -1..1: 0 sine, 1 triang
 }
 
 // last 2048 output samples (mono), written by the audio thread; read racily by the UI (fine for a display)
-struct Scope { std::array<float, 2048> ring {}; std::atomic<int> w { 0 }; virtual ~Scope() = default; };
+struct Scope { std::array<float, 2048> scopeRing {}; std::atomic<int> scopeW { 0 }; virtual ~Scope() = default; };
 // dB per column, columns log-spaced lo..hi Hz, from the output ring (0 dB = full-scale sine)
 inline void spectrum(SWEffect& p, float* out, int n, float lo = 30, float hi = 16000)
 {
     std::fill(out, out + n, -90.0f);
     auto* s = dynamic_cast<Scope*>(&p); if (s == nullptr) return;
     static juce::dsp::FFT fft(11); static juce::dsp::WindowingFunction<float> win(2048, juce::dsp::WindowingFunction<float>::hann, false);
-    std::array<float, 4096> d {}; const int w = s->w;
-    for (int i = 0; i < 2048; ++i) d[(size_t) i] = s->ring[(size_t) ((w + i) & 2047)];
+    std::array<float, 4096> d {}; const int w = s->scopeW;
+    for (int i = 0; i < 2048; ++i) d[(size_t) i] = s->scopeRing[(size_t) ((w + i) & 2047)];
     win.multiplyWithWindowingTable(d.data(), 2048); fft.performFrequencyOnlyForwardTransform(d.data());
     const float sr = p.getSampleRate() > 0 ? (float) p.getSampleRate() : 48000.0f;
     for (int j = 0; j < n; ++j)
@@ -137,8 +137,8 @@ struct HW : P, Scope
         inPk = juce::jmax(inPk.load(), in);
         if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); outPk = juce::jmax(outPk.load(), in); return; }
         P::processBlock(b, m);
-        for (int i = 0, w0 = w; i < b.getNumSamples(); ++i) ring[(size_t) ((w0 + i) & 2047)] = b.getSample(0, i);
-        w = (w + b.getNumSamples()) & 2047;
+        for (int i = 0, w0 = scopeW; i < b.getNumSamples(); ++i) scopeRing[(size_t) ((w0 + i) & 2047)] = b.getSample(0, i);
+        scopeW = (scopeW + b.getNumSamples()) & 2047;
         float out = 0; for (int c = 0; c < juce::jmin(P::getMainBusNumOutputChannels(), b.getNumChannels()); ++c) out = juce::jmax(out, b.getMagnitude(c, 0, b.getNumSamples()));
         outPk = juce::jmax(outPk.load(), out);
     }
