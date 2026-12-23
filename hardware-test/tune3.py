@@ -65,8 +65,9 @@ RDOT = mat("rdot", (1, 1, 1), emit=(1, 0.98, 0.95), es=30)   # white icon glow
 BX, BY = 79, 40
 cutter(circ(6.65, 128), BX, BY)
 prism("btnbase", circ(6.6, 128), T - 2.9, T - 2.7, [BASE], BX, BY)
-for k in range(7):
-    u = k / 6; prism("icon", circ(0.36, 16), T + 1.15, T + 1.45, [RDOT], BX - 3.4 + u * 6.8, BY + (0 if u > 0.4 else (0.4 - u) * 5))
+FORK = [(-1.6, y) for y in (3.4, 2.4, 1.4, 0.4)] + [(1.6, y) for y in (3.4, 2.4, 1.4, 0.4)] + \
+       [(-1.1, -0.5), (0, -0.9), (1.1, -0.5)] + [(0, y) for y in (-1.9, -2.9, -3.9)]          # tuning fork in dots
+for px, py in FORK: prism("icon", circ(0.36, 16), T + 1.15, T + 1.45, [RDOT], BX + px, BY + py + 0.2)
 prism("obtn", circ(6.5, 128), T - 2.0, T + 1.6, [VFR], BX, BY, chamfer=0.9, cseg=4)
 text("BYPASS", BX, 26.5, TOPZ + 0.01, 1.6, INK)
 # ---- flat frosted round window (GLOW porthole recipe): note letter + cents ring as dots glowing under the frost ----
