@@ -1111,7 +1111,13 @@ static bool isAudioFile (const File& f)
 
 //==============================================================================
 // Small helpers for the look
-static void paintBackground (Graphics& g, Rectangle<int> r) { g.setColour (sw::colour::bg); g.fillRect (r); sw::paintDotGrid (g, r); }
+static void paintBackground (Graphics& g, Rectangle<int> r) { g.setColour (sw::colour::card); g.fillRect (r); }   // inside a white panel: flat
+// readouts (position, tempo, key): a thin, clean mono instead of the dot matrix
+inline Font readout (float h)
+{
+    static auto face = Typeface::createSystemTypefaceFor (BinaryData::IBMPlexMonoLight_ttf, BinaryData::IBMPlexMonoLight_ttfSize);
+    return Font (FontOptions (face).withHeight (h));
+}
 
 struct Pill : TextButton
 {
@@ -1751,7 +1757,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         if (p.x < headerW)
             return muteBox (r).contains (p) ? u ("Silenciar pista (M)") : soloBox (r).contains (p) ? u ("Solo: escuchar solo esta pista")
                  : fxBox (r).contains (p) ? u ("Plugins y opciones de la pista") : armBox (r).contains (p) ? u ("Preparar para grabar (R graba)")
-                 : inBox (r).contains (p) ? u ("Entrada de audio o MIDI de la pista")
+                 : inBox (r).contains (p) ? u ("Volumen de la pista: arrastra; doble clic, 0 dB")
                  : u ("Clic: seleccionar. Arrastra: reordenar. Clic derecho: renombrar, color, grupo");
         if (autoMode) return u ("Automatización: clic en la línea añade un punto, Ctrl+arrastrar dibuja, Alt dobla la curva, clic derecho borra");
         int row; if (auto* c = clipAt (p, row))
@@ -1760,7 +1766,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         return u ("Doble clic: clip MIDI nuevo. Arrastra: seleccionar un rango. K: marcador");
     }
     // ruler, top to bottom: overview of the whole song · loop brace · bar numbers (drag: up/down zoom, sideways scroll)
-    static constexpr int headerW = 190, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
+    static constexpr int headerW = 250, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
     enum class RulerDrag { none, overview, loopNew, loopMove, loopStart, loopEnd, zoom } rulerDrag = RulerDrag::none;
     double downPx = 0; float downScroll = 0; te::TimePosition downT; te::TimeRange downLoop;
     int rulerRight() const { return getWidth() - 224; }
@@ -1879,11 +1885,21 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         resized(); repaint();
     }
     // header buttons, all inside the card (card spans x 8..182)
-    Rectangle<int> muteBox (int i) const { return rowBounds (i).withWidth (headerW).withTrimmedLeft (18).withTrimmedTop (jmin (38, rowH - 30)).withHeight (20).withWidth (22); }
+    // header (like Logic): colour badge · name · M S R and the volume on one row (inputs live in the I/O column)
+    Rectangle<int> muteBox (int i) const { return rowBounds (i).withWidth (headerW).withTrimmedLeft (62).withTrimmedTop (jmin (38, rowH - 30)).withHeight (20).withWidth (22); }
     Rectangle<int> soloBox (int i) const { return muteBox (i).translated (26, 0); }
-    Rectangle<int> fxBox (int i)   const { return muteBox (i).translated (52, 0).withWidth (34); }
-    Rectangle<int> armBox (int i)  const { return muteBox (i).translated (90, 0); }
-    Rectangle<int> inBox (int i)   const { return armBox (i).translated (26, 0).withWidth (40); }
+    Rectangle<int> fxBox (int)     const { return {}; }   // FX live in Dispositivos (and the track's right-click menu)
+    Rectangle<int> armBox (int i)  const { return muteBox (i).translated (52, 0); }
+    Rectangle<int> inBox (int i)   const { return armBox (i).translated (30, 0).withRight (headerW - 22); }   // volume slider
+    static float volNorm (te::AudioTrack& t) { return jlimit (0.0f, 1.0f, (t.getVolumePlugin()->getVolumeDb() + 60.0f) / 66.0f); }
+    void setVolFromX (te::AudioTrack& t, int row, int x)
+    {
+        auto vb = inBox (row);
+        t.getVolumePlugin()->setVolumeDb (jlimit (0.0f, 1.0f, (x - vb.getX()) / (float) jmax (1, vb.getWidth())) * 66.0f - 60.0f);
+        repaint (rowBounds (row).withWidth (headerW));
+    }
+    te::AudioTrack::Ptr volDrag; int volDragRow = -1;
+    Rectangle<float> badge (int i) const { auto h = rowBounds (i).withWidth (headerW).reduced (8, 6).toFloat(); return { h.getX() + 10, h.getCentreY() - 17, 34, 34 }; }
 
     Rectangle<float> clipBounds (int row, te::Clip& c) const
     {
@@ -1988,17 +2004,24 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 auto b = clipBounds (i, *c);
                 if (b.getRight() < headerW) continue;
                 b.setLeft (jmax ((float) headerW, b.getX()));
-                g.setColour (sw::colour::card); g.fillRoundedRectangle (b, 8.0f);
-                g.setColour (sw::colour::text.withAlpha (0.75f));
+                // like Logic: a band in the track's colour with the name, a lighter body, the wave in dark ink
+                const Colour tcol = Session::shownColour (*t, i);
+                const Colour wink = sw::colour::dark ? Colours::white.withAlpha (0.85f) : Colours::black.withAlpha (0.55f);
+                g.setColour (tcol); g.fillRoundedRectangle (b, 7.0f);
+                {
+                    Path body; body.addRoundedRectangle (b.getX(), b.getY() + 20, b.getWidth(), jmax (0.0f, b.getHeight() - 20), 7.0f, 7.0f, false, false, true, true);
+                    g.setColour (tcol.interpolatedWith (sw::colour::dark ? sw::colour::bg : Colours::white, sw::colour::dark ? 0.45f : 0.55f)); g.fillPath (body);
+                }
+                g.setColour (wink);
                 auto* wc = dynamic_cast<te::WaveAudioClip*> (c);
                 const bool rev = wc && wc->getIsReversed();
                 {   // a reversed clip shows its waveform mirrored, so you can tell at a glance
                     Graphics::ScopedSaveState ss (g);
                     if (rev) g.addTransform (AffineTransform::scale (-1.0f, 1.0f, b.getCentreX(), 0.0f));
-                    waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (15), this);
+                    waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (21), this);
                     if (auto* a = dynamic_cast<te::AudioClipBase*> (c))
                     {
-                        auto body = b.reduced (2, 3).withTrimmedTop (15);
+                        auto body = b.reduced (2, 3).withTrimmedTop (21);
                         const float fi = jmin (body.getWidth(), (float) (a->getFadeIn().inSeconds() * pxPerSec)), fo = jmin (body.getWidth(), (float) (a->getFadeOut().inSeconds() * pxPerSec));
                         Path shade;   // the faded part of the sound is veiled, under a straight fade line
                         if (fi > 1) { shade.startNewSubPath (body.getX(), body.getY()); shade.lineTo (body.getX() + fi, body.getY()); shade.lineTo (body.getX(), body.getBottom()); shade.closeSubPath(); }
@@ -2016,12 +2039,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                             }
                     }
                 }
-                if (auto tc = Session::trackColour (*t); ! tc.isTransparent())
-                { g.setColour (tc); g.fillRoundedRectangle (b.withHeight (4.0f).reduced (6.0f, 0).translated (0, 2.0f), 2.0f); }
-                g.setColour (c == selected ? sw::colour::text : sw::colour::line);
-                g.drawRoundedRectangle (b.reduced (0.5f), 8.0f, c == selected ? 1.5f : 1.0f);
-                g.setColour (sw::colour::text); g.setFont (sw::mono (11.0f));
-                g.drawText (c->getName().toUpperCase(), b.reduced (8, 2).removeFromTop (14).toNearestInt(), Justification::centredLeft, true);
+                if (c == selected) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 7.0f, 2.0f); }
+                g.setColour (Colours::white); g.setFont (sw::mono (11.0f));
+                auto nameRow = b.reduced (8, 3).removeFromTop (14);
+                if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && (c == selected || a->getFadeIn().inSeconds() > 0 || a->getFadeOut().inSeconds() > 0))
+                {   // the name sits between the two fade handles, never under them
+                    nameRow.setLeft (jmax (nameRow.getX(), fadeHandle (b, *a, true).x + 8));
+                    nameRow.setRight (jmin (nameRow.getRight(), fadeHandle (b, *a, false).x - 8));
+                }
+                g.drawText (c->getName().toUpperCase(), nameRow.toNearestInt(), Justification::centredLeft, true);
                 if (rev)   // red REV tag in the corner
                 {
                     auto tag = b.reduced (5, 3).removeFromTop (12).removeFromRight (30);
@@ -2038,9 +2064,9 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 }
                 if (auto mc = dynamic_cast<te::MidiClip*> (c))   // tiny note preview
                 {
-                    auto area = b.reduced (6, 4).withTrimmedTop (14);
+                    auto area = b.reduced (6, 4).withTrimmedTop (20);
                     auto len = jmax (0.25, mc->getLengthInBeats().inBeats());
-                    g.setColour (sw::colour::accent);
+                    g.setColour (wink);
                     const double off = mc->getOffsetInBeats().inBeats();
                     const double loopLen = mc->isLooping() ? jmax (0.25, mc->getLoopLengthBeats().inBeats()) : 1e9;
                     for (double rep = 0; rep < len; rep += loopLen)   // a looped clip shows its notes once per repeat
@@ -2081,18 +2107,25 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             if (autoMode) paintAutomation (g, i, *t);
 
             auto h = row.withWidth (headerW).reduced (8, 6).toFloat();
-            const bool sel = t == session.selTrack.get();   // the selected track turns black
-            const Colour ink = sel ? sw::colour::card : sw::colour::text, ink2 = sel ? sw::colour::card.withAlpha (0.6f) : sw::colour::text2;
-            if (sel) { g.setColour (sw::colour::text); g.fillRoundedRectangle (h, 12.0f); }
-            else sw::paintCard (g, h, 12.0f);
-            if (Session::returnBus (*t) < 0)   // type stripe: red = MIDI track, black = audio track
+            const bool isSel = t == session.selTrack.get(), sel = false;   // selected: a grey card with an outline, the ink stays dark
+            const Colour ink = sw::colour::text, ink2 = sw::colour::text2;
+            g.setColour (isSel ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (h, 10.0f);
+            if (isSel) { g.setColour (sw::colour::text); g.drawRoundedRectangle (h.reduced (1.0f), 10.0f, 2.0f); }
+            if (Session::returnBus (*t) < 0)   // colour badge with the track's kind: bars for audio, keys for MIDI
             {
-                const auto tc = Session::trackColour (*t);
-                g.setColour (! tc.isTransparent() ? tc : Session::isMidiTrack (*t) ? sw::colour::accent : ink);
-                g.fillRoundedRectangle (h.getX() + 2.0f, h.getY() + 10, 2.5f, h.getHeight() - 20, 1.25f);
+                auto bd = badge (i);
+                g.setColour (Session::shownColour (*t, i)); g.fillRoundedRectangle (bd, 9.0f);
+                g.setColour (Colours::white);
+                auto cc = bd.getCentre();
+                if (Session::isMidiTrack (*t))
+                    for (int k = 0; k < 3; ++k) g.fillRoundedRectangle (cc.x - 9 + k * 6.5f, cc.y - 7, 4.5f, 14.0f, 1.5f);
+                else
+                    for (auto [dx, hh] : { std::pair { -8.0f, 6.0f }, { -4.0f, 12.0f }, { 0.0f, 16.0f }, { 4.0f, 10.0f }, { 8.0f, 6.0f } })
+                        g.fillRoundedRectangle (cc.x + dx - 1.25f, cc.y - hh / 2, 2.5f, hh, 1.25f);
             }
             const int rb = Session::returnBus (*t);
             auto titleRow = h.reduced (10, 6).removeFromTop (20).toNearestInt();
+            titleRow.setLeft (muteBox (i).getX());   // after the colour badge
             auto inst = Session::instrumentOf (*t);
             if (rb >= 0) { g.setColour (sw::colour::accent); g.fillEllipse (h.getRight() - 18, h.getY() + 10, 7, 7); titleRow.removeFromRight (14); }
             if (inst)   // instrument name gets its own space on the right, the title never runs under it
@@ -2114,21 +2147,21 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                         titleRow, Justification::centredLeft, true);
             auto drawToggle = [&] (Rectangle<int> r, const String& s, bool on, bool red)
             {
-                g.setColour (on ? (red ? sw::colour::accent : ink) : sel ? sw::colour::card.withAlpha (0.14f) : sw::colour::subtle);
-                g.fillRoundedRectangle (r.toFloat(), 10.0f);
+                g.setColour (on ? (red ? sw::colour::accent : ink) : sel ? sw::colour::card.withAlpha (0.14f) : sw::colour::card);
+                g.fillRoundedRectangle (r.toFloat(), 6.0f);
                 g.setColour (on ? (sel && ! red ? sw::colour::text : sw::colour::card) : ink2); g.setFont (sw::mono (10.0f));
                 g.drawText (s, r, Justification::centred);
             };
             drawToggle (muteBox (i), "M", t->isMuted (false), false);
             drawToggle (soloBox (i), "S", t->isSolo (false), true);
-            drawToggle (fxBox (i), "FX " + String (Session::userPlugins (*t).size()), false, false);
             if (rb < 0)
             {
                 drawToggle (armBox (i), "o", session.isArmed (*t), true);
-                auto in = session.inputOf (*t);
-                g.setColour (ink2); g.setFont (sw::label (9.0f));
-                g.drawFittedText (in ? (Session::isMidiIn (in) ? "MIDI" : "IN " + in->getInputDevice().getName().getLastCharacters (3).trim()) : "SIN ENTRADA",
-                                  inBox (i), Justification::centredLeft, 1, 0.7f);
+                auto vb = inBox (i).toFloat().withSizeKeepingCentre ((float) inBox (i).getWidth(), 4.0f);   // volume: drag it
+                const float v = volNorm (*t);
+                g.setColour (sw::colour::line); g.fillRoundedRectangle (vb, 2.0f);
+                g.setColour (ink2); g.fillRoundedRectangle (vb.withWidth (vb.getWidth() * v), 2.0f);
+                g.setColour (ink); g.fillEllipse (vb.getX() + vb.getWidth() * v - 6.0f, vb.getCentreY() - 6.0f, 12.0f, 12.0f);
             }
         }
 
@@ -2370,7 +2403,11 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             else if (soloBox (r).contains (e.getPosition())) t->setSolo (! t->isSolo (false));
             else if (fxBox (r).contains (e.getPosition()) || e.mods.isPopupMenu()) trackMenu (*t);
             else if (! ret && armBox (r).contains (e.getPosition())) session.arm (*t, ! session.isArmed (*t));
-            else if (! ret && inBox (r).contains (e.getPosition())) inputMenu (*t);
+            else if (! ret && inBox (r).expanded (0, 6).contains (e.getPosition()))
+            {
+                if (e.getNumberOfClicks() > 1) t->getVolumePlugin()->setVolumeDb (0.0f);
+                else { volDrag = t; volDragRow = r; setVolFromX (*t, r, e.x); }
+            }
             else if (! ret) dragTrack = r;   // drag the header up/down to reorder
             repaint(); return;
         }
@@ -2557,6 +2594,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
     void mouseUp (const MouseEvent& e) override
     {
+        if (volDrag) { volDrag = nullptr; volDragRow = -1; session.changed(); return; }
         if (autoPoint >= 0 || autoCurveSeg >= 0 || autoDraw)
         { autoPoint = autoCurveSeg = -1; autoDraw = false; autoRow = -1; autoReadout = {}; session.changed(); repaint(); return; }
         if (selected && edited) { Session::makeRoom (*selected); edited = false; session.changed(); }
@@ -2576,6 +2614,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
     void mouseDrag (const MouseEvent& e) override
     {
+        if (volDrag) { setVolFromX (*volDrag, volDragRow, e.x); return; }
         if (isPositiveAndBelow (autoRow, tracks().size()) && (autoPoint >= 0 || autoCurveSeg >= 0 || autoDraw))
         {
             auto& t = *tracks()[autoRow];
@@ -2737,10 +2776,11 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         m.addSeparator();
         m.addItem (2, "Renombrar pista...");
         m.addItem (4, "Duplicar pista");
+        if (Session::returnBus (t) < 0) m.addItem (5, "Entrada...");
         PopupMenu colours;
         for (int i = 0; i < Session::trackPalette.size(); ++i)
             colours.addColouredItem (300 + i, String::fromUTF8 ("●  ") + String (i + 1), Session::trackPalette[i], true, Session::trackColour (t) == Session::trackPalette[i]);
-        colours.addItem (399, "Sin color");
+        colours.addItem (399, String::fromUTF8 ("Automático"));
         m.addSubMenu ("Color", colours);
         PopupMenu groups;
         auto* dest = t.getOutput().getDestinationTrack();
@@ -2752,6 +2792,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         m.addItem (3, "Borrar pista");
         m.showMenuAsync ({}, [this, ps, gs, tr = te::AudioTrack::Ptr (&t)] (int r)
         {
+            if (r == 5) { inputMenu (*tr); return; }
             if (r == 4) session.duplicateTrack (*tr);
             else if (r >= 300 && r < 399) { tr->state.setProperty ("swColour", (int) Session::trackPalette[r - 300].getARGB(), &edit().getUndoManager()); repaint(); }
             else if (r == 399) { tr->state.removeProperty ("swColour", &edit().getUndoManager()); repaint(); }
@@ -2813,7 +2854,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     Point<float> fadeHandle (Rectangle<float> b, te::AudioClipBase& a, bool in) const
     {
         const float w = (float) ((in ? a.getFadeIn() : a.getFadeOut()).inSeconds() * pxPerSec);
-        return { in ? jmin (b.getRight() - 8, b.getX() + 8 + w) : jmax (b.getX() + 8, b.getRight() - 8 - w), b.getY() + 7 };
+        return { in ? jmin (b.getRight() - 14, b.getX() + 14 + w) : jmax (b.getX() + 14, b.getRight() - 14 - w), b.getY() + 10 };   // inset, in the band
     }
     int fadeHit (Rectangle<float> b, te::Clip& c, Point<float> p) const
     {
@@ -3010,6 +3051,8 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         void paint (Graphics& g) override
         {
             sw::paintCard (g, getLocalBounds().toFloat().reduced (3), 14.0f);
+            if (track && ! isReturn)   // the channel's colour along the top, like Logic's mixer
+            { g.setColour (session.colourOf (track)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (14, 0).withHeight (4.0f).translated (0, 7.0f), 2.0f); }
             if (! sends.isEmpty())
             {
                 g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
@@ -3385,7 +3428,7 @@ struct PianoRoll : Component
             for (auto n : seq().getNotes())
             {
                 const float x = xFor (n->getStartBeat().inBeats()), y = laneY (n->getVelocity() / 127.0f);
-                g.setColour (sel.contains (n) ? sw::colour::text : sw::colour::accent);
+                g.setColour (sel.contains (n) ? sw::colour::text : session.colourOf (clip->getTrack()));
                 g.fillRect (x, y, 3.0f, (float) r.getBottom() - y);
                 g.fillEllipse (x - 2.0f, y - 2.5f, 7.0f, 7.0f);
             }
@@ -3473,7 +3516,8 @@ struct PianoRoll : Component
             auto nb = Rectangle<float>::leftTopRightBottom (xFor (n->getStartBeat().inBeats()), yFor (n->getNoteNumber()) + 1,
                                                             xFor (n->getEndBeat().inBeats()) - 1, yFor (n->getNoteNumber()) + rowH - 1);
             const bool on = sel.contains (n);
-            g.setColour (on ? sw::colour::accent.darker (0.45f) : sw::colour::accent);
+            const Colour nc = session.colourOf (clip->getTrack());   // notes in the track's colour, like Logic
+            g.setColour (on ? nc.darker (0.45f) : nc);
             g.fillRoundedRectangle (nb, 3.0f);
             if (on) { g.setColour (sw::colour::text); g.drawRoundedRectangle (nb.expanded (0.5f), 3.0f, 1.2f); }
             g.setColour (sw::colour::card.withAlpha (0.5f));
@@ -3947,7 +3991,7 @@ struct AudioClipEditor : Component, ChangeListener
         g.setColour (sw::colour::text);
         g.setFont (sw::display (15.0f));
         g.drawText (clip->getName().toUpperCase(), w.reduced (10, 4).removeFromTop (18), Justification::centredLeft, true);
-        g.setColour (sw::colour::accent);   // the waveform in SoundWave red
+        g.setColour (session.colourOf (clip->getTrack()));   // the waveform in the track's colour
         if (thumb.getTotalLength() > 0)   // waveform below the title strip
         {
             auto off = clip->getPosition().getOffset().inSeconds();
@@ -4023,6 +4067,7 @@ struct DotButton : TextButton, Timer
     enum class OnStyle { grey, redSoft, redSolid };
     int beatLight = 0;   // metro: 0 idle, 1 first beat of the bar, 2 other beats
     OnStyle onStyle = OnStyle::grey;
+    bool redKey = false;
     bool borderless = false;   // small icon-only buttons (device cards): no outline, soft circle on hover
     DotButton (const String& label, Glyph g, const String& tip) : TextButton (label), glyph (g) { setTooltip (tip); setWantsKeyboardFocus (false); }
 
@@ -4071,8 +4116,10 @@ struct DotButton : TextButton, Timer
                 case OnStyle::redSolid: bg = border = C::accent; txt = main = detail = C::card; second = C::card.withAlpha (0.5f); break;
             }
         }
+        if (redKey)   // the bar's loop key: always red, a touch lighter when the loop is off
+        { bg = border = on ? C::accent : C::accent.withAlpha (over ? 0.8f : 0.65f); txt = main = detail = Colours::white; second = Colours::white.withAlpha (0.5f); }
         auto r = getLocalBounds().toFloat().reduced (0.5f);
-        const float rad = iconOnly ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
+        const float rad = iconOnly && borderless ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
         if (borderless)
         {
             if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : Colour (0xffe9e9e9)) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
@@ -4097,6 +4144,34 @@ struct DotButton : TextButton, Timer
                 g.fillRoundedRectangle (cx + dx * sp - d / 2, cy + dy * sp - d / 2, d, d, d * 0.28f);
         }
         auto square = [&] (float px, float py, float d) { g.fillRoundedRectangle (px, py, d, d, d * (borderless ? 0.45f : 0.28f)); };
+        if (glyph == play || glyph == stop || glyph == rec || glyph == loop)   // transport icons are solid shapes, not dots
+        {
+            const float s = jlimit (9.0f, 18.0f, getHeight() * 0.36f), gap = iconOnly ? 0.0f : 8.0f;
+            const float x0 = contentW / 2.0f - (s + gap + textW) / 2;
+            const float t = animStep >= 0 ? animStep / (float) animSteps : 1.0f, e = animStep >= 0 ? std::sin (t * MathConstants<float>::pi) : 0.0f;
+            auto box = Rectangle<float> (x0, getHeight() / 2.0f - s / 2, s, s);
+            if (glyph == play)
+            {
+                auto b = box.translated (e * 1.5f, 0).reduced (s * 0.1f, 0);
+                Path p; p.addTriangle (b.getX(), b.getY(), b.getX(), b.getBottom(), b.getRight(), b.getCentreY());
+                g.setColour (main); g.fillPath (p.createPathWithRoundedCorners (s * 0.14f));
+            }
+            else if (glyph == stop) { g.setColour (main); g.fillRoundedRectangle (box.reduced (s * (0.08f + e * 0.08f)), s * 0.2f); }
+            else if (glyph == rec) { g.setColour (on ? main : C::accent); g.fillEllipse (box.reduced (s * (0.06f - e * 0.06f))); }
+            else
+            {   // loop: two arrows chasing each other
+                const float k = s / 20.0f;
+                Path a;
+                a.startNewSubPath (4, 10); a.lineTo (4, 8.5f); a.quadraticTo (4, 5, 7.5f, 5); a.lineTo (15, 5);
+                a.startNewSubPath (12.5f, 2.5f); a.lineTo (15, 5); a.lineTo (12.5f, 7.5f);
+                a.startNewSubPath (16, 10); a.lineTo (16, 11.5f); a.quadraticTo (16, 15, 12.5f, 15); a.lineTo (5, 15);
+                a.startNewSubPath (7.5f, 17.5f); a.lineTo (5, 15); a.lineTo (7.5f, 12.5f);
+                a.applyTransform (AffineTransform::rotation (e * MathConstants<float>::pi * 0.5f, 10, 10).scaled (k).translated (box.getX(), box.getY()));
+                g.setColour (main); g.strokePath (a, PathStrokeType (2.0f * k + 0.4f, PathStrokeType::curved, PathStrokeType::rounded));
+            }
+            if (! iconOnly) { g.setColour (txt); g.setFont (font); g.drawText (getButtonText(), Rectangle<float> (box.getRight() + gap, 0, textW + 2, (float) getHeight()), Justification::centredLeft); }
+            return;
+        }
         if (auto* bits = rows (glyph))
         {
             const float y0 = getHeight() / 2.0f - step * 3.5f;
