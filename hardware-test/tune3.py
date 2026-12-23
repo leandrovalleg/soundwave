@@ -59,9 +59,9 @@ pod(32, -15, 90, 19)
 knob(61, 3, LGT, INK, "AMOUNT", 135); numbers(61, 3, N("0", "", "100"))
 TEXTS[-1 - 2].location.y -= 3.8 * U
 # ---- BYPASS: frosted clear round, red dot icon backlit ----
-VFR = micro(mat("wfrost", (0.92, 0.90, 0.90), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
-BASE = mat("wbase", (0.9, 0.88, 0.88), rough=0.6, emit=(1, 0.95, 0.92), es=0.8)
-RDOT = mat("rdot", (0.3, 0, 0), emit=(1, 0.02, 0.01), es=6)
+VFR = micro(mat("wfrost", (0.62, 0.62, 0.64), rough=0.32, trans=1.0, ior=1.49), 600, 0.15, 0.05)
+BASE = mat("wbase", (0.9, 0.9, 0.9), rough=0.6, emit=(1, 0.98, 0.95), es=0.8)
+RDOT = mat("rdot", (1, 1, 1), emit=(1, 0.98, 0.95), es=30)   # white icon glow
 BX, BY = 79, 40
 cutter(circ(6.65, 128), BX, BY)
 prism("btnbase", circ(6.6, 128), T - 2.9, T - 2.7, [BASE], BX, BY)
