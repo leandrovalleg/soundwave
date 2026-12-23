@@ -72,30 +72,27 @@ for k in range(7):
     u = k / 6; prism("icon", circ(0.36, 16), T + 1.15, T + 1.45, [RDOT], BX - 3.4 + u * 6.8, BY + (0 if u > 0.4 else (0.4 - u) * 5))
 prism("obtn", circ(6.5, 128), T - 2.0, T + 1.6, [VFR], BX, BY, chamfer=0.9, cseg=4)
 text("BYPASS", BX, 26.5, TOPZ + 0.01, 1.6, INK)
-# ---- round dot-matrix cents meter: polished alu bezel, grille face, clear acrylic cover ----
+# ---- flat frosted round window (GLOW porthole recipe): note letter + cents ring as dots glowing under the frost ----
 MX, MY = 0, 0
-WALU = micro(mat("walu", (0.82, 0.82, 0.81), metal=1, rough=0.22), 1600, 0.08, 0.04)
-CLEAR = mat("acryl", (0.95, 0.95, 0.95), rough=0.03, trans=1.0, ior=1.49)
-cutter(circ(19.75, 160), MX, MY)
-prism("bezel", circ(19.6, 160), T - 3, T + 1.4, [WALU, POLISH], MX, MY, chamfer=0.6, cseg=3)
-prism("face", circ(18.0, 160), T + 1.0, T + 1.45, [GRILLE], MX, MY)
+WFR = micro(mat("mfrost", (0.96, 0.95, 0.95), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
+HOTW = mat("hotw", (0.9, 0.9, 0.9), emit=(1, 0.97, 0.94), es=10)
+HOTR = mat("hotr", (0.9, 0, 0), emit=(1, 0.0, 0.0), es=22)
+DIM = mat("dimd", (0.5, 0.5, 0.5), emit=(1, 0.95, 0.92), es=0.8)
+cutter(circ(18.15, 192), MX, MY)
+prism("mbase", circ(18.1, 192), T - 2.9, T - 2.7, [mat("mb", (0.85, 0.84, 0.84), rough=0.6, emit=(1, 0.96, 0.94), es=0.5)], MX, MY)
 FONT = [" ### ", "#   #", "#    ", "#    ", "#    ", "#   #", " ### "]
-for c in range(-8, 9):
-    for r_ in range(-8, 9):
-        x, y = c * 1.85, r_ * 1.85
-        if math.hypot(x, y) > 11.6: continue
+for c in range(-2, 3):
+    for r_ in range(-3, 4):
         gc, gr_ = c + 2, 3 - r_
-        on = 0 <= gc < 5 and 0 <= gr_ < 7 and FONT[gr_][gc] == "#"
-        prism("mdot", circ(0.62, 16), T + 1.45, T + 1.5, [WH if on else LED_OFF], MX + x, MY + y + 0.6, smooth=False)
+        if FONT[gr_][gc] == "#": prism("mdot", circ(0.75, 24), T + 1.15, T + 1.45, [HOTW], MX + c * 2.2, MY + r_ * 2.2 + 0.6)
 for i in range(41):
     c_ = -100 + i * 5; th = math.radians(-135 + 270 * i / 40)
-    m = LED_RO if 0 <= c_ <= 15 else (WH if c_ == 0 else LED_OFF)
-    prism("cdot", circ(0.72, 16), T + 1.45, T + 1.5, [m], MX + math.sin(th) * 14.6, MY + math.cos(th) * 14.6, smooth=False)
-text("CENTS", MX, MY - 14.6, T + 1.5, 1.3, mat("cink", (0.4, 0.4, 0.42), rough=0.6))
-prism("cover", circ(18.0, 160), T + 1.5, T + 3.0, [CLEAR], MX, MY, chamfer=1.2, cseg=5)
+    m = HOTR if 0 <= c_ <= 15 else (HOTW if c_ == 0 else DIM)
+    prism("cdot", circ(0.7, 24), T + 1.15, T + 1.45, [m], MX + math.sin(th) * 14.2, MY + math.cos(th) * 14.2)
+prism("mport", circ(18, 192), T - 2.0, T + 1.6, [WFR], MX, MY, chamfer=1.2, cseg=4)
 for c_ in (-100, -50, 0, 50, 100):
     th = math.radians(-135 + 270 * (c_ + 100) / 200)
-    text(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * 22.4, MY + math.cos(th) * 22.4, TOPZ + 0.01, 1.5, INK)
+    text(("+" if c_ > 0 else "") + str(c_), MX + math.sin(th) * 21.6, MY + math.cos(th) * 21.6, TOPZ + 0.01, 1.5, INK)
 # ---- three-octave piano, hyper-real: glossy translucent naturals with rounded fronts lit softly from below,
 # glossy black sharps with bevelled tops, keys running under a matte red alu back rail ----
 pod(-90, -56, 90, -19)                      # 22 naturals (C..C) leave the same 6.4 mm margin on all four sides
