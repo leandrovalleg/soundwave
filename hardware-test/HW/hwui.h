@@ -132,13 +132,15 @@ struct HW : P, Scope
     void processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
         for (auto h = hits.exchange(0), i = 0u; i < 12; ++i) if (h & (1u << i)) m.addEvent(juce::MidiMessage::noteOn(1, 36 + (int) i, 1.0f), 0);
-        const float in = P::getTotalNumInputChannels() > 0 ? b.getMagnitude(0, b.getNumSamples()) : 0.0f;
+        const int nIn = P::getBusCount(true) > 0 ? P::getChannelCountOfBus(true, 0) : 0;   // main input only: a sidechain bus must not move the meters
+        float in = 0; for (int c = 0; c < juce::jmin(nIn, b.getNumChannels()); ++c) in = juce::jmax(in, b.getMagnitude(c, 0, b.getNumSamples()));
         inPk = juce::jmax(inPk.load(), in);
         if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); outPk = juce::jmax(outPk.load(), in); return; }
         P::processBlock(b, m);
         for (int i = 0, w0 = w; i < b.getNumSamples(); ++i) ring[(size_t) ((w0 + i) & 2047)] = b.getSample(0, i);
         w = (w + b.getNumSamples()) & 2047;
-        outPk = juce::jmax(outPk.load(), b.getMagnitude(0, b.getNumSamples()));
+        float out = 0; for (int c = 0; c < juce::jmin(P::getMainBusNumOutputChannels(), b.getNumChannels()); ++c) out = juce::jmax(out, b.getMagnitude(c, 0, b.getNumSamples()));
+        outPk = juce::jmax(outPk.load(), out);
     }
     void setBypass(bool on) { bypassed = on; P::state.state.setProperty("hwbyp", on, nullptr); }
     void setStateInformation(const void* d, int n) override { P::setStateInformation(d, n); bypassed = (bool) P::state.state.getProperty("hwbyp", false); }
