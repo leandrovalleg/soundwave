@@ -1,4 +1,4 @@
-# TUNE — pitch correction, coords from tune_plan.py shifted y+1 (mm). PULSE language in red anodized aluminium:
+# TUNE — pitch correction (white PULSE body, red anodized SPEED), coords from tune_plan.py shifted y+1 (mm). PULSE language in red anodized aluminium:
 # tray + top plate in red alu, printed darker pods (VOICE | SCALE | MIX + BYPASS / SPEED | AMOUNT / KEY piano),
 # round dot-matrix cents meter in a polished alu bezel under a clear acrylic cover, three-octave piano with
 # translucent naturals lit from below (scale white, root red) and graphite sharps. python tune3.py -- alu front|hero SAMPLES PCT
@@ -7,15 +7,12 @@ HERE = os.path.dirname(os.path.abspath(globals().get("__file__", "tune3.py")))
 sys.path.insert(0, HERE)
 SRC = open(os.path.join(HERE, "pulse3.py")).read()
 exec(SRC[:SRC.index("# ================= body")])
-FRAME = micro(mat("frame", (0.46, 0.012, 0.02), metal=1, rough=0.56), 4000, 0.05, 0.03)       # matte bead-blasted red alu (phone-frame finish)
-GLASS = micro(mat("glass", (0.46, 0.010, 0.017), metal=1, rough=0.52), 5000, 0.04, 0.03)        # fine matte red alu top plate
-INK = mat("ink", (0.92, 0.9, 0.88), rough=0.5)
 IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 B = SRC[SRC.index("# ================= body"):SRC.index("# antenna-style")]
 B = B.replace("W, H, T, R = 200, 124, 22, 9", "W, H, T, R = 208, 118, 30, 8.5")
 exec(B)
 PODS = []
-POD = micro(mat("pod", (0.30, 0.006, 0.01), metal=1, rough=0.58), 5000, 0.04, 0.03)
+POD = mat("pod", (0.70, 0.70, 0.69), rough=0.5)
 def pod(x0, y0, x1, y1):
     PODS.append(prism("pod", rrect(x1 - x0, y1 - y0, 9, 16), TOPZ - 0.1, TOPZ + 0.004, [POD], (x0 + x1) / 2, (y0 + y1) / 2, smooth=False))
 LED_RO = mat("ledro", (0.3, 0.0, 0.0), emit=(1, 0.0, 0.0), es=4)
@@ -34,7 +31,7 @@ def skey(x, y, lbl, m):
     prism("key", rrect(9.2, 9.2, 1.8), T - 2.0, T + 2.0, [m], x, y, chamfer=1.0, cseg=5)
     text(lbl, x, y - 7.6, TOPZ + 0.01, 1.5, INK)
 pod(-44, 23, -4, 53)
-for i, v in enumerate(("LOW", "MID", "HIGH")): skey(-36 + i * 12, 41, v, SILW if v == "MID" else SIL)
+for i, v in enumerate(("LOW", "MID", "HIGH")): skey(-36 + i * 12, 41, v, SIL_R if v == "MID" else SIL)
 text("VOICE", -24, 26.5, TOPZ + 0.01, 1.8, INK)
 # ---- knobs ----
 exec(open(os.path.join(HERE, "hwkit.py")).read().split("def key(")[0].split("def knob(")[1].join(["def knob(", ""]))
@@ -56,7 +53,7 @@ pod(48, 23, 90, 53)
 knob(60, 41, BLK, IW, "", 135); numbers(60, 41, N("0", "", "100"))
 text("MIX", 60, 26.5, TOPZ + 0.01, 1.8, INK)
 pod(-90, -15, -32, 19)
-knob(-61, 3, SILV, INK, "SPEED", -122, metal=True); numbers(-61, 3, N("0", "200", "400"))
+knob(-61, 3, RED, IW, "SPEED", -122, metal=True); numbers(-61, 3, N("0", "200", "400"))
 TEXTS[-1 - 3].location.y -= 3.8 * U
 pod(32, -15, 90, 19)
 knob(61, 3, LGT, INK, "AMOUNT", 135); numbers(61, 3, N("0", "", "100"))
@@ -84,7 +81,7 @@ FONT = [" ### ", "#   #", "#    ", "#    ", "#    ", "#   #", " ### "]
 for c in range(-2, 3):
     for r_ in range(-3, 4):
         gc, gr_ = c + 2, 3 - r_
-        if FONT[gr_][gc] == "#": prism("mdot", circ(0.75, 24), T + 1.15, T + 1.45, [HOTW], MX + c * 2.2, MY + r_ * 2.2 + 0.6)
+        if FONT[gr_][gc] == "#": prism("mdot", circ(0.75, 24), T + 1.15, T + 1.45, [HOTR], MX + c * 2.2, MY + r_ * 2.2 + 0.6)
 for i in range(41):
     c_ = -100 + i * 5; th = math.radians(-135 + 270 * i / 40)
     m = HOTR if 0 <= c_ <= 15 else (HOTW if c_ == 0 else DIM)
