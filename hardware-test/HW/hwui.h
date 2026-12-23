@@ -17,6 +17,7 @@ struct Ctx
 {
     SWEffect& p; double t; float in, out;              // t in s; in / out: smoothed peak (dB)
     float K; std::function<juce::Point<float>(float, float)> px; int sel;
+    const std::vector<Dot>* dots = nullptr;            // every screen dot (for full-matrix drawing)
 };
 inline const juce::Colour RED { 255, 34, 18 }, WHITE { 255, 246, 236 }, OFF {};
 using Anim  = std::function<juce::Colour(const Dot&, Ctx&)>;          // transparent = unlit
@@ -36,6 +37,63 @@ inline float lfo(int shape, double ph)                // -1..1: 0 sine, 1 triang
 {
     ph -= std::floor(ph);
     return shape == 1 ? (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph) : shape == 2 ? (ph < 0.5 ? 1.0f : -1.0f) : (float) std::sin(ph * juce::MathConstants<double>::twoPi);
+}
+
+// last 2048 output samples (mono), written by the audio thread; read racily by the UI (fine for a display)
+struct Scope { std::array<float, 2048> ring {}; std::atomic<int> w { 0 }; virtual ~Scope() = default; };
+// dB per column, columns log-spaced lo..hi Hz, from the output ring (0 dB = full-scale sine)
+inline void spectrum(SWEffect& p, float* out, int n, float lo = 30, float hi = 16000)
+{
+    std::fill(out, out + n, -90.0f);
+    auto* s = dynamic_cast<Scope*>(&p); if (s == nullptr) return;
+    static juce::dsp::FFT fft(11); static juce::dsp::WindowingFunction<float> win(2048, juce::dsp::WindowingFunction<float>::hann, false);
+    std::array<float, 4096> d {}; const int w = s->w;
+    for (int i = 0; i < 2048; ++i) d[(size_t) i] = s->ring[(size_t) ((w + i) & 2047)];
+    win.multiplyWithWindowingTable(d.data(), 2048); fft.performFrequencyOnlyForwardTransform(d.data());
+    const float sr = p.getSampleRate() > 0 ? (float) p.getSampleRate() : 48000.0f;
+    for (int j = 0; j < n; ++j)
+    {
+        const int b0 = juce::jlimit(1, 1023, (int) (lo * std::pow(hi / lo, j / (float) n) / sr * 2048));
+        const int b1 = juce::jlimit(b0 + 1, 1024, (int) (lo * std::pow(hi / lo, (j + 1) / (float) n) / sr * 2048));
+        float m = 0; for (int b = b0; b < b1; ++b) m = juce::jmax(m, d[(size_t) b]);
+        out[j] = db(m / 512);
+    }
+}
+// a dot-matrix screen rebuilt from its exported dots (any subset): bounding box + pitch, drawn cell by cell
+struct Grid
+{
+    float x0 = 0, y0 = 0, px = 1, py = 1, size = 1; int cols = 0, rows = 0;
+    juce::Point<float> at(int c, int r) const { return { x0 + c * px, y0 + r * py }; }   // r = 0 bottom
+};
+inline Grid gridOf(const Ctx& c, const juce::String& name, float xmin = -1e9f, float xmax = 1e9f, float ymin = -1e9f)
+{
+    std::set<int> xs, ys; Grid G;
+    for (auto& d : *c.dots) if (d.n == name && d.x >= xmin && d.x <= xmax && d.y >= ymin) { xs.insert((int) std::round(d.x * 10)); ys.insert((int) std::round(d.y * 10)); G.size = d.w; }
+    if (xs.empty()) return G;
+    auto pitch = [](const std::set<int>& v) { int m = 1 << 30; for (auto a = v.begin(), b = std::next(a); b != v.end(); ++a, ++b) if (*b - *a >= 3) m = juce::jmin(m, *b - *a); return m == 1 << 30 ? 10 : m; };
+    G.px = pitch(xs) / 10.0f; G.py = pitch(ys) / 10.0f; G.x0 = *xs.begin() / 10.0f; G.y0 = *ys.begin() / 10.0f;
+    G.cols = (int) std::round((*xs.rbegin() - *xs.begin()) / 10.0f / G.px) + 1; G.rows = (int) std::round((*ys.rbegin() - *ys.begin()) / 10.0f / G.py) + 1;
+    return G;
+}
+inline void drawGrid(juce::Graphics& g, Ctx& c, const Grid& G, std::function<juce::Colour(int col, int row)> f)   // unlit = dark body
+{
+    for (int i = 0; i < G.cols; ++i) for (int r = 0; r < G.rows; ++r)
+    {
+        const auto rc = juce::Rectangle<float>(G.size * c.K, G.size * c.K).withCentre(c.px(G.at(i, r).x, G.at(i, r).y));
+        if (auto col = f(i, r); col.getAlpha() > 0) glowDot(g, rc, col, false);
+        else { g.setColour(juce::Colour(30, 26, 26)); g.fillRoundedRectangle(rc, rc.getWidth() * 0.22f); }
+    }
+}
+// a line plot on a grid: rows lit between neighbouring targets so the trace stays continuous
+inline void drawTrace(juce::Graphics& g, Ctx& c, const Grid& G, std::function<float(float u)> y01, juce::Colour col)
+{
+    std::vector<int> t((size_t) G.cols);
+    for (int i = 0; i < G.cols; ++i) t[(size_t) i] = (int) std::round(juce::jlimit(0.0f, 1.0f, y01(G.cols > 1 ? i / (G.cols - 1.0f) : 0)) * (G.rows - 1));
+    drawGrid(g, c, G, [&](int i, int r)
+    {
+        const int a = t[(size_t) i], b = i > 0 ? t[(size_t) i - 1] : a;
+        return r >= juce::jmin(a, b) && r <= juce::jmax(a, b) ? col : OFF;
+    });
 }
 
 struct Spec
@@ -62,7 +120,7 @@ inline juce::String hzTxt(float v) { return v >= 995 ? juce::String(v / 1000, 1)
 
 // Wrapper: the engine untouched, plus a saved BYPASS for the round frosted button.
 template <class P>
-struct HW : P
+struct HW : P, Scope
 {
     std::atomic<bool> bypassed { false };
     std::atomic<unsigned> hits { 0 };   // synth pads: note-ons 36 + i injected on the next block
@@ -78,6 +136,8 @@ struct HW : P
         inPk = juce::jmax(inPk.load(), in);
         if (bypassed) { if (P::getTotalNumInputChannels() == 0) b.clear(); m.clear(); outPk = juce::jmax(outPk.load(), in); return; }
         P::processBlock(b, m);
+        for (int i = 0, w0 = w; i < b.getNumSamples(); ++i) ring[(size_t) ((w0 + i) & 2047)] = b.getSample(0, i);
+        w = (w + b.getNumSamples()) & 2047;
         outPk = juce::jmax(outPk.load(), b.getMagnitude(0, b.getNumSamples()));
     }
     void setBypass(bool on) { bypassed = on; P::state.state.setProperty("hwbyp", on, nullptr); }
@@ -195,7 +255,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         const auto red = juce::Colour(255, 40, 24);
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(img, getLocalBounds().toFloat());
-        Ctx ctx { p, juce::Time::getMillisecondCounterHiRes() / 1000.0 - t0, db(inS), db(outS), K, [this](float x, float y) { return pos(x, y); }, p.sel.load() };
+        Ctx ctx { p, juce::Time::getMillisecondCounterHiRes() / 1000.0 - t0, db(inS), db(outS), K, [this](float x, float y) { return pos(x, y); }, p.sel.load(), &dots };
         static const juce::StringArray dark { "led", "runled", "tap", "seg", "die" };   // dots on black screens keep a dim "off" body
         for (auto& d : dots)
         {

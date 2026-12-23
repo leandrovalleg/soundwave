@@ -29,4 +29,37 @@ static Spec make()
     for (int i = 0; i < 5; ++i) s.keys.push_back({ shp[i], choose("lshape", i), is("lshape", i) });
     return s;
 }
-HW_ENTRY(Tide, tide3, make())
+// screens: each OSC plots its wavetable frame (bank + position), FILTER its response, the two ENVs their ADSR, OUT the level
+static float adsr(float u, float a, float d, float s, float r)
+{
+    const float hold = (a + d + r) * 0.35f, T = a + d + hold + r, t = u * T;
+    return t < a ? t / a : t < a + d ? 1 - (1 - s) * (t - a) / d : t < a + d + hold ? s : s * (1 - (t - a - d - hold) / r);
+}
+static void screens(juce::Graphics& g, Ctx& c)
+{
+    auto& p = c.p; const auto& bk = tide::banks().b;
+    for (int o = 0; o < 2; ++o)
+    {
+        const auto n = "o" + juce::String(o + 1);
+        const auto& bank = bk[(size_t) juce::jlimit(0, (int) bk.size() - 1, p.geti((n + "_bank").toRawUTF8()))];
+        const float pos = p.get((n + "_pos").toRawUTF8()), lvl = p.get((n + "_lvl").toRawUTF8());
+        drawTrace(g, c, gridOf(c, "tap", o ? -126.0f : -175.0f, o ? -91.0f : -140.0f),
+                  [&](float u) { return 0.5f + 0.45f * tide::read(bank, pos, u * 0.999); }, lvl > 0.01f ? RED : WHITE.withAlpha(0.35f));
+    }
+    const int ft = p.geti("ftype"); const float fc = p.get("cut"), Q = 0.7f + p.get("res") * 6;
+    drawTrace(g, c, gridOf(c, "tap", -34, 2), [&](float u)
+    {
+        const float x = 20 * std::pow(1000.0f, u) / fc, den = std::sqrt((1 - x * x) * (1 - x * x) + (x / Q) * (x / Q));
+        const float m = (ft == 0 ? 1 : ft == 1 ? x / Q : x * x) / den;
+        return (db(m) + 30) / 42;
+    }, RED);
+    drawTrace(g, c, gridOf(c, "tap", 15, 43), [&](float u) { return adsr(u, p.get("a"), p.get("d"), p.get("s"), p.get("r")); }, RED);
+    drawTrace(g, c, gridOf(c, "tap", 51, 80), [&](float u) { return adsr(u, p.get("fa"), p.get("fd"), p.get("fs"), p.get("fr")); }, RED);
+}
+static juce::Colour meter(const Dot& d, Ctx& c)
+{
+    if (d.x < 150) return OFF;                                    // drawn by screens()
+    const float lvl = juce::jlimit(0.0f, 1.0f, (c.out + 48) / 48);
+    return d.v <= lvl && lvl > 0 ? (d.v > 0.85f ? RED : WHITE) : OFF;
+}
+HW_ENTRY(Tide, tide3, with(make(), meter, screens))

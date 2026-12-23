@@ -13,6 +13,10 @@ static void curve(juce::Graphics& g, Ctx& c)
     constexpr int N = 80; double hz[N]; float dbv[N];
     for (int i = 0; i < N; ++i) hz[i] = 20 * std::pow(1000.0, i / (N - 1.0));
     dynamic_cast<HasResponse&>(c.p).responseDb(hz, dbv, N);
+    float sp[N]; spectrum(c.p, sp, N, 20, 20000);                       // live output spectrum, dim, behind the curve
+    for (int i = 0; i < N; ++i)
+        for (float y = 26; y < 26 + juce::jlimit(0.0f, 1.0f, (sp[i] + 72) / 66) * 26; y += 1.4f)
+            glowDot(g, juce::Rectangle<float>(0.7f * c.K, 0.7f * c.K).withCentre(c.px(-9 + i * 104.0f / (N - 1), y)), WHITE.withAlpha(0.22f), false);
     for (int i = 0; i < N; ++i)
     {
         const float y = 39 + juce::jlimit(-14.0f, 14.0f, dbv[i] / 18 * 12);
