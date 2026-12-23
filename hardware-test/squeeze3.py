@@ -52,22 +52,22 @@ for o in TEXTS[-24:]:                                   # main-knob names sit be
     if o.name in ("t_THRESHOLD", "t_GAIN"): o.location.y -= 2.8 * U
 
 # ---- response block ----
-knob(-12, -26, (0.33, 0.33, 0.35), IW, "ATTACK", -54)
-knob(12, -26, (0.025, 0.025, 0.028), IW, "RELEASE", -14)
-prism("rline", rrect(44, 0.25, 0.1), TOPZ, TOPZ + 0.01, [INK], 0, -44.5)
-text("RESPONSE", 0, -47.5, TOPZ + 0.01, 2.0, INK)
+knob(-34, -26, (0.33, 0.33, 0.35), IW, "ATTACK", -54)
+knob(-10, -26, (0.025, 0.025, 0.028), IW, "RELEASE", -14)
+prism("rline", rrect(44, 0.25, 0.1), TOPZ, TOPZ + 0.01, [INK], -22, -44.5)
+text("RESPONSE", -22, -47.5, TOPZ + 0.01, 2.0, INK)
 
 # ---- ratio keys (left) and meter-source keys (right) ----
 LIGHT = plast("keyl", (0.86, 0.86, 0.84), 0.45); LEG = mat("lk", (0.02, 0.02, 0.02), rough=0.7)
 for i, r in enumerate(["2:1", "4:1", "8:1", "20:1"]):
-    key(-84 + (i % 2) * 15, -16 - (i // 2) * 21, LIGHT, "", r, LEG, r == "4:1")
-text("RATIO", -76.5, -47.5, TOPZ + 0.01, 2.0, INK)
+    key(-80 + (i % 2) * 15, -16 - (i // 2) * 21, LIGHT, "", r, LEG, r == "4:1")
+text("RATIO", -72.5, -47.5, TOPZ + 0.01, 2.0, INK)
 METAL = anod("kmetal", ACC, 0.42)                     # the metal part: meter keys in orange anodized aluminium
 for i, m in enumerate(["GR", "IN", "OUT"]):
-    key(31 + i * 15, -37, METAL, "", m, IW, m == "GR")
-text("METER", 46, -47.5, TOPZ + 0.01, 2.0, INK)
+    key(18 + i * 15, -37, METAL, "", m, IW, m == "GR")
+text("METER", 33, -47.5, TOPZ + 0.01, 2.0, INK)
 
-knob(84, -16, (0.86, 0.86, 0.84), INK, "MIX", 67)
+knob(76, -26, (0.86, 0.86, 0.84), INK, "MIX", 67)
 
 BTN_MATS = []
 HIDE = ("ind", "needle", "kled")

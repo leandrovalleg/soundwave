@@ -4,7 +4,7 @@
 import sys, os, subprocess
 PODS = {
  "pulse3": [(-63.5, -33, 60, 46), (32, -30, 74, 40), (84, -31.5, 16, 46)],
- "squeeze3": [(-58, 19, 34, 38), (58, 19, 34, 38), (-76.5, -31, 36, 40), (0, -32, 48, 38), (46, -39, 42, 26), (84, -17, 26, 34)],
+ "squeeze3": [(-58, 19, 34, 38), (58, 19, 34, 38), (-72.5, -31, 34, 42), (-22, -31, 50, 42), (33, -31, 44, 42), (76, -31, 30, 42)],
  "echo3": [(-45, -32, 92, 34), (43, -33, 48, 46), (84, -33, 18, 46)],
  "gate3": [(-19, -7.5, 30, 119), (18.5, -12.5, 30, 133)],
  "wall3": [(-15, -40, 40, 64), (22, -49, 28, 68)],
@@ -26,12 +26,15 @@ for _cx, _cy, _w, _h in PODS_:
         _m = _pd.modifiers.new(_c.name, "BOOLEAN"); _m.operand_type = "COLLECTION"; _m.collection = _c; _m.solver = "EXACT"
 '''
 name = sys.argv[1]; smp = sys.argv[2] if len(sys.argv) > 2 else "16"; pct = sys.argv[3] if len(sys.argv) > 3 else "40"
+FINAL = len(sys.argv) > 4 and sys.argv[4] == "final"   # python pods.py NAME 48 100 final -> front + hero finals with pods, in place
 src = open(name + ".py").read()
 for mark in ("REST = SRC", "finish(", "# ================= studio"):
     i = src.find("\n" + mark)
     if i >= 0: break
 src = src[:i] + "\nPODS_ = " + repr(PODS[name]) + CODE + src[i:]
 open("_pods_tmp.py", "w").write(src)
-subprocess.run([".venv/bin/python", "-c", f"import sys;sys.argv=['x','--','alu','front','{smp}','{pct}'];__file__='{name}.py';exec(open('_pods_tmp.py').read())"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-os.replace(f"out/{name}_alu_front.png", f"out/pods/{name}.png")
-subprocess.run(["git", "checkout", "--", f"out/{name}_alu_front.png"])
+for view in (("front", "hero") if FINAL else ("front",)):
+    subprocess.run([".venv/bin/python", "-c", f"import sys;sys.argv=['x','--','alu','{view}','{smp}','{pct}'];__file__='{name}.py';exec(open('_pods_tmp.py').read())"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+if not FINAL:
+    os.replace(f"out/{name}_alu_front.png", f"out/pods/{name}.png")
+    subprocess.run(["git", "checkout", "--", f"out/{name}_alu_front.png"])
