@@ -26,8 +26,8 @@ for lbl, x in (("L", -86), ("C", -44), ("R", -2)): text(lbl, x, -26.5, TOPZ + 0.
 # ---- printed pods ----
 PODS = []
 POD = mat("pod", (0.70, 0.70, 0.69), rough=0.5)
-for x0, x1 in ((-94, 6), (10, 52), (56, 96)):
-    PODS.append(prism("pod", rrect(x1 - x0, 48, 9, 16), TOPZ - 0.1, TOPZ + 0.004, [POD], (x0 + x1) / 2, -5, smooth=False))
+for x0, x1 in ((-94, 6), (10, 50), (54, 98)):
+    PODS.append(prism("pod", rrect(x1 - x0, 52, 9, 16), TOPZ - 0.1, TOPZ + 0.004, [POD], (x0 + x1) / 2, -6.5, smooth=False))
 text("SWAY", -88, 25, TOPZ + 0.01, 5, INK, "Doto.ttf", "LEFT")
 text("AUTO-PAN  /  TREMOLO  /  SY-1", -60, 24.4, TOPZ + 0.01, 1.7, INK, al="LEFT")
 # ---- square keys with lit dot icons ----
@@ -49,7 +49,7 @@ def skey(x, y, lbl, on, icon):
     text(lbl, x, y - 8.5, TOPZ + 0.01, 1.5, INK)
 for i, (ic, lbl) in enumerate((("sin", "SINE"), ("tri", "TRI"), ("sq", "SQUARE"))): skey(-46 + i * 15, 7, lbl, i == 0, ic)
 text("SHAPE", -31, 14.5, TOPZ + 0.01, 1.5, INK)
-for i, (lbl, ic) in enumerate((("PAN", "pan"), ("TREM", "trem"))): skey(23.5 + i * 15, -17, lbl, i == 0, ic)
+for i, (lbl, ic) in enumerate((("PAN", "pan"), ("TREM", "trem"))): skey(22.5 + i * 15, -17, lbl, i == 0, ic)
 # ---- knobs: DEPTH, RATE, SYNC (violet metal, 6 detents) ----
 exec(open(os.path.join(HERE, "hwkit.py")).read().split("def key(")[0].split("def knob(")[1].join(["def knob(", ""]))
 def numbers(kx, ky, labels):
@@ -59,15 +59,15 @@ def numbers(kx, ky, labels):
         o = text(s, kx + math.sin(tt) * 11, ky + math.cos(tt) * 11, TOPZ + 0.01, 1.9, INK); o.rotation_euler.z = -tt
 N = lambda a_, b_, c_: [a_, "", "", "", "", b_, "", "", "", "", c_]
 LGT, BLK = (0.86, 0.86, 0.84), (0.025, 0.025, 0.028)
-for kx, ky, col, ind, lbl, ang, nums in ((-78, 5, BLK, IW, "DEPTH", 81, N("0", "", "100")), (31, 7, LGT, INK, "RATE", -108, N("0.05", "", "20"))):
+for kx, ky, col, ind, lbl, ang, nums in ((-78, 5, BLK, IW, "DEPTH", 81, N("0", "", "100")), (30, 7, LGT, INK, "RATE", -108, N("0.05", "", "20"))):
     knob(kx, ky, col, ind, lbl, ang); numbers(kx, ky, nums)
     TEXTS[-1 - sum(1 for s in nums if s)].location.y -= 3.8 * U
-SX, SY = 68, 5
-knob(SX, SY, ACC, IW, "SYNC", 25, metal=True)
+SX, SY = 70, 6
+knob(SX, SY, ACC, IW, "SYNC", 25, metal=True, ticks=[-125 + k * 50 for k in range(6)])
 TEXTS[-1].location.y -= 2.5 * U
 for k, lbl in enumerate(("FREE", "1/1", "1/2", "1/4", "1/8", "1/16")):
     tt = math.radians(-125 + k * 50)
-    text(lbl, SX + math.sin(tt) * 12.5, SY + math.cos(tt) * 12.5 - 0.7, TOPZ + 0.01, 1.5, INK)
+    o = text(lbl, SX + math.sin(tt) * 12.2, SY + math.cos(tt) * 12.2, TOPZ + 0.01, 1.5, INK)
 cutter(rrect(16.6, 7.6, 1.2), 68, -19.5)
 prism("dispwell", rrect(16.6, 7.6, 1.2), T - 2.5, T - 0.6, [GASKET], 68, -19.5)
 prism("disp", rrect(16, 7, 1.0), T - 0.8, T - 0.15, [DISP], 68, -19.5, chamfer=0.2, cseg=2)
@@ -76,12 +76,12 @@ text("1/4", 68, -19.5, T - 0.14, 3.4, SEG_ON, "Doto.ttf")
 VFR = micro(mat("vfrost", (0.80, 0.72, 1.0), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BASE = mat("vbase", (0.85, 0.80, 0.95), rough=0.6, emit=(0.85, 0.78, 1.0), es=0.8)
 WH = mat("whon", (1, 1, 1), emit=(1, 0.98, 0.95), es=5)
-BX, BY = 87, -9
-cutter(circ(7.15, 128), BX, BY)
-prism("btnbase", circ(7.1, 128), T - 2.9, T - 2.7, [BASE], BX, BY)
+BX, BY = 89, -18
+cutter(circ(6.65, 128), BX, BY)
+prism("btnbase", circ(6.6, 128), T - 2.9, T - 2.7, [BASE], BX, BY)
 for px, py, pr in icon_pts("sin"): prism("icon", circ(pr, 16), T + 1.15, T + 1.45, [WH], BX + px, BY + py)
-prism("obtn", circ(7.0, 128), T - 2.0, T + 1.6, [VFR], BX, BY, chamfer=0.9, cseg=4)
-text("BYPASS", BX, BY - 10.5, TOPZ + 0.01, 1.6, INK)
+prism("obtn", circ(6.5, 128), T - 2.0, T + 1.6, [VFR], BX, BY, chamfer=0.9, cseg=4)
+text("BYPASS", BX, BY + 9.5, TOPZ + 0.01, 1.6, INK)
 gb = glass.modifiers.new("cuts", "BOOLEAN"); gb.operand_type = "COLLECTION"; gb.collection = CUT; gb.solver = "EXACT"
 glass.modifiers.move(len(glass.modifiers) - 1, 0)
 for pd in PODS:

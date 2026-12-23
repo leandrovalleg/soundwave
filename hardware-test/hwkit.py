@@ -6,7 +6,7 @@ def lin(h):
 IW = mat("iw", (0.9, 0.9, 0.9), rough=0.5)
 
 # ---- shared components (identical geometry to PULSE) ----
-def knob(kx, ky, col, ind, lbl, ang, metal=False):   # metal=True: same form in anodized metal
+def knob(kx, ky, col, ind, lbl, ang, metal=False, ticks=None):   # metal=True: same form in anodized metal; ticks: detent angles (deg) instead of the 11-step scale
     cutter(circ(6.3, 64), kx, ky)
     prism("seat", circ(6.25, 64), T - 2, T + 0.15, [CHROME], kx, ky, chamfer=0.15)
     am = micro(mat("kn_" + lbl, col, metal=1, rough=0.4), 1600, 0.08, 0.04) if metal else micro(mat("kn_" + lbl, col, rough=0.42, coat=0.15, coat_r=0.3), 900, 0.1, 0.04)
@@ -14,8 +14,8 @@ def knob(kx, ky, col, ind, lbl, ang, metal=False):   # metal=True: same form in 
     prism("cap", circ(5.25, 96), T + 6.5, T + 8.2, [am], kx, ky, chamfer=0.5, cseg=3)
     i = prism("ind", [(-0.3, 1.4), (0.3, 1.4), (0.3, 4.3), (-0.3, 4.3)], T + 8.2, T + 8.23, [ind], kx, ky, smooth=False)
     i.rotation_euler.z = -math.radians(ang)
-    for n in range(11):
-        tt = math.radians(-135 + 27 * n); L = 1.3 if n in (0, 5, 10) else 0.7; rr = 7.4
+    for n, a_ in enumerate(ticks if ticks else [-135 + 27 * n for n in range(11)]):
+        tt = math.radians(a_); L = 1.3 if ticks or n in (0, 5, 10) else 0.7; rr = 7.4
         tk = prism("tick", [(-0.13, rr), (0.13, rr), (0.13, rr + L), (-0.13, rr + L)], TOPZ, TOPZ + 0.01, [INK], kx, ky, smooth=False)
         tk.rotation_euler.z = -tt
     text(lbl, kx, ky - 11.2, TOPZ + 0.01, 2.2, INK)
