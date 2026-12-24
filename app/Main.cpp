@@ -2109,6 +2109,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             auto row = rowBounds (i);
             if (row.getBottom() < rulerH || row.getY() > getHeight()) continue;
             g.setColour (sw::colour::line); g.drawHorizontalLine (row.getBottom() - 1, 0, (float) (getWidth() - (io.isEmpty() ? 0 : ioW)));
+            g.saveState();   // clips and live recordings stop where the I/O column starts
+            g.reduceClipRegion (0, 0, getWidth() - (io.isEmpty() ? 0 : ioW), getHeight());
 
             for (auto c : t->getClips())
             {
@@ -2153,7 +2155,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 if (c == selected) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 7.0f, 2.0f); }
                 g.setColour (Colours::white); g.setFont (sw::mono (11.0f));
                 auto nameRow = b.reduced (8, 3).removeFromTop (14);
-                if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && (c == selected || a->getFadeIn().inSeconds() > 0 || a->getFadeOut().inSeconds() > 0))
+                if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && b.getWidth() >= 170 && (c == selected || a->getFadeIn().inSeconds() > 0 || a->getFadeOut().inSeconds() > 0))
                 {   // the name sits between the two fade handles, never under them
                     nameRow.setLeft (jmax (nameRow.getX(), fadeHandle (b, *a, true).x + 8));
                     nameRow.setRight (jmin (nameRow.getRight(), fadeHandle (b, *a, false).x - 8));
@@ -2215,6 +2217,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     }
                 }
 
+            g.restoreState();   // back to the full width for the header
             if (autoMode) paintAutomation (g, i, *t);
 
             auto h = row.withWidth (headerW).reduced (8, 6).toFloat();
@@ -2965,7 +2968,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     Point<float> fadeHandle (Rectangle<float> b, te::AudioClipBase& a, bool in) const
     {
         const float w = (float) ((in ? a.getFadeIn() : a.getFadeOut()).inSeconds() * pxPerSec);
-        return { in ? jmin (b.getRight() - 14, b.getX() + 14 + w) : jmax (b.getX() + 14, b.getRight() - 14 - w), b.getY() + 10 };   // inset, in the band
+        // inset from the edges; in the band on wide clips, just under it on narrow ones (the name keeps the band)
+        return { in ? jmin (b.getRight() - 14, b.getX() + 14 + w) : jmax (b.getX() + 14, b.getRight() - 14 - w), b.getY() + (b.getWidth() < 170 ? 29.0f : 10.0f) };
     }
     int fadeHit (Rectangle<float> b, te::Clip& c, Point<float> p) const
     {
@@ -6464,7 +6468,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         {
             g.setColour (sw::colour::card); g.fillRoundedRectangle (arrPanel.toFloat(), 12.0f);
             g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
-            g.drawText (gridView.isVisible() ? (grid.mixerOnly ? "Mezcla" : "Escenas") : "Pistas", arrPanel.withHeight (40).reduced (16, 0), Justification::centredLeft);
+            g.drawText (gridView.isVisible() ? (grid.mixerOnly ? "Mezcla" : "Grid") : "Pistas", arrPanel.withHeight (40).reduced (16, 0), Justification::centredLeft);
         }
     }
     Rectangle<int> arrPanel, devPanel;
