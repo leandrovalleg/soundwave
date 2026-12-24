@@ -302,7 +302,7 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto r = b.getLocalBounds().toFloat();
         auto sw = juce::Rectangle<float>(r.getX() + 2, r.getCentreY() - 8, 30, 16);
         auto on = b.getToggleState();
-        if (on) fillGlow(g, sw, 8, colour::accent);   // switched on: the red glows
+        if (on) { g.setColour(colour::accent); g.fillRoundedRectangle(sw, 8); }   // flat red, no glow
         else { g.setColour(over ? colour::subtle : colour::card); g.fillRoundedRectangle(sw, 8); }
         if (!on) { g.setColour(colour::line); g.drawRoundedRectangle(sw.reduced(0.5f), 8, stroke::hair); }
         auto k = juce::Rectangle<float>(12, 12).withCentre({ on ? sw.getRight() - 8 : sw.getX() + 8, sw.getCentreY() });
