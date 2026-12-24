@@ -109,11 +109,12 @@ def knurl_soft(r, depth, ridges, n=1440):   # rounded ridges (sine profile): no 
 def circ(r, n=64): return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
 TEXTS = []
-def text(s, x, y, z, size, m, font="SpaceMono-Bold.ttf", al="CENTER"):
+def text(s, x, y, z, size, m, font="SpaceMono-Bold.ttf", al="CENTER", live=False):
+    if SHOT.startswith("hw") and size <= 2.0: size *= 1.6          # plugin UI: printed labels readable on screen
     cu = bpy.data.curves.new("t", "FONT"); cu.body = s; cu.size = size * U
     cu.font = bpy.data.fonts.load(os.path.join(FONTS, font), check_existing=True)
     cu.align_x = al; cu.align_y = "CENTER"
-    o = bpy.data.objects.new("t_" + s, cu); bpy.context.collection.objects.link(o)
+    o = bpy.data.objects.new(("live_" if live else "t_") + s, cu); bpy.context.collection.objects.link(o)   # live: value printed by the UI
     o.location = (x * U, y * U, z * U); cu.materials.append(m); TEXTS.append(o)
     return o
 
@@ -364,7 +365,7 @@ if SHOT.startswith("hw"):     # hw = UI background; hw_down = every key pressed;
     x0, x1, y0, y1 = x0 + 2.4, x1 - 2.4, y0 + 2.4, y1 - 2.4    # framed tight to the body (0.6 mm): the floor shows only at the rounded corners
     cxm, cym, wm, hm = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     cam.data.ortho_scale = max(wm, hm) * U; cam.location = (cxm * U, cym * U, 0.6)
-    PXMM = 2 * min(4.0, 1000 / wm, 760 / hm)               # 1x editor fits ~1000 x 760, image at 2x
+    PXMM = 3 * min(5.0, 1100 / wm, 700 / hm)               # 1x editor fits ~1100 x 700 (1366x768 screens), image at 3x for enlarging
     r.resolution_x, r.resolution_y = int(round(wm * PXMM)), int(round(hm * PXMM))
     def mname(o): return o.data.materials[0].name if getattr(o.data, "materials", None) and len(o.data.materials) else ""
     texts = [o for o in scn.objects if o.type == "FONT"]
@@ -375,7 +376,7 @@ if SHOT.startswith("hw"):     # hw = UI background; hw_down = every key pressed;
             if abs(tx - x) < 1.0 and dmin <= y - ty <= dmax and any(ch.isalpha() for ch in t_.data.body):
                 if best is None or y - ty < best[0]: best = (y - ty, t_.data.body)
         return best[1] if best else ""
-    J = {"name": HWNAME, "pxmm": PXMM / 2, "cx": cxm, "cy": cym, "w": wm, "h": hm, "knobs": [], "keys": [], "texts": []}
+    J = {"name": HWNAME, "pxmm": PXMM / 3, "cx": cxm, "cy": cym, "w": wm, "h": hm, "knobs": [], "keys": [], "texts": []}
     for o in scn.objects:
         if o.name.startswith("ind") and o.type == "MESH":
             x, y = o.location.x / U, o.location.y / U
@@ -397,9 +398,10 @@ if SHOT.startswith("hw"):     # hw = UI background; hw_down = every key pressed;
             if red and SIL_N: o.data.materials[0] = SIL_N
     for t_ in texts:
         mats = t_.data.materials
-        if mats and mats[0].name.startswith("segon"):
+        live = t_.name.startswith("live_")
+        if live or (mats and mats[0].name.startswith("segon")):
             J["texts"].append({"text": t_.data.body, "x": t_.location.x / U, "y": t_.location.y / U, "size": t_.data.size / U,
-                               "font": os.path.basename(t_.data.font.filepath)})
+                               "font": os.path.basename(t_.data.font.filepath), "ink": live, "align": t_.data.align_x})
             t_.hide_render = True
     # screen dots / LEDs: drawn live by the editor (animated), so hidden here; colour = how the render lit them
     DOTN = ("led", "runled", "tap", "seg", "thr", "heat", "pxdot", "pxbase", "ring", "needle", "mdot", "cdot", "die")

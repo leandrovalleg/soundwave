@@ -65,7 +65,7 @@ wh = prism("wheel", knurl_soft(WR, 0.3, 90), -3, 3, [WALU], chamfer=0.4)
 wh.rotation_euler = (0, math.radians(90), 0); wh.location = (WX * U, WY * U, (T - 9) * U)
 prism("wslotfloor", rrect(7.2, 26, 1.4), 2, 2.1, [GASKET], WX, WY)
 text("RATE", WX - 7, WY - 17.5, TOPZ + 0.01, 1.6, INK, al="RIGHT")
-text("0.4 HZ", WX - 7, WY, TOPZ + 0.01, 1.6, INK, al="RIGHT")
+text("0.4 HZ", WX - 7, WY, TOPZ + 0.01, 1.6, INK, al="RIGHT", live=True)
 # ---- BYPASS: frosted violet round, white dot ring backlit ----
 VFR = micro(mat("vfrost", (0.80, 0.72, 1.0), rough=0.38, trans=1.0, ior=1.49), 600, 0.15, 0.05)
 BASE = mat("vbase", (0.85, 0.80, 0.95), rough=0.6, emit=(0.85, 0.78, 1.0), es=0.8)

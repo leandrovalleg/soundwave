@@ -152,10 +152,10 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
 {
     HW<P>& p;
     juce::Image img, imgDown, imgLit;   // background, every key pressed, every key on: keys are cropped from these
-    float K = 4, cx = 0, cy = 0;
+    float K = 4, cx = 0, cy = 0, baseW = 1, baseH = 1; bool ready = false;   // drawing happens in base (1x) coordinates, scaled to the window
     struct KnobUI { juce::Point<float> c; bool dark; const Spec::Knob* s; bool hidden = false; };
     struct KeyUI  { juce::Rectangle<float> r; bool round; const Spec::Key* s; bool bypass; };
-    struct TextUI { juce::Point<float> c; float size; juce::String orig; const Spec::Readout* s; };
+    struct TextUI { juce::Point<float> c; float size; juce::String orig; const Spec::Readout* s; bool ink = false; juce::String align; };
     std::vector<KnobUI> knobs; std::vector<KeyUI> keys; std::vector<TextUI> texts; std::vector<Dot> dots;
     float inS = 0, outS = 0; double t0 = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     int drag = -1, pressed = -1, lastPressed = -1; double pressUntil = 0; float dragV = 0, dragY = 0; double focusUntil = 0; int focusKnob = -1;
@@ -167,7 +167,12 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         imgLit = juce::ImageCache::getFromMemory(p.pngLit, p.pngLitSize);
         auto J = juce::JSON::parse(juce::String::fromUTF8(p.json, p.jsonSize));
         K = (float) J["pxmm"]; cx = (float) J["cx"]; cy = (float) J["cy"];
-        setSize((int) std::round((float) J["w"] * K), (int) std::round((float) J["h"] * K));
+        baseW = std::round((float) J["w"] * K); baseH = std::round((float) J["h"] * K);
+        setResizable(true, true);                                   // drag the corner: same proportions, 60%..200%
+        setResizeLimits((int) (baseW * 0.6f), (int) (baseH * 0.6f), (int) (baseW * 2), (int) (baseH * 2));
+        getConstrainer()->setFixedAspectRatio(baseW / baseH);
+        const float sc = (float) p.state.state.getProperty("hwscale", 1.0f);
+        setSize((int) std::round(baseW * sc), (int) std::round(baseH * sc));
         auto find = [](auto& v, const juce::String& l) -> decltype(&v[0]) { for (auto& e : v) if (e.label == l) return &e; return nullptr; };
         std::map<juce::String, int> seen;   // repeated names (PRISM bands): "FREQ#2" = third FREQ knob, else plain "FREQ"
         for (auto& k : *J["knobs"].getArray())
@@ -225,12 +230,16 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         {
             const juce::String o = t["text"].toString();
             const Spec::Readout* s = nullptr; for (auto& r : p.spec.readouts) if (r.orig == o) s = &r;
-            texts.push_back({ pos(t["x"], t["y"]), (float) t["size"], o, s });
+            texts.push_back({ pos(t["x"], t["y"]), (float) t["size"], o, s, (bool) t["ink"], t["align"].toString() });
         }
+        ready = true;
         startTimerHz(30);
     }
     juce::Point<float> pos(const juce::var& x, const juce::var& y) const
-    { return { ((float) x - cx) * K + getWidth() * 0.5f, (cy - (float) y) * K + getHeight() * 0.5f }; }
+    { return { ((float) x - cx) * K + baseW * 0.5f, (cy - (float) y) * K + baseH * 0.5f }; }
+    float scale() const { return getWidth() / baseW; }
+    juce::Point<float> at(const juce::MouseEvent& e) const { return e.position / scale(); }   // window -> base coordinates
+    void resized() override { if (ready) p.state.state.setProperty("hwscale", scale(), nullptr); }   // remembered per instance
     juce::Rectangle<float> rect(const juce::var& x, const juce::var& y, const juce::var& w, const juce::var& h) const
     { return juce::Rectangle<float>((float) w * K, (float) h * K).withCentre(pos(x, y)); }
     void timerCallback() override
@@ -256,7 +265,8 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     {
         const auto red = juce::Colour(255, 40, 24);
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-        g.drawImage(img, getLocalBounds().toFloat());
+        g.addTransform(juce::AffineTransform::scale(scale()));
+        g.drawImage(img, { 0, 0, baseW, baseH });
         Ctx ctx { p, juce::Time::getMillisecondCounterHiRes() / 1000.0 - t0, db(inS), db(outS), K, [this](float x, float y) { return pos(x, y); }, p.sel.load(), &dots };
         static const juce::StringArray dark { "led", "runled", "tap", "seg", "die" };   // dots on black screens keep a dim "off" body
         for (auto& d : dots)
@@ -277,7 +287,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
             auto crop = [&](const juce::Image& src)   // same pixels of another full render of the device
             {
                 if (! src.isValid()) return false;
-                const float sx = src.getWidth() / (float) getWidth();
+                const float sx = src.getWidth() / baseW;
                 g.drawImage(src, r.getX(), r.getY(), r.getWidth(), r.getHeight(), r.getX() * sx, r.getY() * sx, r.getWidth() * sx, r.getHeight() * sx);
                 return true;
             };
@@ -292,7 +302,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         }
         for (auto& k : knobs)
         {
-            if (k.hidden) continue;
+            if (k.hidden) { wheel(g, k); continue; }
             const float a = juce::degreesToRadians(angleOf(k));
             g.setColour(k.dark ? juce::Colour(24, 24, 26) : juce::Colour(236, 236, 233));
             g.drawLine({ k.c.translated(std::sin(a) * 1.4f * K, -std::cos(a) * 1.4f * K), k.c.translated(std::sin(a) * 4.3f * K, -std::cos(a) * 4.3f * K) }, 0.6f * K);
@@ -300,13 +310,31 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
         for (auto& t : texts)
         {
             juce::String s = t.s ? t.s->text(p) : t.orig;
-            if (focusKnob >= 0 && juce::Time::getMillisecondCounterHiRes() < focusUntil && &t == &texts.front()) s = knobText(knobs[(size_t) focusKnob]);
+            if (focusKnob >= 0 && juce::Time::getMillisecondCounterHiRes() < focusUntil && ! t.ink && &t == firstScreen()) s = knobText(knobs[(size_t) focusKnob]);
+            if (t.ink)   // value printed on the body (thumbwheel rate): ink on the panel, live
+            {
+                g.setFont(sw::mono(t.size * K * 1.3f, true)); g.setColour(juce::Colour(40, 40, 42));
+                const float h = t.size * K * 1.6f, w = 60 * K;
+                if (t.align == "RIGHT") g.drawText(s, juce::Rectangle<float>(t.c.x - w, t.c.y - h / 2, w, h), juce::Justification::centredRight);
+                else g.drawText(s, juce::Rectangle<float>(w, h).withCentre(t.c), juce::Justification::centred);
+                continue;
+            }
             g.setFont(sw::display(t.size * K * 1.25f));
             const auto r = juce::Rectangle<float>(80 * K, t.size * K * 1.6f).withCentre(t.c);
             for (auto [dx, al] : { std::pair { 1.2f, 0.12f }, { -1.2f, 0.12f }, { 0.0f, 1.0f } })
             { g.setColour(red.withAlpha(al)); g.drawText(s, r.translated(dx, 0), juce::Justification::centred); }
         }
     }
+    // thumbwheel: its knurl (cropped from the render) scrolls with the value, so dragging visibly turns it
+    void wheel(juce::Graphics& g, const KnobUI& k)
+    {
+        auto* q = kp(k); if (q == nullptr || ! img.isValid()) return;
+        const auto r = juce::Rectangle<float>(5.6f * K, 22 * K).withCentre(k.c);
+        const float pitch = 0.84f * K, off = std::fmod(q->getValue() * 60 * K, pitch), sx = img.getWidth() / baseW;
+        juce::Graphics::ScopedSaveState ss(g); g.reduceClipRegion(r.reduced(0, 2.5f * K).toNearestInt());
+        g.drawImage(img, r.getX(), r.getY() + off - pitch, r.getWidth(), r.getHeight(), r.getX() * sx, r.getY() * sx, r.getWidth() * sx, r.getHeight() * sx);
+    }
+    const TextUI* firstScreen() const { for (auto& t : texts) if (! t.ink) return &t; return nullptr; }   // shows the knob being turned
     juce::String knobText(const KnobUI& k)
     {
         auto* q = kp(k);
@@ -316,7 +344,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     void mouseDown(const juce::MouseEvent& e) override
     {
         for (int i = 0; i < (int) keys.size(); ++i)
-            if (keys[(size_t) i].r.contains(e.position))
+            if (keys[(size_t) i].r.contains(at(e)))
             {
                 pressed = lastPressed = i; pressUntil = juce::Time::getMillisecondCounterHiRes() + 140;   // a click always shows the travel
                 if (keys[(size_t) i].bypass) p.setBypass(! p.bypassed);
@@ -324,15 +352,15 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
                 return;
             }
         for (int j = 0; j < (int) knobs.size(); ++j)
-            if (knobs[(size_t) j].s && e.position.getDistanceFrom(knobs[(size_t) j].c) < 7 * K)
+            if (knobs[(size_t) j].s && at(e).getDistanceFrom(knobs[(size_t) j].c) < 7 * K)
                 if (auto* q = kp(knobs[(size_t) j]))
-                { drag = j; dragV = q->getValue(); dragY = e.position.y; q->beginChangeGesture(); focusKnob = j; focusUntil = juce::Time::getMillisecondCounterHiRes() + 1400; return; }
+                { drag = j; dragV = q->getValue(); dragY = at(e).y; q->beginChangeGesture(); focusKnob = j; focusUntil = juce::Time::getMillisecondCounterHiRes() + 1400; return; }
     }
     void mouseDrag(const juce::MouseEvent& e) override
     {
         if (drag < 0) return;
         auto& k = knobs[(size_t) drag]; auto* q = kp(k);
-        float v = juce::jlimit(0.0f, 1.0f, dragV + (dragY - e.position.y) / (e.mods.isShiftDown() ? 600.0f : 150.0f));
+        float v = juce::jlimit(0.0f, 1.0f, dragV + (dragY - at(e).y) / (e.mods.isShiftDown() ? 600.0f : 150.0f));
         if (! k.s->detents.empty()) v = q->convertTo0to1(std::round(q->convertFrom0to1(v)));
         q->setValueNotifyingHost(v);
         focusUntil = juce::Time::getMillisecondCounterHiRes() + 1400;
@@ -345,7 +373,7 @@ struct Editor : juce::AudioProcessorEditor, juce::Timer
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
         for (auto& k : knobs)
-            if (k.s && e.position.getDistanceFrom(k.c) < 7 * K)
+            if (k.s && at(e).getDistanceFrom(k.c) < 7 * K)
                 if (auto* q = kp(k)) q->setValueNotifyingHost(q->getDefaultValue());
     }
 };

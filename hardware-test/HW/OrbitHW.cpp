@@ -20,4 +20,5 @@ static juce::Colour screen(const Dot& d, Ctx& c)
 HW_ENTRY(Orbit, orbit3, with(Spec {
     { { "DEPTH", "depth" }, { "CENTRE", "centre" }, { "FEEDBK", "fb" }, { "MIX", "mix" }, { "@67,-31", "rate" } },   // RATE = edge thumbwheel
     { { "INV", [](SWEffect& p) { setReal(p, "fb", -p.get("fb")); }, [](SWEffect& p) { return p.get("fb") < 0; } } },
-    { { "1.0 KHZ", [](SWEffect& p) { return hzTxt(p.get("centre")); } } } }, screen))
+    { { "1.0 KHZ", [](SWEffect& p) { return hzTxt(p.get("centre")); } },
+      { "0.4 HZ", [](SWEffect& p) { return num(p.get("rate"), 1) + " HZ"; } } } }, screen))
