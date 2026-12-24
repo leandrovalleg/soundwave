@@ -385,8 +385,6 @@ struct Session
     }
     static Colour trackColour (te::Track& t)
     { return t.state.hasProperty ("swColour") ? Colour ((uint32) (int64) t.state["swColour"]) : Colour(); }
-    static inline const Array<Colour> trackPalette { Colour (0xffe11d1d), Colour (0xffff7a1a), Colour (0xfff2c200), Colour (0xff2fb35a),
-                                                     Colour (0xff15a5a5), Colour (0xff2f6fe0), Colour (0xff8a4fe0), Colour (0xffe04f9a), Colour (0xff8a8a8a) };
     // every track has a colour (like Logic): the one the user picked, else a vivid one by position
     static inline const Array<Colour> autoPalette { Colour (0xff7b4dff), Colour (0xff3d7bff), Colour (0xff19b6d4), Colour (0xff2fc46f), Colour (0xffff4fa3), Colour (0xffffb020) };
     static Colour shownColour (te::Track& t, int index)
@@ -1233,15 +1231,16 @@ struct PluginTiles : Component, Timer
     // 5x5 dot icon per plugin type
     static const char* typeGlyph (const String& type)
     {
-        if (type == "SINTE")       return "11111" "1.1.1" "1.1.1" "11111" ".....";
-        if (type == "EQ / FILTRO") return "....." "1...1" ".1.1." "..1.." ".....";
-        if (type == "REVERB")      return "11111" "1...1" "1.1.1" "1...1" "11111";
-        if (type == "DELAY")       return "....." "1.1.1" "1.1.1" "....." ".....";
-        if (type == "PITCH")       return "..1.." ".111." "..1.." "..1.." "..1..";
-        if (type.startsWith ("DIN")) return "1...." "1.1.." "1.1.1" "1.1.1" "11111";
-        if (type.startsWith ("MOD")) return "....." ".1..." "1.1.1" "...1." ".....";
-        if (type.startsWith ("DIS")) return "1...1" ".1.1." "..1.." ".1.1." "1...1";
-        return "....." ".111." ".111." ".111." ".....";
+        // one simple shape per kind, few dots, all in the same ink
+        if (type == "SINTE")       return "....." "1.1.1" "1.1.1" "11111" ".....";   // keys
+        if (type == "EQ / FILTRO") return "....." "1...." "11.1." "1111." ".....";   // bars
+        if (type == "REVERB")      return "..1.." ".1.1." "1...1" ".1.1." "..1..";   // a room
+        if (type == "DELAY")       return "....." "....." "1.1.1" "....." ".....";   // repeats
+        if (type == "PITCH")       return "..1.." ".111." "..1.." "..1.." ".....";   // up
+        if (type.startsWith ("DIN")) return "....." "11111" "....." "..1.." ".....";  // squeeze
+        if (type.startsWith ("MOD")) return "....." ".1..." "1.1.1" "...1." ".....";  // wobble
+        if (type.startsWith ("DIS")) return "1...1" ".1.1." "..1.." ".1.1." "1...1";  // crush
+        return "....." ".1.1." "....." ".1.1." ".....";
     }
     void paint (Graphics& g) override
     {
@@ -1258,12 +1257,13 @@ struct PluginTiles : Component, Timer
             const auto id = d.createIdentifierString();
             const bool sel = id == selectedId, hov = id == hoverId, native = d.manufacturerName == "SoundWave";
             auto rf = r.toFloat().reduced (0.5f);
-            g.setColour (sel ? sw::colour::text : hov ? sw::colour::subtle : sw::colour::card); g.fillRoundedRectangle (rf, 12.0f);
-            g.setColour (sel ? sw::colour::text : sw::colour::line); g.drawRoundedRectangle (rf, 12.0f, 1.0f);
+            g.setColour (sel ? sw::colour::line : hov ? sw::colour::subtle : sw::colour::card); g.fillRoundedRectangle (rf, 12.0f);
+            g.setColour (sel ? sw::colour::text : sw::colour::line); g.drawRoundedRectangle (rf.reduced (sel ? 0.5f : 0.0f), 12.0f, sel ? 2.0f : 1.0f);
             const auto type = pluginType (d);
-            if (auto* bits = typeGlyph (type))   // type icon, red for SoundWave's own plugins
+            ignoreUnused (native);
+            if (auto* bits = typeGlyph (type))   // type icon: the same dots and ink for every plugin
             {
-                g.setColour (sel ? sw::colour::card : native ? sw::colour::accent : sw::colour::text);
+                g.setColour (sw::colour::text);
                 for (int i = 0; i < 25; ++i)
                     if (bits[i] == '1')
                     {
@@ -1278,10 +1278,10 @@ struct PluginTiles : Component, Timer
                 g.setColour (sw::colour::accent);
                 for (int i = 0; i < 25; ++i) if (star[i] == '1') g.fillEllipse (r.getRight() - 28 + (i % 5) * 3.2f, r.getY() + 12 + (i / 5) * 3.2f, 2.6f, 2.6f);
             }
-            g.setColour (sel ? sw::colour::card : sw::colour::text); g.setFont (sw::mono (12.0f));
+            g.setColour (sw::colour::text); g.setFont (sw::mono (12.0f));
             auto name = d.name.startsWith ("SW ") ? d.name.substring (3) : d.name;
             g.drawFittedText (name.toUpperCase(), r.reduced (12, 0).withTrimmedTop (38).withHeight (18), Justification::centredLeft, 1, 0.8f);
-            g.setColour (sel ? sw::colour::card.withAlpha (0.7f) : sw::colour::text2); g.setFont (sw::label (9.0f));
+            g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
             const auto tag = pluginTags (d).upToFirstOccurrenceOf (" ", false, false).toUpperCase();
             g.drawText (tag.isNotEmpty() && ! type.containsIgnoreCase (tag) ? type + " · " + tag : type, r.reduced (12, 8).removeFromBottom (11), Justification::bottomLeft);
         });
@@ -1322,7 +1322,7 @@ struct PluginTiles : Component, Timer
                     auto* bits = typeGlyph (pluginType (*d));
                     for (int i = 0; i < 25; ++i)
                         if (bits[i] == '1')
-                        { g.setColour (d->manufacturerName == "SoundWave" ? sw::colour::accent : sw::colour::card);
+                        { g.setColour (sw::colour::card);
                           g.fillRoundedRectangle (16 + (i % 5) * 4.0f, 10 + (i / 5) * 4.0f, 3.0f, 3.0f, 1.0f); }
                     g.setColour (sw::colour::card); g.setFont (sw::display (16.0f));
                     g.drawText (name, 44, 0, w - 52, h, Justification::centredLeft, true);
@@ -1335,6 +1335,7 @@ struct PluginTiles : Component, Timer
 
 struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   // drags go through MainComponent, so they can reach the tracks
 {
+    void parentHierarchyChanged() override { setOpaque (true); }   // paints every pixel: no half-repainted edges on Windows zoom
     Browser (Previewer& pv, KnownPluginList& kl) : preview (pv), known (kl)
     {
         for (auto* b : { &tabSamples, &tabInst, &tabFx })
@@ -1729,38 +1730,10 @@ struct LevelDots : Component, Timer
 // I/O row: one per track, on the right of the TIMELINE (input, monitor, arm, volume, pan, output)
 struct IORow : Component, Timer
 {
+    // like Ableton's I/O: where the track records from, the monitor mode, arm, and where it goes. Two clean lines, nothing else.
     IORow (Session& s, te::AudioTrack& t) : session (s), track (&t)
     {
-        const bool ret = Session::returnBus (t) >= 0;
-        auto vol = t.getVolumePlugin();
-        volume.setSliderStyle (Slider::LinearBar); volume.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-        volume.setRange (-60.0, 6.0, 0.1); volume.setSkewFactorFromMidPoint (-12.0);
-        volume.setValue (vol->getVolumeDb(), dontSendNotification);
-        volume.setDoubleClickReturnValue (true, 0.0);
-        volume.onValueChange = [this, vol] { vol->setVolumeDb ((float) volume.getValue()); repaint(); };
-        volume.onDragStart = [vol] { vol->volParam->parameterChangeGestureBegin(); };
-        volume.onDragEnd = [vol] { vol->volParam->parameterChangeGestureEnd(); };
-        pan.setSliderStyle (Slider::RotaryHorizontalVerticalDrag); pan.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-        pan.setRange (-1.0, 1.0, 0.01); pan.setValue (vol->getPan(), dontSendNotification);
-        pan.setDoubleClickReturnValue (true, 0.0);
-        pan.setTooltip ("Pan (doble clic = centro)");
-        pan.onValueChange = [this, vol] { vol->setPan ((float) pan.getValue()); };
-        pan.onDragStart = [vol] { vol->panParam->parameterChangeGestureBegin(); };
-        pan.onDragEnd = [vol] { vol->panParam->parameterChangeGestureEnd(); };
-        for (auto* c : { (Component*) &volume, (Component*) &pan }) addAndMakeVisible (c);
-        if (ret) return;
-        for (int bus = 0, nb = session.numBuses(); bus < nb; ++bus)   // sends to the return tracks (A reverb, B delay, C...), like the GRID mixer
-            if (auto snd = Session::sendOf (t, bus))
-            {
-                auto* k = sends.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox));
-                k->setRange (-60.0, 6.0, 0.1); k->setSkewFactorFromMidPoint (-12.0);
-                k->setValue (jmax (-60.0f, snd->getGainDb()), dontSendNotification);
-                k->setDoubleClickReturnValue (true, -60.0);
-                k->setTooltip (String::fromUTF8 ("Envío ") + Session::busLetter (bus) + (bus == 0 ? " (reverb)" : bus == 1 ? " (delay)" : "") + String::fromUTF8 (": gira para mandar señal al retorno"));
-                k->onValueChange = [snd, k] { snd->setGainDb (k->getValue() <= -59.9 ? -100.0f : (float) k->getValue()); };
-                addAndMakeVisible (k);
-            }
-
+        if (Session::returnBus (t) >= 0) return;   // a return only shows where it goes
         input.setTooltip (String::fromUTF8 ("De dónde graba esta pista"));
         input.onChange = [this]
         {
@@ -1795,8 +1768,7 @@ struct IORow : Component, Timer
         startTimerHz (20);
     }
     // ponytail: one meter for the sound card's inputs (not per channel); enough to see that signal arrives
-    void timerCallback() override { if (arm.getToggleState()) repaint (meterArea()); }
-    Rectangle<int> meterArea() const { return arm.getBounds().translated (-58, 0).withWidth (52).reduced (0, 7); }
+    void timerCallback() override { if (arm.getToggleState()) repaint (outArea()); }
 
     void refresh()
     {
@@ -1806,7 +1778,7 @@ struct IORow : Component, Timer
         input.clear (dontSendNotification);
         input.addItem ("SIN ENTRADA", 1);
         for (int i = 0; i < ins.size(); ++i)
-            input.addItem ((Session::isMidiIn (ins[i]) ? "MIDI  " : "AUDIO  ") + ins[i]->getInputDevice().getName(), i + 2);
+            input.addItem ((Session::isMidiIn (ins[i]) ? "MIDI · " : "") + ins[i]->getInputDevice().getName(), i + 2);
         input.setSelectedId (cur ? ins.indexOf (cur) + 2 : 1, dontSendNotification);
         arm.setToggleState (session.isArmed (*track), dontSendNotification);
         int m = 2;
@@ -1814,59 +1786,89 @@ struct IORow : Component, Timer
         monitor[m]->setToggleState (true, dontSendNotification);
     }
 
+    Rectangle<int> lines() const { return getLocalBounds().reduced (14, 0).withSizeKeepingCentre (getWidth() - 28, 50); }
+    Rectangle<int> outArea() const { auto r = lines(); r.removeFromTop (28); return r.withTrimmedLeft (r.getWidth() * 3 / 5 + 8); }
     void paint (Graphics& g) override
     {
         // no card of its own: the Timeline paints one panel behind all the rows (with a line between tracks)
-        g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         auto out = outArea();
-        auto* dest = track->getOutput().getDestinationTrack();
-        g.drawText ("OUT > " + (dest ? dest->getName().toUpperCase() : String ("MAIN")), out, Justification::centredLeft);
-        for (int i = 0; i < sends.size(); ++i)
+        if (arm.getToggleState() && meter != nullptr)   // armed: the input level instead of the output, to see that sound arrives
         {
-            g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
-            if (sends[i]->isVisible()) g.drawText (Session::busLetter (i), sends[i]->getBounds().translated (sends[i]->getWidth(), 0).withWidth (10), Justification::centredLeft);
-        }
-        g.setColour (sw::colour::text); g.setFont (sw::mono (10.0f));
-        g.drawText (String (volume.getValue(), 1) + " dB", out, Justification::centredRight);
-        if (arm.getToggleState() && meter != nullptr)   // input level as a row of dots, red near the top
-        {
-            auto m = meterArea().toFloat();
             const double lvl = jlimit (0.0, 1.0, std::sqrt (meter->getCurrentLevel()) * 1.4);
-            for (int i = 0; i < 10; ++i)
+            const int n = 10; const float step = out.getWidth() / (float) n;
+            for (int i = 0; i < n; ++i)
             {
-                const bool lit = i < (int) std::round (lvl * 10);
-                g.setColour (lit ? (i >= 8 ? sw::colour::accent : sw::colour::text) : sw::colour::line);
-                g.fillEllipse (m.getX() + i * 5.2f, m.getCentreY() - 1.6f, 3.2f, 3.2f);
+                const bool lit = i < (int) std::round (lvl * n);
+                g.setColour (lit ? (i >= n - 2 ? sw::colour::accent : sw::colour::text) : sw::colour::line);
+                g.fillRoundedRectangle (out.getX() + i * step, out.getCentreY() - 2.0f, jmax (2.0f, step - 3.0f), 4.0f, 1.5f);
             }
+            return;
         }
+        auto* dest = track->getOutput().getDestinationTrack();
+        sw::paintCaption (g, String::fromUTF8 ("→ ") + (dest ? dest->getName().toUpperCase() : String ("MAIN")),
+                          Session::returnBus (*track) >= 0 ? lines() : out, Justification::centredLeft);
     }
-    Rectangle<int> outArea() const { return getLocalBounds().reduced (14, 10).removeFromBottom (14).withTrimmedLeft (getWidth() / 2); }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (14, 10);
-        auto left = r.removeFromLeft (r.getWidth() / 2 - 4);
-        r.removeFromLeft (8);
-        if (! monitor.isEmpty())
-        {
-            input.setBounds (left.removeFromTop (22)); left.removeFromTop (5);
-            auto row = left.removeFromTop (20);
-            for (auto* b : monitor) { b->setBounds (row.removeFromLeft (row.getWidth() / jmax (1, monitor.size() - monitor.indexOf (b)))); }
-        }
-        auto top = r.removeFromTop (22); r.removeFromTop (5);
-        if (! monitor.isEmpty()) arm.setBounds (top.removeFromRight (30));
-        pan.setBounds (top.removeFromLeft (22).expanded (2));
-        top.removeFromLeft (6);
-        for (auto* k : sends) { k->setVisible (top.getWidth() >= 34); k->setBounds (top.removeFromLeft (22).expanded (2)); top.removeFromLeft (12); }
-        volume.setBounds (r.removeFromTop (10).withTrimmedRight (2));
+        if (monitor.isEmpty()) return;
+        auto r = lines();
+        auto top = r.removeFromTop (22); r.removeFromTop (6);
+        arm.setBounds (top.removeFromRight (30)); top.removeFromRight (6);
+        input.setBounds (top);
+        auto row = r.removeFromLeft (r.getWidth() * 3 / 5);
+        for (int i = 0; i < monitor.size(); ++i) monitor[i]->setBounds (row.removeFromLeft (row.getWidth() / (monitor.size() - i)));
     }
 
-    OwnedArray<Slider> sends;
     Session& session; te::AudioTrack::Ptr track;
     AudioDeviceManager::LevelMeter::Ptr meter;
-    ComboBox input; Pill arm { "o" };
+    ComboBox input; Pill arm { String::fromUTF8 ("●") };
     OwnedArray<Pill> monitor;
-    Slider volume, pan;
+};
+
+//==============================================================================
+// Track colour: a grid of colour blocks (like Ableton's), opened from the track's badge or its menu
+struct ColourGrid : Component
+{
+    static constexpr int cols = 14, rows = 5, cell = 20, gap = 4;
+    static Colour at (int c, int r)   // 14 hues; vivid, light, pale, deep and muted rows
+    {
+        const float h = c / (float) cols;
+        static const float sat[] { 0.85f, 0.55f, 0.30f, 0.90f, 0.35f }, bri[] { 0.95f, 0.98f, 1.0f, 0.62f, 0.70f };
+        return c == cols - 1 ? Colour::greyLevel (1.0f - r * 0.18f) : Colour::fromHSV (h, sat[r], bri[r], 1.0f);
+    }
+    std::function<void (Colour)> onPick;   // transparent = automatic (by its place in the list)
+    Colour current;
+    ColourGrid() { setSize (cols * (cell + gap) + gap + 16, rows * (cell + gap) + gap + 16 + 32); }
+    Rectangle<int> cellRect (int c, int r) const { return { 8 + gap + c * (cell + gap), 8 + gap + r * (cell + gap), cell, cell }; }
+    Rectangle<int> autoRect() const { return getLocalBounds().reduced (8 + gap, 8).removeFromBottom (24); }
+    void paint (Graphics& g) override
+    {
+        for (int r = 0; r < rows; ++r) for (int c = 0; c < cols; ++c)
+        {
+            auto b = cellRect (c, r).toFloat();
+            g.setColour (at (c, r)); g.fillRoundedRectangle (b, 5.0f);
+            if (at (c, r) == current) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.expanded (2.0f), 6.0f, 2.0f); }
+            if (c == hover.x && r == hover.y) { g.setColour (Colours::white.withAlpha (0.35f)); g.fillRoundedRectangle (b, 5.0f); }
+        }
+        auto a = autoRect().toFloat();
+        g.setColour (hover.x < 0 && autoHover ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (a, 8.0f);
+        sw::paintCaption (g, String::fromUTF8 ("AUTOMÁTICO") + (current.isTransparent() ? String::fromUTF8 ("  ·  ✓") : String()), a.toNearestInt(), Justification::centred);
+    }
+    Point<int> hover { -1, -1 }; bool autoHover = false;
+    void mouseMove (const MouseEvent& e) override
+    {
+        hover = { -1, -1 };
+        for (int r = 0; r < rows; ++r) for (int c = 0; c < cols; ++c) if (cellRect (c, r).contains (e.getPosition())) hover = { c, r };
+        autoHover = autoRect().contains (e.getPosition()); repaint();
+    }
+    void mouseUp (const MouseEvent& e) override
+    {
+        for (int r = 0; r < rows; ++r) for (int c = 0; c < cols; ++c)
+            if (cellRect (c, r).contains (e.getPosition())) { if (onPick) onPick (at (c, r)); close(); return; }
+        if (autoRect().contains (e.getPosition())) { if (onPick) onPick ({}); close(); }
+    }
+    void close() { if (auto* box = findParentComponentOfClass<CallOutBox>()) box->dismiss(); }
 };
 
 //==============================================================================
@@ -1876,6 +1878,7 @@ struct InfoHint { virtual ~InfoHint() = default; virtual String infoHint() = 0; 
 
 struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, ChangeListener, InfoHint
 {
+    void parentHierarchyChanged() override { setOpaque (true); }   // paints every pixel: no half-repainted edges on Windows zoom
     String infoHint() override
     {
         const auto p = getMouseXYRelative();
@@ -1958,7 +1961,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     }
     void changeListenerCallback (ChangeBroadcaster*) override { repaint(); }
 
-    static constexpr int ioW = 280;
+    static constexpr int ioW = 250;
     void rebuildIO()
     {
         io.clear();
@@ -2031,6 +2034,18 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         repaint (rowBounds (row).withWidth (headerW));
     }
     te::AudioTrack::Ptr volDrag; int volDragRow = -1;
+    void pickColour (te::AudioTrack& t, Rectangle<int> screenArea)
+    {
+        auto grid = std::make_unique<ColourGrid>();
+        grid->current = Session::trackColour (t);
+        grid->onPick = [this, tr = te::AudioTrack::Ptr (&t)] (Colour c)
+        {
+            if (c.isTransparent()) tr->state.removeProperty ("swColour", &edit().getUndoManager());
+            else tr->state.setProperty ("swColour", (int) c.getARGB(), &edit().getUndoManager());
+            session.changed(); repaint();
+        };
+        CallOutBox::launchAsynchronously (std::move (grid), screenArea, nullptr);
+    }
     Rectangle<float> badge (int i) const { auto h = rowBounds (i).withWidth (headerW).reduced (8, 6).toFloat(); return { h.getX() + 10, h.getCentreY() - 17, 34, 34 }; }
 
     Rectangle<float> clipBounds (int row, te::Clip& c) const
@@ -2543,6 +2558,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             const bool ret = Session::returnBus (*t) >= 0;
             if (Session::isGroup (*t) && foldBox (r).contains (e.getPosition()))
             { t->state.setProperty ("swFolded", ! (bool) t->state["swFolded"], nullptr); session.changed(); repaint(); return; }
+            if (! ret && badge (r).contains (e.position)) { pickColour (*t, localAreaToGlobal (badge (r).toNearestInt())); return; }   // the badge: pick a colour
             if (muteBox (r).contains (e.getPosition())) t->setMute (! t->isMuted (false));
             else if (soloBox (r).contains (e.getPosition())) t->setSolo (! t->isSolo (false));
             else if (fxBox (r).contains (e.getPosition()) || e.mods.isPopupMenu()) trackMenu (*t);
@@ -2921,11 +2937,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         m.addItem (2, "Renombrar pista...");
         m.addItem (4, "Duplicar pista");
         if (Session::returnBus (t) < 0) m.addItem (5, "Entrada...");
-        PopupMenu colours;
-        for (int i = 0; i < Session::trackPalette.size(); ++i)
-            colours.addColouredItem (300 + i, String::fromUTF8 ("●  ") + String (i + 1), Session::trackPalette[i], true, Session::trackColour (t) == Session::trackPalette[i]);
-        colours.addItem (399, String::fromUTF8 ("Automático"));
-        m.addSubMenu ("Color", colours);
+        m.addItem (6, "Color...");
         PopupMenu groups;
         auto* dest = t.getOutput().getDestinationTrack();
         groups.addItem (400, "Master", true, dest == nullptr);
@@ -2937,9 +2949,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         m.showMenuAsync ({}, [this, ps, gs, tr = te::AudioTrack::Ptr (&t)] (int r)
         {
             if (r == 5) { inputMenu (*tr); return; }
+            if (r == 6) { pickColour (*tr, Rectangle<int> (Desktop::getMousePosition(), Desktop::getMousePosition()).expanded (4)); return; }
             if (r == 4) session.duplicateTrack (*tr);
-            else if (r >= 300 && r < 399) { tr->state.setProperty ("swColour", (int) Session::trackPalette[r - 300].getARGB(), &edit().getUndoManager()); repaint(); }
-            else if (r == 399) { tr->state.removeProperty ("swColour", &edit().getUndoManager()); repaint(); }
             else if (r == 400) session.sendToGroup (*tr, nullptr);
             else if (r == 499) session.sendToGroup (*tr, session.newGroup());
             else if (r > 400 && r < 499) session.sendToGroup (*tr, gs[r - 401]);
@@ -3135,7 +3146,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 // GRID: clip launcher. Columns = tracks, rows = scenes, mixer strip underneath.
 struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
 {
-    static constexpr int colW = 132, slotH = 30, headerH = 34, sceneW = 90, stripH = 230;
+    static constexpr int colW = 132, slotH = 32, headerH = 34, sceneW = 110, stripH = 230;
 
     struct Strip : Component
     {
@@ -3282,56 +3293,60 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 g.drawText (String (c + 1) + " " + trs[c]->getName().toUpperCase(), Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (8, 6), Justification::centredLeft, true);
             return;
         }
+        // ESCENAS, like Ableton's Session view: a column per track headed in its colour, every clip a block of that colour,
+        // the scenes on the right (▶ launches the row). Empty slots show a small square: clicking it stops the track.
         auto trs = tracks();
-        auto area = Rectangle<int> (sw::space::m, gridTop(), trs.size() * colW, headerH + NumScenes * slotH).toFloat();
-        sw::paintCard (g, area.expanded (4), 16.0f);
+        const float blink = (Time::getMillisecondCounter() / 250) % 2 ? 1.0f : 0.55f;
         for (int c = 0; c < trs.size(); ++c)
         {
-            auto head = Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (8, 6);
-            g.setColour (sw::colour::text); g.setFont (sw::display (15.0f));
-            g.drawText (String (c + 1) + " " + trs[c]->getName().toUpperCase(), head, Justification::centredLeft);
+            const Colour col = session.colourOf (trs[c]);
+            auto head = Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (3, 4).toFloat();
+            g.setColour (col); g.fillRoundedRectangle (head, 6.0f);
+            g.setColour (Colours::white); g.setFont (sw::mono (10.5f));
+            g.drawText (trs[c]->getName().toUpperCase(), head.reduced (8, 0).toNearestInt(), Justification::centredLeft, true);
             auto slots = trs[c]->getClipSlotList().getClipSlots();
             for (int r = 0; r < NumScenes; ++r)
             {
-                auto b = slotBounds (c, r).reduced (6, 3).toFloat();
+                auto b = slotBounds (c, r).reduced (3, 2).toFloat();
                 auto clip = r < slots.size() ? slots[r]->getClip() : nullptr;
                 const bool hl = dropCell == Point<int> (c, r);
                 if (! clip)
                 {
-                    g.setColour (hl ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (b, 6.0f);
-                    g.setColour (sw::colour::dot); g.fillEllipse (b.withSizeKeepingCentre (4, 4));
+                    g.setColour (hl ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (b, 5.0f);
+                    g.setColour (sw::colour::line); g.fillRoundedRectangle (b.withSizeKeepingCentre (7, 7), 1.5f);   // stop square
                     continue;
                 }
                 auto lh = clip->getLaunchHandle();
                 const bool playing = lh && lh->getPlayingStatus() == te::LaunchHandle::PlayState::playing;
                 const bool queued = lh && lh->getQueuedStatus().has_value();
-                g.setColour (playing ? sw::colour::text : sw::colour::card); g.fillRoundedRectangle (b, 6.0f);
-                g.setColour (queued ? sw::colour::accent : sw::colour::text);
-                g.drawRoundedRectangle (b.reduced (0.5f), 6.0f, 1.0f);
-                // play triangle / stop square
-                auto icon = b.removeFromLeft (22).withSizeKeepingCentre (8, 8);
-                g.setColour (playing ? sw::colour::accent : sw::colour::text);
-                if (playing) g.fillRect (icon);
+                g.setColour (queued ? col.withMultipliedAlpha (blink) : playing ? col.brighter (0.12f) : col.withMultipliedSaturation (0.85f));
+                g.fillRoundedRectangle (b, 5.0f);
+                if (playing) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 5.0f, 2.0f); }
+                auto icon = b.removeFromLeft (24).withSizeKeepingCentre (9, 9);   // play triangle; playing: a turning square
+                g.setColour (Colours::white);
+                if (playing) g.fillRoundedRectangle (icon, 1.5f);
                 else { Path p; p.addTriangle (icon.getTopLeft(), icon.getBottomLeft(), { icon.getRight(), icon.getCentreY() }); g.fillPath (p); }
-                g.setColour (playing ? sw::colour::card : sw::colour::text); g.setFont (sw::mono (10.0f));
-                g.drawText (clip->getName().toUpperCase(), b.reduced (2, 0).toNearestInt(), Justification::centredLeft);
+                g.setFont (sw::mono (10.0f));
+                g.drawText (clip->getName().toUpperCase(), b.reduced (2, 0).toNearestInt(), Justification::centredLeft, true);
             }
         }
-        // scenes column
+        // scenes column: ▶ and the scene's number; it launches the whole row
         g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         g.drawText ("ESCENAS", sceneBounds (0).withY (gridTop()).withHeight (headerH), Justification::centred);
         for (int r = 0; r < NumScenes; ++r)
         {
-            auto b = sceneBounds (r).reduced (2, 3).toFloat();
-            g.setColour (sw::colour::card); g.fillRoundedRectangle (b, 6.0f);
-            g.setColour (sw::colour::line); g.drawRoundedRectangle (b.reduced (0.5f), 6.0f, 1.0f);
-            g.setColour (sw::colour::text); g.setFont (sw::mono (10.0f));
-            g.drawText ("> " + String (r + 1), b.toNearestInt(), Justification::centred);
+            auto b = sceneBounds (r).reduced (2, 2).toFloat();
+            g.setColour (sw::colour::subtle); g.fillRoundedRectangle (b, 5.0f);
+            auto icon = b.removeFromLeft (26).withSizeKeepingCentre (9, 9);
+            Path p; p.addTriangle (icon.getTopLeft(), icon.getBottomLeft(), { icon.getRight(), icon.getCentreY() });
+            g.setColour (sw::colour::text); g.fillPath (p);
+            g.setFont (sw::mono (10.0f)); g.drawText ("ESCENA " + String (r + 1), b.toNearestInt(), Justification::centredLeft);
         }
     }
 
     bool mixerOnly = false;   // MIXER view: the same strips, full height, without clip slots
-    int neededHeight() const { return mixerOnly ? stripH + 200 : gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l + stripH + 160 + sw::space::m; }
+    // ESCENAS shows only the clips and scenes (the channels live in MEZCLA)
+    int neededHeight() const { return mixerOnly ? stripH + 200 : gridTop() + headerH + (NumScenes + 2) * slotH + sw::space::m; }
     void resized() override
     {
         auto top = mixerOnly ? gridTop() + headerH : gridTop() + headerH + (NumScenes + 1) * slotH + sw::space::l;
@@ -3340,6 +3355,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         int x = sw::space::m, rx = mixerOnly ? sw::space::m + tracks().size() * colW + 16 : scenesX() + sceneW + 16;
         for (auto* s : strips)
         {
+            s->setVisible (mixerOnly);
             const int h = jmax (stripH, getHeight() - top - sw::space::m);
             if (s->track && ! s->isReturn) { s->setBounds (x, top, colW, h); x += colW; }
             else { s->setBounds (rx, gridTop(), colW - 10, getHeight() - gridTop() - sw::space::m); rx += colW - 4; }
@@ -3550,7 +3566,8 @@ struct PianoRoll : Component
     te::MidiList& seq() { return clip->getSequence(); }
     juce::UndoManager* um() { return &session.edit->getUndoManager(); }
 
-    static constexpr int keysW = 46, rowH = 11, toolH = 34, laneH = 78;
+    static constexpr int keysW = 46, rowH = 11, laneH = 78;
+    int toolH = 34;   // 68 when the toolbar wraps to two rows (narrow editor)
     Rectangle<int> rollArea() const { return getLocalBounds().withTrimmedTop (toolH).withTrimmedLeft (keysW).withTrimmedBottom (laneH + 6); }
 
     // ---- lane under the notes: velocity, or one controller (pitch bend, CC); draw with the mouse
@@ -3882,9 +3899,8 @@ struct PianoRoll : Component
 
     void resized() override
     {
-        auto t = getLocalBounds().removeFromTop (toolH).reduced (0, 4);
-        // the toolbar shrinks together to fit the width (labels only when there is room)
-        const bool wide = t.getWidth() >= 1100;
+        // the toolbar shrinks together to fit the width (labels only when there is room); too narrow: two rows
+        const bool wide = getWidth() >= 1100;
         for (auto* l : labels) l->setVisible (wide);
         std::vector<std::pair<Component*, int>> row;
         row.push_back ({ &stepsBtn, 70 }); row.push_back ({ &pianoBtn, 70 });
@@ -3896,10 +3912,21 @@ struct PianoRoll : Component
         if (! steps) { row.push_back ({ &octDown, 60 }); row.push_back ({ &octUp, 60 }); }
         row.push_back ({ &listen, 56 });
         if (! steps) { row.push_back ({ &lane, 130 }); row.push_back ({ &arp, 92 }); row.push_back ({ &chord, 104 }); }
-        const int gap = 6; int total = 0;
-        for (auto& [c, w] : row) total += w;
-        const float k = jmin (1.0f, (t.getWidth() - gap * ((int) row.size() - 1)) / (float) total);
-        for (auto& [c, w] : row) { c->setBounds (t.removeFromLeft (roundToInt (w * k))); t.removeFromLeft (gap); }
+        const int gap = 6;
+        int need = 0; for (auto& [c, w] : row) need += w + gap;
+        const bool twoRows = need * 0.8f > getWidth();   // would squeeze the words: wrap instead
+        toolH = twoRows ? 68 : 34;
+        auto t = getLocalBounds().removeFromTop (toolH).reduced (0, 4);
+        auto place = [gap] (Rectangle<int> line, std::vector<std::pair<Component*, int>> items)
+        {
+            int total = 0; for (auto& [c, w] : items) total += w;
+            const float k = jmin (1.0f, (line.getWidth() - gap * ((int) items.size() - 1)) / (float) total);
+            for (auto& [c, w] : items) { c->setBounds (line.removeFromLeft (roundToInt (w * k))); line.removeFromLeft (gap); }
+        };
+        if (! twoRows) { place (t, row); return; }
+        const auto split = row.begin() + (row.size() + 1) / 2;   // first half on top, the rest below
+        place (t.removeFromTop (26), { row.begin(), split }); t.removeFromTop (8);
+        place (t, { split, row.end() });
     }
 
     Session& session;
@@ -4816,11 +4843,33 @@ struct DeviceChain : Component, DragAndDropTarget
 };
 
 //==============================================================================
+// A bar you drag to resize two panels (like Ableton's): a short pill, darker under the mouse
+struct DragBar : Component
+{
+    std::function<void (int)> onDrag; std::function<void()> onDone;
+    bool vertical = false;   // true: drag left/right (between columns)
+    explicit DragBar (bool v = false) : vertical (v) { setMouseCursor (v ? MouseCursor::LeftRightResizeCursor : MouseCursor::UpDownResizeCursor); }
+    void paint (Graphics& g) override
+    {
+        g.setColour (isMouseOverOrDragging() ? sw::colour::text2 : sw::colour::line);
+        g.fillRoundedRectangle (getLocalBounds().toFloat().withSizeKeepingCentre (vertical ? 4.0f : 46.0f, vertical ? 46.0f : 4.0f), 2.0f);
+    }
+    void mouseEnter (const MouseEvent&) override { repaint(); }
+    void mouseExit (const MouseEvent&) override { repaint(); }
+    void mouseDrag (const MouseEvent& e) override { if (onDrag) onDrag (vertical ? e.getDistanceFromDragStartX() : e.getDistanceFromDragStartY()); }
+    void mouseUp (const MouseEvent&) override { if (onDone) onDone(); }
+};
+
+//==============================================================================
 // DETAIL PANEL (bottom): clip editor on the left, device chain on the right
 struct DetailPanel : Component, Timer
 {
+    void parentHierarchyChanged() override { setOpaque (true); }   // paints every pixel: no half-repainted edges on Windows zoom
     DetailPanel (Session& s) : session (s), roll (s), audio (s), devices (s)
     {
+        addAndMakeVisible (split);
+        split.onDrag = [this] (int dx) { if (downFrac == 0) downFrac = edFrac; edFrac = jlimit (0.3f, 0.85f, downFrac + dx / (float) jmax (1, getWidth())); resized(); repaint(); };
+        split.onDone = [this] { downFrac = 0; settings().setValue ("editorFrac", edFrac); };
         addAndMakeVisible (roll); addChildComponent (audio); addAndMakeVisible (devices);
         startTimerHz (15);
     }
@@ -4849,163 +4898,21 @@ struct DetailPanel : Component, Timer
                           edPanel().reduced (16, 0).withHeight (40).withTrimmedLeft (90), Justification::centredLeft);
     }
     // two white panels: the clip editor, and the devices of the selected track beside it (or, in wide windows, in the right column)
-    bool devicesOutside = false;
-    Rectangle<int> edPanel() const  { auto r = getLocalBounds(); return devicesOutside ? r : r.removeFromLeft (r.getWidth() * 62 / 100); }
-    Rectangle<int> devPanel() const { auto r = getLocalBounds(); r.removeFromLeft (r.getWidth() * 62 / 100 + 12); return r; }
+    static constexpr bool devicesOutside = false;
+    float edFrac = (float) settings().getDoubleValue ("editorFrac", 0.62), downFrac = 0;   // drag the bar between them
+    DragBar split { true };
+    int edW() const { return jlimit (320, jmax (320, getWidth() - 260), roundToInt (getWidth() * edFrac)); }
+    Rectangle<int> edPanel() const  { auto r = getLocalBounds(); return devicesOutside ? r : r.removeFromLeft (edW()); }
+    Rectangle<int> devPanel() const { auto r = getLocalBounds(); r.removeFromLeft (edW() + 12); return r; }
     void resized() override
     {
         auto ed = edPanel().reduced (12).withTrimmedTop (30);
         roll.setBounds (ed); audio.setBounds (ed);
+        split.setBounds (edPanel().getRight(), 0, 12, getHeight());
         if (! devicesOutside) devices.setBounds (devPanel().reduced (14, 12));
     }
     Session& session;
     PianoRoll roll; AudioClipEditor audio; DeviceChain devices;
-};
-
-//==============================================================================
-// ESCENAS (right column): the clip slots at a glance, one column per track in its colour. Click a clip: play / stop.
-// Click a scene's key: launch the row. Drop a sample on a cell, double-click an empty one for a MIDI clip.
-// The full GRID view (Tab) is still there for editing the slots.
-struct ScenesPanel : Component, Timer, DragAndDropTarget, TooltipClient
-{
-    ScenesPanel (Session& s) : session (s)
-    {
-        addAndMakeVisible (stopAll);
-        stopAll.onClick = [this] { for (auto t : te::getAudioTracks (*session.edit)) launch::stopTrack (*t); };
-        stopAll.setTooltip ("Para todos los bucles");
-        startTimerHz (12);
-    }
-    void timerCallback() override { if (isShowing()) repaint(); }
-    static constexpr int numW = 40, headH = 24;
-    Rectangle<int> gridArea() const { return getLocalBounds().reduced (14, 0).withTrimmedTop (44).withTrimmedBottom (12); }
-    int cols() const { return jmax (1, session.regularTracks().size()); }
-    Rectangle<int> cell (int c, int r) const
-    {
-        auto a = gridArea().withTrimmedLeft (numW).withTrimmedTop (headH);
-        const int gap = 8, w = (a.getWidth() - gap * (cols() - 1)) / cols(), h = jmin (60, (a.getHeight() - gap * (NumScenes - 1)) / NumScenes);
-        return { a.getX() + c * (w + gap), a.getY() + r * (h + gap), w, h };
-    }
-    Rectangle<int> sceneKey (int r) const { auto c = cell (0, r); return { gridArea().getX(), c.getY(), numW - 8, c.getHeight() }; }
-    Point<int> cellAt (Point<int> p) const
-    {
-        for (int r = 0; r < NumScenes; ++r) for (int c = 0; c < cols(); ++c) if (cell (c, r).contains (p)) return { c, r };
-        return { -1, -1 };
-    }
-    te::Clip* clipAt (Point<int> cr) const
-    {
-        auto trs = session.regularTracks();
-        if (! isPositiveAndBelow (cr.x, trs.size()) || ! isPositiveAndBelow (cr.y, NumScenes)) return nullptr;
-        auto slots = trs[cr.x]->getClipSlotList().getClipSlots();
-        return cr.y < slots.size() ? slots[cr.y]->getClip() : nullptr;
-    }
-    String getTooltip() override
-    {
-        auto p = getMouseXYRelative();
-        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (p)) return String::fromUTF8 ("Lanza la escena ") + String (r + 1) + String::fromUTF8 (": todos sus clips a la vez");
-        auto cr = cellAt (p); if (cr.x < 0) return {};
-        return clipAt (cr) ? String::fromUTF8 ("Clic: sonar / parar este bucle") : String::fromUTF8 ("Arrastra aquí un sonido de la librería · doble clic: clip MIDI nuevo");
-    }
-    Point<int> dropCell { -1, -1 }, hover { -1, -1 }; int hoverScene = -1;
-    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description == "swfile"; }
-    void itemDragMove (const SourceDetails& d) override { dropCell = cellAt (d.localPosition); }
-    void itemDragExit (const SourceDetails&) override { dropCell = { -1, -1 }; }
-    void itemDropped (const SourceDetails& d) override
-    {
-        auto c = cellAt (d.localPosition); dropCell = { -1, -1 };
-        auto trs = session.regularTracks();
-        if (! isAudioFile (draggedFile) || ! isPositiveAndBelow (c.x, trs.size())) return;
-        session.addAudioFile (*trs[c.x]->getClipSlotList().getClipSlots()[c.y], draggedFile, {}, true);
-        session.changed();
-    }
-    void mouseMove (const MouseEvent& e) override
-    {
-        hover = cellAt (e.getPosition()); hoverScene = -1;
-        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (e.getPosition())) hoverScene = r;
-        setMouseCursor (hover.x >= 0 || hoverScene >= 0 ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
-    }
-    void mouseExit (const MouseEvent&) override { hover = { -1, -1 }; hoverScene = -1; }
-    void paint (Graphics& g) override
-    {
-        g.fillAll (sw::colour::bg);
-        g.setColour (sw::colour::card); g.fillRoundedRectangle (getLocalBounds().toFloat(), 12.0f);
-        g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
-        g.drawText ("Escenas", getLocalBounds().reduced (16, 0).withHeight (40), Justification::centredLeft);
-        auto trs = session.regularTracks();
-        for (int c = 0; c < trs.size(); ++c)   // column heads: each column is a track, in its colour
-        {
-            auto h = cell (c, 0).withY (gridArea().getY()).withHeight (headH - 6);
-            g.setColour (Session::shownColour (*trs[c], c)); g.fillRoundedRectangle ((float) h.getX(), h.getCentreY() - 3.5f, 7.0f, 7.0f, 2.0f);
-            sw::paintCaption (g, trs[c]->getName().toUpperCase(), h.withTrimmedLeft (12), Justification::centredLeft);
-        }
-        bool any = false;
-        for (int r = 0; r < NumScenes; ++r)
-        {
-            auto k = sceneKey (r).toFloat();   // the scene key: play and its number; it launches the whole row
-            g.setColour (r == hoverScene ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (k, 8.0f);
-            Path tri; tri.addTriangle (k.getX() + 8, k.getCentreY() - 5, k.getX() + 8, k.getCentreY() + 5, k.getX() + 16, k.getCentreY());
-            g.setColour (sw::colour::text); g.fillPath (tri);
-            g.setFont (sw::mono (10.0f)); g.drawText (String (r + 1), k.withTrimmedLeft (18).toNearestInt(), Justification::centredLeft);
-            for (int c = 0; c < trs.size(); ++c)
-            {
-                auto b = cell (c, r).toFloat();
-                auto* clip = clipAt ({ c, r });
-                if (! clip)
-                {
-                    g.setColour (dropCell == Point<int> (c, r) || hover == Point<int> (c, r) ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (b, 8.0f);
-                    g.setColour (sw::colour::line); g.fillRoundedRectangle (b.getCentreX() - 3, b.getCentreY() - 3, 6.0f, 6.0f, 2.0f);
-                    continue;
-                }
-                any = true;
-                const Colour col = Session::shownColour (*trs[c], c);
-                const bool playing = launch::isPlaying (*clip);
-                g.setColour (hover == Point<int> (c, r) ? col.brighter (0.15f) : col); g.fillRoundedRectangle (b, 8.0f);
-                if (playing) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 8.0f, 2.0f); }
-                g.setColour (Colours::white); g.setFont (sw::label (9.0f));
-                g.drawText (clip->getName().toUpperCase(), b.reduced (8, 6).toNearestInt(), Justification::topLeft, true);
-                auto ring = Rectangle<float> (b.getRight() - 26, b.getBottom() - 26, 18, 18);
-                if (b.getHeight() >= 40)
-                {
-                    g.setColour (Colours::white.withAlpha (0.45f)); g.drawEllipse (ring, 2.0f);
-                    if (playing)   // playing: the ring turns, like Logic's live loops
-                    {
-                        Path arc; const float a0 = (float) (Time::getMillisecondCounter() % 1000) / 1000.0f * MathConstants<float>::twoPi;
-                        arc.addCentredArc (ring.getCentreX(), ring.getCentreY(), 9, 9, 0, a0, a0 + 4.2f, true);
-                        g.setColour (Colours::white); g.strokePath (arc, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded));
-                    }
-                    else { Path t; t.addTriangle (ring.getCentreX() - 2.5f, ring.getCentreY() - 4, ring.getCentreX() - 2.5f, ring.getCentreY() + 4, ring.getCentreX() + 4, ring.getCentreY()); g.setColour (Colours::white); g.fillPath (t); }
-                }
-            }
-        }
-        if (! any)   // empty: say what this is and how to use it
-        {
-            auto box = gridArea().withTrimmedLeft (numW).withTrimmedTop (headH).withSizeKeepingCentre (jmin (300, gridArea().getWidth() - 60), 74).toFloat();
-            g.setColour (sw::colour::card.withAlpha (0.92f)); g.fillRoundedRectangle (box, 10.0f);
-            g.setColour (sw::colour::line); g.drawRoundedRectangle (box, 10.0f, 1.0f);
-            g.setColour (sw::colour::text); g.setFont (sw::mono (11.0f));
-            g.drawText (String::fromUTF8 ("Bucles para tocar en directo"), box.removeFromTop (30).toNearestInt(), Justification::centredBottom);
-            sw::paintCaption (g, String::fromUTF8 ("ARRASTRA SONIDOS A LAS CELDAS"), box.removeFromTop (18).toNearestInt(), Justification::centred);
-            sw::paintCaption (g, String::fromUTF8 ("CLIC: SONAR / PARAR  ·  ▶: TODA LA FILA"), box.removeFromTop (16).toNearestInt(), Justification::centred);
-        }
-    }
-    void mouseUp (const MouseEvent& e) override
-    {
-        if (e.getNumberOfClicks() > 1) return;
-        for (int r = 0; r < NumScenes; ++r) if (sceneKey (r).contains (e.getPosition())) { launch::scene (*session.edit, r); return; }
-        auto cr = cellAt (e.getPosition());
-        if (auto* clip = clipAt (cr)) { launch::toggle (*clip); session.select (session.regularTracks()[cr.x], clip); }
-    }
-    void mouseDoubleClick (const MouseEvent& e) override   // an empty cell: a new 1-bar MIDI clip there, open in the editor
-    {
-        auto cr = cellAt (e.getPosition()); auto trs = session.regularTracks();
-        if (cr.x < 0 || clipAt (cr) || ! isPositiveAndBelow (cr.x, trs.size())) return;
-        auto slot = trs[cr.x]->getClipSlotList().getClipSlots()[cr.y];
-        auto& ts = session.edit->tempoSequence;
-        if (auto mc = te::insertMIDIClip (*slot, "MIDI", { te::TimePosition(), ts.toTime (te::tempo::BarsAndBeats { .bars = 1 }) }))
-        { mc->setLoopRangeBeats ({ 0_bp, 4_bd }); session.select (trs[cr.x], mc.get()); session.changed(); }
-    }
-    void resized() override { stopAll.setBounds (getLocalBounds().reduced (14, 0).withHeight (40).removeFromRight (100).withSizeKeepingCentre (100, 26)); }
-    Session& session;
-    Pill stopAll { "PARAR TODO" };
 };
 
 //==============================================================================
@@ -5294,7 +5201,7 @@ struct BpmBox : Component
     {
         if (lcd)
         {
-            g.setColour (sw::colour::text.withAlpha (isMouseOverOrDragging() ? 0.7f : 1.0f)); g.setFont (readout (24.0f));
+            g.setColour (sw::colour::text.withAlpha (isMouseOverOrDragging() ? 0.7f : 1.0f)); g.setFont (readout (20.0f));
             g.drawText (std::abs (value - std::round (value)) < 0.005 ? String (roundToInt (value)) : String (value, 1), getLocalBounds(), Justification::centredLeft);
             return;
         }
@@ -5343,6 +5250,7 @@ struct BpmBox : Component
 
 struct TopBar : Component, Timer
 {
+    void parentHierarchyChanged() override { setOpaque (true); }   // paints every pixel: no half-repainted edges on Windows zoom
     TopBar (Session& s) : session (s)
     {
         for (auto* b : std::initializer_list<Component*> { &browser, &panel, &timeline, &grid, &mixer, &tap, &bpm, &sig, &metro, &quant,
@@ -5514,20 +5422,20 @@ struct TopBar : Component, Timer
     void paint (Graphics& g) override
     {
         g.fillAll (sw::colour::bg);
-        g.setColour (sw::colour::text); g.setFont (sw::display (22.0f));
+        g.setColour (sw::colour::text); g.setFont (sw::display (19.0f));
         g.drawText ("SOUNDWAVE", 16, 0, 150, getHeight(), Justification::centredLeft);
         // the display: one rounded block with position · tempo · signature · key · click/loop
         g.setColour (sw::colour::card); g.fillRoundedRectangle (lcdArea.toFloat(), 10.0f);
         g.setColour (sw::colour::line);
         for (auto x : dividers) g.drawVerticalLine (x, lcdArea.getY() + 6.0f, lcdArea.getBottom() - 6.0f);
-        g.setColour (sw::colour::text); g.setFont (readout (24.0f));
+        g.setColour (sw::colour::text); g.setFont (readout (20.0f));
         g.drawText (position, positionArea, Justification::centredLeft);
         for (auto& [r, cap] : captions) sw::paintCaption (g, cap, r, Justification::centredLeft);
         g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         g.drawText (cpu, cpuArea, Justification::centredRight);
     }
 
-    static constexpr int rowH = 64;   // one row (menus placed by MainComponent)
+    static constexpr int rowH = 52;   // one row (menus placed by MainComponent)
 
     void resized() override
     {
@@ -5542,10 +5450,10 @@ struct TopBar : Component, Timer
         {
             b->setButtonText (narrow ? "" : b == &exportBtn ? "EXPORTAR" : "AJUSTES");
             const int w = narrow ? 36 : 96;
-            b->setBounds (right.removeFromRight (w).withSizeKeepingCentre (w, 32)); right.removeFromRight (6);
+            b->setBounds (right.removeFromRight (w).withSizeKeepingCentre (w, 28)); right.removeFromRight (6);
         }
-        const int key = 40, gap = 8;
-        const int cells[] { 150, 110, 84, 96, 130 };   // position, bpm, signature, key, click/loop
+        const int key = 34, gap = 6;
+        const int cells[] { 130, 96, 74, 84, 118 };   // position, bpm, signature, key, click/loop
         int lcdW = 0; for (int c : cells) lcdW += c;
         const int groupW = 3 * key + 2 * gap + 12 + lcdW + 12 + key;
         const int minX = 540, maxRight = right.getRight() - 12;
@@ -5554,13 +5462,13 @@ struct TopBar : Component, Timer
         int x = jmax (minX, (getWidth() - (groupW - lcdW + lw)) / 2);
         for (auto* b : { &play, &stop, &rec }) { b->setButtonText (""); b->setBounds (x, cy - key / 2, key, key); x += key + gap; }
         x += 12 - gap;
-        lcdArea = { x, cy - 23, lw, 46 };
+        lcdArea = { x, cy - 20, lw, 40 };
         auto cell = [&] (int i) { const int w = roundToInt (cells[i] * k); auto c = Rectangle<int> (x, lcdArea.getY(), w, lcdArea.getHeight()); x += w; if (i < 4) dividers.add (x); return c.reduced (12, 4); };
-        {   auto c = cell (0); positionArea = c.removeFromTop (26); captions.push_back ({ c, String::fromUTF8 ("COMPÁS · TIEMPO") }); }
-        {   auto c = cell (1); bpm.setBounds (c.removeFromTop (26)); captions.push_back ({ c, "BPM" }); }
-        {   auto c = cell (2); sig.setBounds (c.removeFromTop (26)); captions.push_back ({ c, String::fromUTF8 ("COMPÁS") }); }
-        {   auto c = cell (3); this->key.setBounds (c.removeFromTop (26)); scale.setBounds (c); }
-        {   auto c = cell (4); metro.setBounds (c.removeFromTop (19).withWidth (jmin (c.getWidth(), 84))); c.removeFromTop (2); loopLen.setBounds (c); }
+        {   auto c = cell (0); positionArea = c.removeFromTop (21); captions.push_back ({ c, String::fromUTF8 (k < 0.95f ? "POSICIÓN" : "COMPÁS · TIEMPO") }); }
+        {   auto c = cell (1); bpm.setBounds (c.removeFromTop (21)); captions.push_back ({ c, "BPM" }); }
+        {   auto c = cell (2); sig.setBounds (c.removeFromTop (21)); if (k >= 0.95f) captions.push_back ({ c, String::fromUTF8 ("COMPÁS") }); }
+        {   auto c = cell (3); this->key.setBounds (c.removeFromTop (21)); scale.setBounds (c); }
+        {   auto c = cell (4); metro.setBounds (c.removeFromTop (17).withWidth (jmin (c.getWidth(), 80))); c.removeFromTop (1); loopLen.setBounds (c); }
         x += 12;
         loop.setButtonText (""); loop.setBounds (x, cy - key / 2, key, key);
         loopArea = {};
@@ -5572,7 +5480,7 @@ struct TopBar : Component, Timer
     bool wasRecording = false;
     Session& session;
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
-              timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "GRID", DotButton::grid, "Vista GRID (Tab)" },
+              timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "ESCENAS", DotButton::grid, "Vista ESCENAS: bucles para lanzar, como la Session de Ableton (Tab)" },
               mixer { "MIXER", DotButton::mixer, "Vista MIXER (Ctrl+Alt+M)" },
               metro { "CLICK", DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
               play { "PLAY", DotButton::play, "Play / pausa (Espacio)" },
@@ -5593,6 +5501,14 @@ struct TopBar : Component, Timer
 //==============================================================================
 struct AppLook : sw::LookAndFeel
 {
+    // pop-overs (track colour...): a flat rounded card with a thin outline, no shadow or arrow
+    void drawCallOutBoxBackground (CallOutBox&, Graphics& g, const Path& path, Image&) override
+    {
+        auto b = path.getBounds().reduced (2.0f);
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (b, 12.0f);
+        g.setColour (sw::colour::line); g.drawRoundedRectangle (b, 12.0f, 1.0f);
+    }
+    int getCallOutBoxBorderSize (const CallOutBox&) override { return 8; }
     // Style B: 10 px corners for buttons and drop-downs, chevron made of soft-square dots
     void drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool) override
     {
@@ -5612,7 +5528,7 @@ struct AppLook : sw::LookAndFeel
     Font getComboBoxFont (ComboBox& cb) override
     {
         const int lcd = cb.getProperties()["lcd"];
-        return lcd == 1 ? readout (24.0f) : lcd == 2 ? sw::label (9.0f) : sw::mono (jlimit (9.0f, 12.0f, cb.getHeight() * 0.42f));
+        return lcd == 1 ? readout (20.0f) : lcd == 2 ? sw::label (9.0f) : sw::mono (jlimit (9.0f, 12.0f, cb.getHeight() * 0.42f));
     }
     void positionComboBoxText (ComboBox& cb, Label& l) override
     {
@@ -6136,6 +6052,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         addChildComponent (splitter);
         splitter.onDrag = [this] (int dy) { if (dy == 0 || detailDownH == 0) detailDownH = detail.getHeight(); detailH = detailDownH - dy; resized(); };
         splitter.onDone = [this] { detailDownH = 0; settings().setValue ("detailH", detail.getHeight()); };
+        addAndMakeVisible (libBar);
+        libBar.onDrag = [this] (int dx) { if (libDownW == 0) libDownW = browser.getWidth(); libW = libDownW + dx; resized(); };
+        libBar.onDone = [this] { libDownW = 0; settings().setValue ("libraryW", libW); };
 
         session.onPluginsScanned = [this] { browser.refreshPlugins(); };
         browser.refreshPlugins();
@@ -6254,7 +6173,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     { PopupMenu::Item pu (String::fromUTF8 ("Punch in/out: grabar solo dentro del loop")); pu.setID (37); pu.setTicked (session.edit->recordingPunchInOut.get()); m.addItem (pu); m.addSeparator(); }
                     item (30, "Play / pausa", "Espacio"); item (31, "Grabar", "R"); item (32, "Loop", "Ctrl+L");
                     item (33, String::fromUTF8 ("Metrónomo"), ""); item (34, "Volver al inicio", "Inicio"); break;
-            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / GRID", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M"); item (49, mixerWin ? String ("Cerrar ventana del mezclador") : String::fromUTF8 ("Mezclador en otra ventana (2.º monitor)"), "");
+            case 4: item (40, "Navegador", "Ctrl+Alt+B"); item (41, "Panel inferior", "Ctrl+Alt+L"); item (42, "TIMELINE / ESCENAS", "Tab"); item (48, "Mezclador", "Ctrl+Alt+M"); item (49, mixerWin ? String ("Cerrar ventana del mezclador") : String::fromUTF8 ("Mezclador en otra ventana (2.º monitor)"), "");
                     item (43, "Entradas/salidas (I/O)", ""); m.addSeparator();
                     { PopupMenu themes;
                       for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
@@ -6496,15 +6415,14 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     void paint (Graphics& g) override   // behind the panels (follows night mode)
     {
         g.fillAll (sw::colour::bg);
-        if (! devPanel.isEmpty()) { g.setColour (sw::colour::card); g.fillRoundedRectangle (devPanel.toFloat(), 12.0f); }
         if (! arrPanel.isEmpty())
         {
             g.setColour (sw::colour::card); g.fillRoundedRectangle (arrPanel.toFloat(), 12.0f);
             g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
-            g.drawText (gridView.isVisible() ? (grid.mixerOnly ? "Mezcla" : "Grid") : "Pistas", arrPanel.withHeight (40).reduced (16, 0), Justification::centredLeft);
+            g.drawText (gridView.isVisible() ? (grid.mixerOnly ? "Mezcla" : "Escenas") : "Pistas", arrPanel.withHeight (40).reduced (16, 0), Justification::centredLeft);
         }
     }
-    Rectangle<int> arrPanel, devPanel;
+    Rectangle<int> arrPanel;
     Array<Component*> arrButtons() { return { &top.timeline, &top.grid, &top.mixer, &top.addTrack, &top.quant }; }
 
     // text size: every small label is raised to a readable minimum (0 as designed, 1 big, 2 bigger)
@@ -6557,27 +6475,14 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         // white panels on the grey ground (like the approved mock-up): library · tracks over editor · Escenas over Dispositivos
         auto r = getLocalBounds();
         top.setBounds (r.removeFromTop (TopBar::rowH));
-        menu.setBounds (166, (TopBar::rowH - 28) / 2, getWidth() < 1600 ? 366 : 380, 28);
+        menu.setBounds (150, (TopBar::rowH - 26) / 2, getWidth() < 1600 ? 366 : 380, 26);
         menu.toFront (false);
         r = r.withTrimmedLeft (12).withTrimmedRight (12).withTrimmedBottom (12);
-        if (browser.isVisible()) { browser.setBounds (r.removeFromLeft (getWidth() < 1600 ? 230 : 260)); r.removeFromLeft (12); }
-        const bool wide = getWidth() >= 1600;   // wide windows: a right column with Escenas over Dispositivos
-        if (scenes.getParentComponent() != this) addChildComponent (scenes);
-        scenes.setVisible (wide);
-        if (wide != detail.devicesOutside)
+        libBar.setVisible (browser.isVisible());
+        if (browser.isVisible())
         {
-            detail.devicesOutside = wide;
-            if (wide) addAndMakeVisible (detail.devices); else detail.addAndMakeVisible (detail.devices);
-            detail.resized(); detail.repaint();
-        }
-        devPanel = {};
-        if (wide)
-        {
-            auto col = r.removeFromRight (jlimit (380, 470, getWidth() / 4)); r.removeFromRight (12);
-            const int lower = detail.isVisible() ? jlimit (160, jmax (160, col.getHeight() - 180), detailH) : 0;
-            if (lower > 0) { devPanel = col.removeFromBottom (lower); col.removeFromBottom (12); detail.devices.setBounds (devPanel.reduced (14, 12)); }
-            detail.devices.setVisible (lower > 0);
-            scenes.setBounds (col);
+            libW = jlimit (200, jmax (200, getWidth() / 3), libW);
+            browser.setBounds (r.removeFromLeft (libW)); libBar.setBounds (r.removeFromLeft (12));
         }
         if (detail.isVisible())
         {
@@ -6659,7 +6564,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         void mouseDrag (const MouseEvent& e) override { if (onDrag) onDrag (e.getDistanceFromDragStartY()); }
         void mouseUp (const MouseEvent&) override { if (onDone) onDone(); }
     } splitter;
-    int detailH = settings().getIntValue ("detailH", 330), detailDownH = 0;
+    int detailH = settings().getIntValue ("detailH", Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getHeight() < 900 ? 260 : 330), detailDownH = 0;
+    DragBar libBar { true };
+    int libW = settings().getIntValue ("libraryW", Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getWidth() < 1600 ? 220 : 250), libDownW = 0;
 
     AppLook laf;
     MenuBarComponent menu { this };
@@ -6681,7 +6588,6 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     Viewport gridView;
     CommandFinder finder;
     DetailPanel detail { session };
-    ScenesPanel scenes { session };
 };
 
 //==============================================================================
