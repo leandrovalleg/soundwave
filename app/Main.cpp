@@ -938,6 +938,7 @@ struct Session
     // Finds plugins without a trip to SETTINGS: the VST3 folder next to the exe + the system VST3 folders.
     // Runs in the background on every start; already-known files are skipped quickly.
     std::function<void()> onPluginsScanned;
+    std::atomic<bool> scanning { false };
     void scanPluginsInBackground()
     {
         auto& pm = engine.getPluginManager();
@@ -957,6 +958,9 @@ struct Session
             if (! list.isListingUpToDate (f, *vst3) && ! list.getBlacklistedFiles().contains (f)) todo.add (f);
         Logger::writeToLog ("scan: " + String (todo.size()) + " new plugin files");
         if (todo.isEmpty()) { if (onPluginsScanned) onPluginsScanned(); return; }
+        if (scanning) return;
+        if (scanThread && scanThread->joinable()) scanThread->join();   // the previous scan has finished
+        scanning = true;
 
         // Each file is loaded by a separate copy of SoundWave (--scanone), like Ableton does: a plugin that
         // hangs, shows a dialog (licence/authorisation windows) or crashes only takes that helper down.
@@ -983,6 +987,7 @@ struct Session
                     for (auto* e : xml->getChildIterator()) { PluginDescription d; if (d.loadFromXml (*e)) kl.addType (d); }
                 });
             }
+            scanning = false;
             MessageManager::callAsync ([this] { if (onPluginsScanned) onPluginsScanned(); });
         });
     }
@@ -1983,10 +1988,9 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         autoToggle.setBounds (getWidth() - 106, ovH + loopH, 50, rulerH - ovH - loopH - 3);
         autoArm.setBounds (getWidth() - 160, ovH + loopH, 50, rulerH - ovH - loopH - 3);
         follow.setBounds (getWidth() - 220, ovH + loopH, 56, rulerH - ovH - loopH - 3);
-        auto r = getLocalBounds().reduced (10).removeFromBottom (26).withTrimmedRight (io.isEmpty() ? 0 : ioW).removeFromRight (4 * 40 + 30);
-        for (auto* b : { &zOut, &zIn }) { b->setBounds (r.removeFromLeft (40)); r.removeFromLeft (4); }
-        r.removeFromLeft (18);
-        for (auto* b : { &hOut, &hIn }) { b->setBounds (r.removeFromLeft (40)); r.removeFromLeft (4); }
+        // zoom keys in the free corner above SEGUIR / AUTO (not floating over the lanes)
+        auto r = Rectangle<int> (getWidth() - 220, 4, 214, ovH + loopH - 6);
+        for (auto* b : { &zOut, &zIn, &hOut, &hIn }) { b->setBounds (r.removeFromLeft (50)); r.removeFromLeft (4); }
     }
 
     te::Edit& edit() { return *session.edit; }
@@ -3023,7 +3027,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
-    Pill zOut { "-" }, zIn { "+" }, hOut { "H-" }, hIn { "H+" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") }, follow { "SEGUIR" };
+    Pill zOut { String::fromUTF8 ("− ZOOM") }, zIn { "+ ZOOM" }, hOut { String::fromUTF8 ("− ALTO") }, hIn { "+ ALTO" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") }, follow { "SEGUIR" };
 
     // ---- automation: one curve per track over its lane (Volume by default, any plugin knob on request)
     bool autoMode = false;
@@ -5164,20 +5168,164 @@ struct ExportPanel : Component
 };
 
 //==============================================================================
-// SETTINGS: audio device (driver, card, inputs/outputs, buffer) + plugin folders/scan
-struct SettingsPanel : TabbedComponent
+// AJUSTES: the sound card (system, output, input, rate, buffer, test, input meter), MIDI inputs and plugins.
+// Our own controls in Spanish, in the app's style (the stock JUCE selector looked like the engine's skeleton).
+struct SettingsPanel : Component, ChangeListener, Timer
 {
-    SettingsPanel (Session& s) : TabbedComponent (TabbedButtonBar::TabsAtTop)
+    SettingsPanel (Session& s) : session (s), dm (s.engine.getDeviceManager().deviceManager)
     {
-        auto& pm = s.engine.getPluginManager();
-        auto deadMans = settings().getFile().getSiblingFile ("plugin-scan-crashes.txt");
-        auto* audio = new AudioDeviceSelectorComponent (s.engine.getDeviceManager().deviceManager,
-                                                        0, 64, 0, 64, true, true, true, false);
-        auto* plugins = new PluginListComponent (pm.pluginFormatManager, pm.knownPluginList, deadMans, &settings(), false);
-        addTab ("AUDIO", sw::colour::bg, audio, true);
-        addTab ("PLUGINS", sw::colour::bg, plugins, true);
-        setSize (640, 560);
+        for (auto* c : { &type, &out, &in, &rate, &buffer }) { addAndMakeVisible (c); c->setTextWhenNothingSelected ("SIN DISPOSITIVO"); c->setTextWhenNoChoicesAvailable ("SIN DISPOSITIVO"); }
+        for (auto* b : { &test, &scan, &folder }) addAndMakeVisible (b);
+        type.onChange = [this] { if (type.getText().isNotEmpty() && type.getText() != dm.getCurrentAudioDeviceType()) { dm.setCurrentAudioDeviceType (type.getText(), true); enableAllChannels(); } };
+        out.onChange = [this] { apply ([this] (auto& st) { st.outputDeviceName = out.getText(); }); };
+        in.onChange = [this] { apply ([this] (auto& st) { st.inputDeviceName = in.getSelectedId() == 1 ? String() : in.getText(); }); enableAllChannels(); };
+        rate.onChange = [this] { apply ([this] (auto& st) { st.sampleRate = rate.getText().getDoubleValue(); }); };
+        buffer.onChange = [this] { apply ([this] (auto& st) { st.bufferSize = buffer.getText().getIntValue(); }); };
+        test.onClick = [this] { dm.playTestSound(); };
+        test.setTooltip ("Suena un pitido por la salida elegida");
+        scan.onClick = [this] { session.scanPluginsInBackground(); refresh(); };
+        folder.onClick = [this]
+        {
+            chooser = std::make_unique<FileChooser> ("Carpeta de plugins VST3");
+            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
+            {
+                if (fc.getResult() == File()) return;
+                FileSearchPath p (settings().getValue ("lastPluginSearchPathVST3"));
+                p.addIfNotAlreadyThere (fc.getResult());
+                settings().setValue ("lastPluginSearchPathVST3", p.toString());
+                session.scanPluginsInBackground(); refresh();
+            });
+        };
+        dm.addChangeListener (this);
+        meter = dm.getInputLevelGetter();
+        refresh();
+        startTimerHz (20);
+        setSize (480, 0); layoutHeight();
     }
+    ~SettingsPanel() override { dm.removeChangeListener (this); }
+
+    // inputs record from every channel of the card (else a mic on input 2 would record silence)
+    void enableAllChannels()
+    {
+        apply ([this] (auto& st)
+        {
+            if (auto* d = dm.getCurrentAudioDevice()) st.inputChannels.setRange (0, d->getInputChannelNames().size(), true);
+            st.useDefaultInputChannels = false;
+        });
+    }
+    template <typename F> void apply (F change)
+    {
+        auto st = dm.getAudioDeviceSetup(); change (st);
+        error = dm.setAudioDeviceSetup (st, true);
+        refresh();
+    }
+    void changeListenerCallback (ChangeBroadcaster*) override { refresh(); }
+
+    void refresh()
+    {
+        auto st = dm.getAudioDeviceSetup();
+        auto* dev = dm.getCurrentAudioDevice();
+        type.clear (dontSendNotification);
+        for (auto* t : dm.getAvailableDeviceTypes()) type.addItem (t->getTypeName(), type.getNumItems() + 1);
+        type.setText (dm.getCurrentAudioDeviceType(), dontSendNotification);
+        out.clear (dontSendNotification); in.clear (dontSendNotification);
+        in.addItem ("SIN ENTRADA", 1);
+        if (auto* t = dm.getCurrentDeviceTypeObject())
+        {
+            for (auto& n : t->getDeviceNames (false)) out.addItem (n, out.getNumItems() + 1);
+            for (auto& n : t->getDeviceNames (true)) in.addItem (n, in.getNumItems() + 1);
+        }
+        out.setText (st.outputDeviceName, dontSendNotification);
+        if (st.inputDeviceName.isEmpty()) in.setSelectedId (1, dontSendNotification); else in.setText (st.inputDeviceName, dontSendNotification);
+        rate.clear (dontSendNotification); buffer.clear (dontSendNotification);
+        if (dev)
+        {
+            for (auto r : dev->getAvailableSampleRates()) rate.addItem (String (roundToInt (r)) + " Hz", rate.getNumItems() + 1);
+            rate.setText (String (roundToInt (dev->getCurrentSampleRate())) + " Hz", dontSendNotification);
+            for (auto b : dev->getAvailableBufferSizes()) buffer.addItem (String (b) + " muestras", buffer.getNumItems() + 1);
+            buffer.setText (String (dev->getCurrentBufferSizeSamples()) + " muestras", dontSendNotification);
+        }
+        rate.setEnabled (dev != nullptr); buffer.setEnabled (dev != nullptr); test.setEnabled (dev != nullptr);
+        status = dev ? String (roundToInt (dev->getCurrentSampleRate())) + " HZ  ·  LATENCIA "
+                       + String (1000.0 * (dev->getOutputLatencyInSamples() + dev->getInputLatencyInSamples() + dev->getCurrentBufferSizeSamples())
+                                 / jmax (1.0, dev->getCurrentSampleRate()), 1) + " MS"
+                     : String::fromUTF8 ("NINGUNA TARJETA DE SONIDO ABIERTA");
+        if (error.isNotEmpty()) status = error.toUpperCase();
+        // MIDI: one switch per keyboard/controller
+        midi.clear();
+        for (auto& d : session.engine.getDeviceManager().getMidiInDevices())
+        {
+            auto name = d->getName().equalsIgnoreCase ("all midi ins") ? String ("TODAS LAS ENTRADAS MIDI") : d->getName().toUpperCase();
+            auto* t = midi.add (new ToggleButton (name));
+            t->setToggleState (d->isEnabled(), dontSendNotification);
+            t->onClick = [d, t] { d->setEnabled (t->getToggleState()); };
+            addAndMakeVisible (t);
+        }
+        auto& kl = session.engine.getPluginManager().knownPluginList;
+        plugins = String (kl.getNumTypes()) + " PLUGINS" + (session.scanning ? String::fromUTF8 ("  ·  BUSCANDO…") : String());
+        scan.setEnabled (! session.scanning);
+        layoutHeight(); resized(); repaint();
+    }
+    void timerCallback() override
+    {
+        if (scanWas != session.scanning) { scanWas = session.scanning; refresh(); }
+        repaint (meterArea());
+    }
+
+    static constexpr int left = 32, labelW = 130, rowH = 34;
+    int midiTop() const { return 62 + 6 * rowH + 44; }
+    int pluginsTop() const { return midiTop() + 24 + jmax (1, midi.size()) * 30 + 26; }
+    void layoutHeight() { setSize (getWidth(), pluginsTop() + 26 + 28 + 40); }
+    Rectangle<int> meterArea() const { return { left + labelW + 8 + 120, 62 + 5 * rowH + 8, getWidth() - left * 2 - labelW - 128 - 8, 10 }; }
+
+    void paint (Graphics& g) override
+    {
+        paintBackground (g, getLocalBounds());
+        sw::paintCard (g, getLocalBounds().reduced (sw::space::m).toFloat());
+        g.setColour (sw::colour::text); g.setFont (sw::display (22.0f));
+        g.drawText ("AJUSTES", left, 22, getWidth() - 64, 28, Justification::centredLeft);
+        const char* labels[] = { "SISTEMA", "SALIDA", "ENTRADA", "FRECUENCIA", "BUFFER", "PROBAR" };
+        for (int i = 0; i < 6; ++i) sw::paintCaption (g, labels[i], { left, 62 + i * rowH, labelW, 26 });
+        sw::paintCaption (g, status, { left, 62 + 6 * rowH, getWidth() - left * 2, 20 }, Justification::centredLeft,
+                          error.isNotEmpty() || dm.getCurrentAudioDevice() == nullptr ? sw::colour::accent : sw::colour::text2);
+        g.setColour (sw::colour::line); g.fillRect (left, midiTop() - 14, getWidth() - left * 2, 1);
+        sw::paintCaption (g, "MIDI", { left, midiTop(), labelW, 20 });
+        if (midi.isEmpty()) sw::paintCaption (g, "NO HAY TECLADOS MIDI CONECTADOS", { left + labelW + 8, midiTop() + 24, 300, 24 }, Justification::centredLeft);
+        g.setColour (sw::colour::line); g.fillRect (left, pluginsTop() - 14, getWidth() - left * 2, 1);
+        sw::paintCaption (g, "PLUGINS", { left, pluginsTop(), labelW, 20 });
+        sw::paintCaption (g, plugins, { left + labelW + 8, pluginsTop(), 260, 20 }, Justification::centredLeft);
+        // input level: dots, red near the top, so you can see the sound card hears you
+        auto m = meterArea().toFloat();
+        const double lvl = meter ? jlimit (0.0, 1.0, std::sqrt (meter->getCurrentLevel()) * 1.4) : 0.0;
+        const int n = 16; const float step = m.getWidth() / n;
+        for (int i = 0; i < n; ++i)
+        {
+            g.setColour (i < (int) std::round (lvl * n) ? (i >= n - 3 ? sw::colour::accent : sw::colour::text) : sw::colour::line);
+            g.fillRoundedRectangle (m.getX() + i * step, m.getY(), jmax (2.0f, step - 3.0f), m.getHeight(), 2.0f);
+        }
+        sw::paintCaption (g, "ENTRADA", meterArea().translated (0, -16).withHeight (14), Justification::centredLeft);
+    }
+
+    void resized() override
+    {
+        const int x = left + labelW + 8, w = getWidth() - x - left;
+        ComboBox* boxes[] = { &type, &out, &in, &rate, &buffer };
+        for (int i = 0; i < 5; ++i) boxes[i]->setBounds (x, 62 + i * rowH, w, 26);
+        test.setBounds (x, 62 + 5 * rowH, 110, 26);
+        for (int i = 0; i < midi.size(); ++i) midi[i]->setBounds (x, midiTop() + 22 + i * 30, w, 24);
+        scan.setBounds (x, pluginsTop() + 26, 150, 28);
+        folder.setBounds (x + 158, pluginsTop() + 26, w - 158, 28);
+    }
+
+    Session& session;
+    AudioDeviceManager& dm;
+    ComboBox type, out, in, rate, buffer;
+    Pill test { "PROBAR SONIDO" }, scan { "BUSCAR PLUGINS" }, folder { String::fromUTF8 ("AÑADIR CARPETA…") };
+    OwnedArray<ToggleButton> midi;
+    AudioDeviceManager::LevelMeter::Ptr meter;
+    String status, error, plugins;
+    bool scanWas = false;
+    std::unique_ptr<FileChooser> chooser;
 };
 
 static void openDialog (const String& title, Component* content)
@@ -6648,8 +6796,10 @@ struct SoundWaveApp : JUCEApplication
     MainComponent* main() { return window ? dynamic_cast<MainComponent*> (window->getContentComponent()) : nullptr; }
     void systemRequestedQuit() override
     {
-        if (auto* m = main()) m->confirmDiscard ([] { JUCEApplication::quit(); });
-        else quit();
+        // hide at once: saving and stopping the engine take a moment, and the window must not be seen half taken apart
+        auto hideAndQuit = [this] { if (window) window->setVisible (false); JUCEApplication::quit(); };
+        if (auto* m = main()) m->confirmDiscard (hideAndQuit);
+        else hideAndQuit();
     }
     // double-click a .swd (Finder sends it here; on Windows it arrives on the command line)
     void anotherInstanceStarted (const String& cmd) override
@@ -6658,7 +6808,7 @@ struct SoundWaveApp : JUCEApplication
         if (auto* m = main(); m && f.hasFileExtension ("swd;tracktionedit") && f.existsAsFile())
             m->confirmDiscard ([m, f] { m->openProject (f); });
     }
-    void shutdown() override { splash.reset(); window.reset(); Logger::writeToLog ("quit"); Logger::setCurrentLogger (nullptr); }
+    void shutdown() override { if (window) window->setVisible (false); splash.reset(); window.reset(); Logger::writeToLog ("quit"); Logger::setCurrentLogger (nullptr); }
     std::unique_ptr<FileLogger> logger;
 
     // every test Session starts from an empty song, whatever the user opened last (restored when the test ends)
