@@ -636,6 +636,35 @@ struct Session
     }
     bool anyArmed() { for (auto t : regularTracks()) if (isArmed (*t)) return true; return false; }
     // REC: if nothing is armed, arm the selected track first, so pressing REC always records somewhere.
+    // After a recording stops: a take that came out silent almost always means the computer didn't let SoundWave hear the input.
+    // Say so, instead of leaving a flat clip that "doesn't play".
+    Time recordStarted;
+    void checkSilentTakes()
+    {
+        AudioFormatManager fm; fm.registerBasicFormats();
+        bool any = false, silent = true;
+        for (auto t : regularTracks())
+            for (auto c : t->getClips())
+                if (auto* w = dynamic_cast<te::WaveAudioClip*> (c))
+                {
+                    auto f = w->getOriginalFile();
+                    if (! f.existsAsFile() || f.getCreationTime() < recordStarted - RelativeTime::seconds (2)) continue;
+                    if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f)); r && r->lengthInSamples > 0)
+                    {
+                        any = true;
+                        Range<float> lv[2];
+                        r->readMaxLevels (0, r->lengthInSamples, lv, (int) jmin (2u, r->numChannels));
+                        for (int ch = 0; ch < (int) jmin (2u, r->numChannels); ++ch)
+                            if (jmax (std::abs (lv[ch].getStart()), std::abs (lv[ch].getEnd())) > 0.0005f) silent = false;
+                    }
+                }
+        if (any && silent)
+            AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "GRABAR", String::fromUTF8 (
+                "La grabación ha salido en silencio: SoundWave no ha recibido sonido de la entrada.\n\n"
+                "Windows: Configuración > Privacidad y seguridad > Micrófono > activa \"Permitir que las aplicaciones de escritorio accedan al micrófono\".\n"
+                "Mac: Ajustes del Sistema > Privacidad y seguridad > Micrófono > activa SoundWave.\n\n"
+                "Después, en AJUSTES > AUDIO, comprueba que la entrada es tu micrófono o interfaz y que se mueve el medidor de entrada al hablar."));
+    }
     void toggleRecord()
     {
         auto& tc = edit->getTransport();
@@ -657,6 +686,7 @@ struct Session
                 "(o conecta un teclado MIDI) y vuelve a pulsar REC."));
             return;
         }
+        recordStarted = Time::getCurrentTime();
         tc.record (false, false);
         changed();
     }
@@ -5458,6 +5488,8 @@ struct TopBar : Component, Timer
         auto& tc = transport();
         play.setToggleState (tc.isPlaying(), dontSendNotification);
         rec.setToggleState (tc.isRecording(), dontSendNotification);
+        if (wasRecording && ! tc.isRecording()) Timer::callAfterDelay (1500, [this] { session.checkSilentTakes(); });   // give the engine a moment to finish the file
+        wasRecording = tc.isRecording();
         loop.setToggleState (tc.looping.get(), dontSendNotification);
         if (! bpm.isMouseButtonDown() && ! bpm.editor.isVisible()) bpm.setValue (session.edit->tempoSequence.getTempos()[0]->getBpm());
         auto& ts = session.edit->tempoSequence;
@@ -5537,6 +5569,7 @@ struct TopBar : Component, Timer
     std::vector<std::pair<Rectangle<int>, String>> captions;
     Rectangle<int> lcdArea;
 
+    bool wasRecording = false;
     Session& session;
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
               timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "GRID", DotButton::grid, "Vista GRID (Tab)" },
