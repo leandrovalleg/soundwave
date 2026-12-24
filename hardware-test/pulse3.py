@@ -110,7 +110,8 @@ def circ(r, n=64): return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * 
 
 TEXTS = []
 def text(s, x, y, z, size, m, font="SpaceMono-Bold.ttf", al="CENTER", live=False):
-    if SHOT.startswith("hw") and size <= 2.0: size *= 1.6          # plugin UI: printed labels readable on screen
+    if SHOT.startswith("hw") and not m.name.startswith("segon"):   # plugin UI: printed labels / scale numbers readable on screen
+        size *= 1.35 if size <= 2.0 else 1.45 if size <= 2.6 else 1.0
     cu = bpy.data.curves.new("t", "FONT"); cu.body = s; cu.size = size * U
     cu.font = bpy.data.fonts.load(os.path.join(FONTS, font), check_existing=True)
     cu.align_x = al; cu.align_y = "CENTER"
