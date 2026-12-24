@@ -1197,6 +1197,13 @@ inline Font readout (float h)
     return Font (FontOptions (face).withHeight (h));
 }
 
+// content that changes (a tab, a view, a dialog) fades in instead of popping
+static void fadeIn (Component& c, int ms = 180)
+{
+    c.setAlpha (0.0f);
+    Desktop::getInstance().getAnimator().animateComponent (&c, c.getBounds(), 1.0f, ms, false, 1.0, 0.0);
+}
+
 struct Pill : TextButton
 {
     Pill (const String& t) : TextButton (t) { setWantsKeyboardFocus (false); }
@@ -1391,7 +1398,11 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         for (auto* b : { &tabSamples, &tabInst, &tabFx })
         {
             b->setRadioGroupId (7); b->setClickingTogglesState (true); addAndMakeVisible (b);
-            b->onClick = [this] { refreshPlugins(); resized(); repaint(); };
+            b->onClick = [this]
+            {
+                refreshPlugins(); resized(); repaint();
+                for (auto* c : getChildren()) if (c->isVisible() && c != &tabSamples && c != &tabInst && c != &tabFx) fadeIn (*c);
+            };
         }
         tabSamples.setToggleState (true, dontSendNotification);
         // plugin section: search, ALL/INST/FX, type filter, tiles
@@ -1468,10 +1479,11 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
                 if (rows[i].group.isNotEmpty()) { sw::paintCaption (g, rows[i].group, r.withTrimmedLeft (4).removeFromBottom (18), Justification::centredLeft); continue; }
                 const bool sel = rows[i].file == draggedFile;
                 auto pill = r.toFloat().reduced (0, 1);
-                if (sel) { g.setColour (Colour (0xff7b4dff)); g.fillRoundedRectangle (pill, 7.0f); }
-                else if (i == hover) { g.setColour (sw::colour::subtle); g.fillRoundedRectangle (pill, 7.0f); }
-                const Colour ink = sel ? Colours::white : sw::colour::text;
-                for (int d = 0; d < 3; ++d) { g.setColour (sel ? ink : sw::colour::text2); g.fillRoundedRectangle (pill.getX() + 10 + d * 4.5f, pill.getCentreY() - 1.2f, 2.5f, 2.5f, 0.8f); }
+                const auto key = rows[i].file.getFullPathName();
+                const float selT = sw::anim (*this, "s" + key, sel), hovT = sw::anim (*this, "h" + key, i == hover);
+                g.setColour (sw::colour::subtle.withAlpha (hovT).interpolatedWith (Colour (0xff7b4dff), selT)); g.fillRoundedRectangle (pill, 7.0f);
+                const Colour ink = sw::colour::text.interpolatedWith (Colours::white, selT);
+                for (int d = 0; d < 3; ++d) { g.setColour (sw::colour::text2.interpolatedWith (ink, selT)); g.fillRoundedRectangle (pill.getX() + 10 + d * 4.5f, pill.getCentreY() - 1.2f, 2.5f, 2.5f, 0.8f); }
                 g.setColour (ink); g.setFont (sw::mono (11.0f));
                 g.drawText (rows[i].file.getFileNameWithoutExtension().toUpperCase(), r.withTrimmedLeft (34).withTrimmedRight (6), Justification::centredLeft, true);
             }
@@ -2004,10 +2016,10 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         ioToggle.setClickingTogglesState (true); ioToggle.setToggleState (true, dontSendNotification);
         ioToggle.setTooltip ("Mostrar u ocultar entradas/salidas de cada pista");
         ioToggle.onClick = [this] { rebuildIO(); };
-        zIn.onClick  = [this] { pxPerSec = jmin (600.0, pxPerSec * 1.4); repaint(); };
-        zOut.onClick = [this] { pxPerSec = jmax (4.0, pxPerSec / 1.4); repaint(); };
-        hIn.onClick  = [this] { rowH = jmin (220, rowH + 20); resized(); repaint(); };
-        hOut.onClick = [this] { rowH = jmax (44, rowH - 20); resized(); repaint(); };
+        zIn.onClick = [this] { zoomStep (1.4); };
+        zOut.onClick = [this] { zoomStep (1 / 1.4); };
+        hIn.onClick  = [this] { glideRowH = jmin (220, (glideRowH > 0 ? glideRowH : rowH) + 20); startGlide(); };
+        hOut.onClick = [this] { glideRowH = jmax (44, (glideRowH > 0 ? glideRowH : rowH) - 20); startGlide(); };
     }
     void changeListenerCallback (ChangeBroadcaster*) override { repaint(); }
 
@@ -2093,7 +2105,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             else tr->state.setProperty ("swColour", (int) c.getARGB(), &edit().getUndoManager());
             session.changed(); repaint();
         };
-        CallOutBox::launchAsynchronously (std::move (grid), screenArea, nullptr);
+        ::fadeIn (CallOutBox::launchAsynchronously (std::move (grid), screenArea, nullptr), 150);
     }
     Rectangle<float> badge (int i) const { auto h = rowBounds (i).withWidth (headerW).reduced (8, 6).toFloat(); return { h.getX() + 10, h.getCentreY() - 17, 34, 34 }; }
 
@@ -2246,7 +2258,8 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                             }
                     }
                 }
-                if (c == selected) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 7.0f, 2.0f); }
+                if (const float cs = sw::anim (*this, "clip" + c->itemID.toString(), c == selected); cs > 0.01f)   // selection outline fades
+                { g.setColour (sw::colour::text.withAlpha (cs)); g.drawRoundedRectangle (b.reduced (1.0f), 7.0f, 2.0f); }
                 g.setColour (Colours::white); g.setFont (sw::mono (11.0f));
                 auto nameRow = b.reduced (8, 3).removeFromTop (14);
                 if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && b.getWidth() >= 170 && (c == selected || a->getFadeIn().inSeconds() > 0 || a->getFadeOut().inSeconds() > 0))
@@ -2317,8 +2330,11 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             auto h = row.withWidth (headerW).reduced (8, 6).toFloat();
             const bool isSel = t == session.selTrack.get(), sel = false;   // selected: a grey card with an outline, the ink stays dark
             const Colour ink = sw::colour::text, ink2 = sw::colour::text2;
-            g.setColour (isSel ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (h, 10.0f);
-            if (isSel) { g.setColour (sw::colour::text); g.drawRoundedRectangle (h.reduced (1.0f), 10.0f, 2.0f); }
+            // selection and hover ease in and out
+            const float selT = sw::anim (*this, "sel" + t->itemID.toString(), isSel);
+            const float hovT = sw::anim (*this, "hov" + t->itemID.toString(), i == hoverRow);
+            g.setColour (sw::colour::subtle.interpolatedWith (sw::colour::line, jmax (selT, hovT * 0.35f))); g.fillRoundedRectangle (h, 10.0f);
+            if (selT > 0.01f) { g.setColour (sw::colour::text.withAlpha (selT)); g.drawRoundedRectangle (h.reduced (1.0f), 10.0f, 2.0f); }
             if (Session::returnBus (*t) < 0)   // colour badge with the track's kind: bars for audio, keys for MIDI
             {
                 auto bd = badge (i);
@@ -2426,8 +2442,47 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     }
     Point<float> burstAt; float burstT = -1;
 
+    // ---- glides: wheel scrolling and zoom ease to where they're going
+    float glideX = -1; int glideY = -1, glideRowH = -1; double glideZoom = -1, zoomAnchorT = 0; int zoomAnchorX = 0;
+    void startGlide() { startTimerHz (60); }
+    void zoomStep (double k)   // the zoom keys: glide, keeping the middle of the view in place
+    {
+        zoomAnchorX = (headerW + rulerRight()) / 2;
+        zoomAnchorT = timeAt ((float) zoomAnchorX).inSeconds();
+        glideZoom = jlimit (4.0, 600.0, (glideZoom > 0 ? glideZoom : pxPerSec) * k);
+        startGlide();
+    }
+    void stepGlides()
+    {
+        if (isMouseButtonDownAnywhere()) { glideX = -1; glideY = -1; glideZoom = -1; }   // a drag takes over
+        if (glideZoom > 0)
+        {
+            pxPerSec *= std::pow (glideZoom / pxPerSec, 0.3);
+            if (std::abs (glideZoom / pxPerSec - 1.0) < 0.002) { pxPerSec = glideZoom; glideZoom = -1; }
+            scrollX = jmax (0.0f, (float) (zoomAnchorT * pxPerSec) - (float) (zoomAnchorX - headerW));
+        }
+        if (glideX >= 0) { scrollX += (glideX - scrollX) * 0.3f; if (std::abs (glideX - scrollX) < 0.5f) { scrollX = glideX; glideX = -1; } }
+        if (glideY >= 0)
+        {
+            const int next = scrollY + roundToInt ((glideY - scrollY) * 0.3f);
+            scrollY = next == scrollY ? glideY : next;
+            if (scrollY == glideY) glideY = -1;
+            resized();
+        }
+        if (glideRowH > 0)
+        {
+            const int next = rowH + roundToInt ((glideRowH - rowH) * 0.3f);
+            rowH = next == rowH ? glideRowH : next;
+            if (rowH == glideRowH) glideRowH = -1;
+            resized();
+        }
+        if (glideX < 0 && glideY < 0 && glideZoom < 0 && glideRowH < 0 && getTimerInterval() != 33) startTimerHz (30);
+    }
     void timerCallback() override
     {
+        const bool gliding = glideX >= 0 || glideY >= 0 || glideZoom > 0 || glideRowH > 0;
+        stepGlides();
+        if (gliding) repaint();
         if (burstT >= 0 && (burstT += 0.06f) > 1) burstT = -1;
         auto& tc = edit().getTransport();   // follow: when the playhead leaves the view, turn the page
         const float oldScroll = scrollX;
@@ -2941,8 +2996,11 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         }
     }
 
+    int hoverRow = -1;   // header under the mouse (its card eases lighter)
+    void mouseExit (const MouseEvent&) override { if (hoverRow >= 0) { hoverRow = -1; repaint (0, 0, headerW, getHeight()); } }
     void mouseMove (const MouseEvent& e) override
     {
+        if (const int hr = e.x < headerW && e.y > rulerH ? rowAt (e.y) : -1; hr != hoverRow) { hoverRow = hr; repaint (0, 0, headerW, getHeight()); }
         int row; auto c = clipAt (e.getPosition(), row);
         auto edge = c && (e.x - clipBounds (row, *c).getX() < 7 || clipBounds (row, *c).getRight() - e.x < 7 || fadeHit (clipBounds (row, *c), *c, e.position) != 0);
         if (e.y < rulerH && e.x >= headerW && e.x < rulerRight())
@@ -2960,19 +3018,23 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
     {
         // wheel: up/down · Shift+wheel or trackpad sideways: left/right · Ctrl+wheel: zoom · Alt+wheel: track height
+        // every move glides to its target (timerCallback eases toward it) instead of jumping
         if (e.mods.isAltDown()) { rowH = jlimit (36, 220, rowH + (w.deltaY > 0 ? 8 : -8)); scrollBy (0); return; }
         if (e.mods.isCommandDown())   // zoom keeping the time under the mouse in place
         {
-            const double t = timeAt ((float) jmax (headerW, e.x)).inSeconds();
-            pxPerSec = jlimit (4.0, 600.0, pxPerSec * (w.deltaY > 0 ? 1.15 : 1 / 1.15));
-            scrollX = jmax (0.0f, (float) (t * pxPerSec) - (float) (jmax (headerW, e.x) - headerW));
-            repaint(); return;
+            zoomAnchorX = jmax (headerW, e.x);
+            zoomAnchorT = timeAt ((float) zoomAnchorX).inSeconds();
+            glideZoom = jlimit (4.0, 600.0, (glideZoom > 0 ? glideZoom : pxPerSec) * (w.deltaY > 0 ? 1.15 : 1 / 1.15));
+            startGlide(); return;
         }
         if (e.mods.isShiftDown() || std::abs (w.deltaX) > std::abs (w.deltaY))
-            scrollX = jmax (0.0f, scrollX - (w.deltaX != 0 ? w.deltaX : w.deltaY) * 300.0f);
+            glideX = jmax (0.0f, (glideX >= 0 ? glideX : scrollX) - (w.deltaX != 0 ? w.deltaX : w.deltaY) * 300.0f);
         else
-            scrollBy (roundToInt (-w.deltaY * 240.0f));
-        repaint();
+        {
+            const int maxScroll = jmax (0, tracks().size() * rowH - (getHeight() - rulerH) + 60);
+            glideY = jlimit (0, maxScroll, (glideY >= 0 ? glideY : scrollY) + roundToInt (-w.deltaY * 240.0f));
+        }
+        startGlide();
     }
 
     void trackMenu (te::AudioTrack& t)
@@ -3359,16 +3421,17 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 auto b = slotBounds (c, r).reduced (3, 2).toFloat();
                 auto clip = r < slots.size() ? slots[r]->getClip() : nullptr;
                 const bool hl = dropCell == Point<int> (c, r);
+                const float hv = sw::anim (*this, String (c) + ":" + String (r), hl || hoverCell == Point<int> (c, r));
                 if (! clip)
                 {
-                    g.setColour (hl ? sw::colour::line : sw::colour::subtle); g.fillRoundedRectangle (b, 5.0f);
+                    g.setColour (sw::colour::subtle.interpolatedWith (sw::colour::line, hv)); g.fillRoundedRectangle (b, 5.0f);
                     g.setColour (sw::colour::line); g.fillRoundedRectangle (b.withSizeKeepingCentre (7, 7), 1.5f);   // stop square
                     continue;
                 }
                 auto lh = clip->getLaunchHandle();
                 const bool playing = lh && lh->getPlayingStatus() == te::LaunchHandle::PlayState::playing;
                 const bool queued = lh && lh->getQueuedStatus().has_value();
-                g.setColour (queued ? col.withMultipliedAlpha (blink) : playing ? col.brighter (0.12f) : col.withMultipliedSaturation (0.85f));
+                g.setColour (queued ? col.withMultipliedAlpha (blink) : playing ? col.brighter (0.12f) : col.withMultipliedSaturation (0.85f).brighter (0.1f * hv));
                 g.fillRoundedRectangle (b, 5.0f);
                 if (playing) { g.setColour (sw::colour::text); g.drawRoundedRectangle (b.reduced (1.0f), 5.0f, 2.0f); }
                 auto icon = b.removeFromLeft (24).withSizeKeepingCentre (9, 9);   // play triangle; playing: a turning square
@@ -3492,7 +3555,14 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
     Session& session;
     OwnedArray<Strip> strips;
     Pill stopAll { "PARAR TODO" };
-    Point<int> dropCell { -1, -1 };
+    Point<int> dropCell { -1, -1 }, hoverCell { -1, -1 };
+    void mouseMove (const MouseEvent& e) override
+    {
+        auto c = cellAt (e.getPosition());
+        if (! isPositiveAndBelow (c.x, tracks().size()) || ! isPositiveAndBelow (c.y, NumScenes)) c = { -1, -1 };
+        if (c != hoverCell) { hoverCell = c; repaint(); }
+    }
+    void mouseExit (const MouseEvent&) override { hoverCell = { -1, -1 }; repaint(); }
 };
 
 //==============================================================================
@@ -4324,25 +4394,33 @@ struct DotButton : TextButton, Timer
         namespace C = sw::colour;   // ('text' alone would be Button::text here)
         const bool on = getToggleState();
         const bool iconOnly = getButtonText().isEmpty();
-        Colour bg = over ? C::subtle : C::card, border = C::line, txt = C::text, main = C::text,
-               second = C::text.withAlpha (0.32f), detail = C::accent;
-        if (on)
+        // hover and on/off ease in and out (sw::anim) instead of jumping
+        const float overT = sw::anim (*this, "over", over), onT = sw::anim (*this, "on", on);
+        struct Ink { Colour bg, border, txt, main, second, detail; };
+        auto inkFor = [&] (bool isOn) -> Ink
         {
-            switch (onStyle)
-            {
-                case OnStyle::grey:     bg = C::dark ? Colour (0xff303036) : C::line; border = bg; break;
-                case OnStyle::redSoft:  bg = C::accent.withAlpha (0.09f); border = C::accent.withAlpha (0.35f);
-                                        txt = main = detail = C::accent; second = C::accent.withAlpha (0.35f); break;
-                case OnStyle::redSolid: bg = border = C::accent; txt = main = detail = C::card; second = C::card.withAlpha (0.5f); break;
-            }
-        }
-        if (redKey)   // the bar's loop key: always red, a touch lighter when the loop is off
-        { bg = border = on ? C::accent : C::accent.withAlpha (over ? 0.8f : 0.65f); txt = main = detail = Colours::white; second = Colours::white.withAlpha (0.5f); }
+            Ink k { C::card.interpolatedWith (C::subtle, overT), C::line, C::text, C::text, C::text.withAlpha (0.32f), C::accent };
+            if (isOn)
+                switch (onStyle)
+                {
+                    case OnStyle::grey:     k.bg = k.border = C::dark ? Colour (0xff303036) : C::line; break;
+                    case OnStyle::redSoft:  k.bg = C::accent.withAlpha (0.09f); k.border = C::accent.withAlpha (0.35f);
+                                            k.txt = k.main = k.detail = C::accent; k.second = C::accent.withAlpha (0.35f); break;
+                    case OnStyle::redSolid: k.bg = k.border = C::accent; k.txt = k.main = k.detail = C::card; k.second = C::card.withAlpha (0.5f); break;
+                }
+            if (redKey)   // the bar's loop key: always red, a touch lighter when the loop is off
+            { k.bg = k.border = isOn ? C::accent : C::accent.withAlpha (0.65f + 0.15f * overT); k.txt = k.main = k.detail = Colours::white; k.second = Colours::white.withAlpha (0.5f); }
+            return k;
+        };
+        const Ink a = inkFor (false), b = inkFor (true);
+        Colour bg = a.bg.interpolatedWith (b.bg, onT), border = a.border.interpolatedWith (b.border, onT), txt = a.txt.interpolatedWith (b.txt, onT),
+               main = a.main.interpolatedWith (b.main, onT), second = a.second.interpolatedWith (b.second, onT), detail = a.detail.interpolatedWith (b.detail, onT);
         auto r = getLocalBounds().toFloat().reduced (0.5f);
         const float rad = iconOnly && borderless ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
         if (borderless)
         {
-            if (over || on) { g.setColour (on ? (onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : C::line) : C::accent.withAlpha (0.13f)) : C::subtle); g.fillEllipse (r); }
+            const Colour onFill = onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : C::line) : C::accent.withAlpha (0.13f);
+            g.setColour (C::subtle.withAlpha (overT).interpolatedWith (onFill, onT)); g.fillEllipse (r);
         }
         else
         {
@@ -4847,7 +4925,7 @@ struct DeviceChain : Component, DragAndDropTarget
             if (n.startsWith ("SW ")) n = n.substring (3);
             auto* b = tabs.add (new Pill (n));
             b->setClickingTogglesState (true); b->setRadioGroupId (77);
-            b->onClick = [this, i] { shown = i; resized(); };
+            b->onClick = [this, i] { const bool changed = shown != i; shown = i; resized(); if (changed && item (i)) fadeIn (*item (i)); };
             addAndMakeVisible (b);
         }
         shown = jlimit (0, jmax (0, numItems() - 1), shown);
@@ -4900,8 +4978,10 @@ struct DragBar : Component
     explicit DragBar (bool v = false) : vertical (v) { setMouseCursor (v ? MouseCursor::LeftRightResizeCursor : MouseCursor::UpDownResizeCursor); }
     void paint (Graphics& g) override
     {
-        g.setColour (isMouseOverOrDragging() ? sw::colour::text2 : sw::colour::line);
-        g.fillRoundedRectangle (getLocalBounds().toFloat().withSizeKeepingCentre (vertical ? 4.0f : 46.0f, vertical ? 46.0f : 4.0f), 2.0f);
+        const float t = sw::anim (*this, "hot", isMouseOverOrDragging());   // grows and darkens under the mouse
+        g.setColour (sw::colour::line.interpolatedWith (sw::colour::text2, t));
+        const float len = 46.0f + 24.0f * t;
+        g.fillRoundedRectangle (getLocalBounds().toFloat().withSizeKeepingCentre (vertical ? 4.0f : len, vertical ? len : 4.0f), 2.0f);
     }
     void mouseEnter (const MouseEvent&) override { repaint(); }
     void mouseExit (const MouseEvent&) override { repaint(); }
@@ -4927,6 +5007,7 @@ struct DetailPanel : Component, Timer
         auto c = Session::alive (session.selClip.get()) ? session.selClip.get() : nullptr;
         auto mc = dynamic_cast<te::MidiClip*> (c);
         auto ac = dynamic_cast<te::AudioClipBase*> (c);
+        if (roll.isVisible() != (ac == nullptr)) fadeIn (ac ? (Component&) audio : (Component&) roll);   // MIDI <-> audio editor
         roll.setVisible (ac == nullptr); audio.setVisible (ac != nullptr);
         if (mc != roll.clip.get()) roll.setClip (mc);
         if (ac != audio.clip.get()) audio.setClip (ac);
@@ -5379,7 +5460,8 @@ static void openDialog (const String& title, Component* content)
     o.dialogTitle = title; o.content.setOwned (content);
     o.dialogBackgroundColour = sw::colour::bg;
     o.useNativeTitleBar = true; o.resizable = true;
-    o.launchAsync();
+    if (auto* w = o.launchAsync())   // fades in instead of popping up
+    { w->setAlpha (0.0f); Desktop::getInstance().getAnimator().animateComponent (w, w->getBounds(), 1.0f, 180, false, 1.0, 0.0); }
 }
 
 // BPM readout: drag up/down to change, double-click to type.
@@ -5674,7 +5756,7 @@ struct TopBar : Component, Timer
     Session& session;
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
               timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "ESCENAS", DotButton::grid, "Vista ESCENAS: bucles para lanzar, como la Session de Ableton (Tab)" },
-              mixer { "MIXER", DotButton::mixer, "Vista MIXER (Ctrl+Alt+M)" },
+              mixer { "MEZCLA", DotButton::mixer, "Vista MEZCLA (Ctrl+Alt+M)" },
               metro { "CLICK", DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
               play { "PLAY", DotButton::play, "Play / pausa (Espacio)" },
               stop { "STOP", DotButton::stop, "Stop (dos veces: volver al inicio)" },
@@ -6526,6 +6608,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     }
 
     void showGrid (bool g) { showView (g ? 1 : 0); }
+    int lastView = 0;
     void showView (int v)   // 0 TIMELINE, 1 GRID, 2 MIXER (GRID's strips on their own)
     {
         gridView.setVisible (v > 0); timeline.setVisible (v == 0);
@@ -6534,6 +6617,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         grid.mixerOnly = v == 2;
         if (v > 0) grid.rebuild();
         resized(); repaint();   // the panel's title and its buttons follow the view
+        Component* shown = v == 0 ? (Component*) &timeline : (Component*) &gridView;   // the new view fades in
+        if (v != lastView) fadeIn (*shown, 200);
+        lastView = v;
         grabKeyboardFocus();
     }
 
@@ -6679,7 +6765,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         }
         if (detail.isVisible())
         {
-            detail.setBounds (r.removeFromBottom (jlimit (160, jmax (160, r.getHeight() - 180), detailH)));
+            detail.setBounds (r.removeFromBottom (jlimit (160, jmax (160, r.getHeight() - 180), detailH > 0 ? detailH : r.getHeight() * 40 / 100)));
             splitter.setBounds (r.removeFromBottom (12));
         }
         splitter.setVisible (detail.isVisible());
@@ -6743,21 +6829,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     }
 
     // drag the bar between the arrangement and the bottom panel to resize it
-    struct Splitter : Component
-    {
-        std::function<void (int)> onDrag; std::function<void()> onDone;
-        Splitter() { setMouseCursor (MouseCursor::UpDownResizeCursor); }
-        void paint (Graphics& g) override
-        {
-            g.setColour (isMouseOverOrDragging() ? sw::colour::text2 : sw::colour::line);
-            g.fillRoundedRectangle (getLocalBounds().toFloat().withSizeKeepingCentre (46, 4), 2.0f);
-        }
-        void mouseEnter (const MouseEvent&) override { repaint(); }
-        void mouseExit (const MouseEvent&) override { repaint(); }
-        void mouseDrag (const MouseEvent& e) override { if (onDrag) onDrag (e.getDistanceFromDragStartY()); }
-        void mouseUp (const MouseEvent&) override { if (onDone) onDone(); }
-    } splitter;
-    int detailH = settings().getIntValue ("detailH", Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getHeight() < 900 ? 260 : 330), detailDownH = 0;
+    DragBar splitter;   // between the tracks and the editor
+    int detailH = settings().getIntValue ("detailH", -1), detailDownH = 0;   // -1: 40 % of the window until you drag it
     DragBar libBar { true };
     int libW = settings().getIntValue ("libraryW", Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getWidth() < 1600 ? 220 : 250), libDownW = 0;
 

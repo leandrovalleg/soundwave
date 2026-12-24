@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 // SoundWave design system: tokens, fonts, painting helpers and LookAndFeel.
 // Standalone (juce_gui_basics only) so plugins and the future DAW share one look.
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -76,22 +77,42 @@ inline float numberWidth(const juce::String& s, const juce::Font& f)
 }
 // Draws s with its left edge at x and the digits vertically centred on centreY.
 // Soft glow for accent strokes: a few wider, faint passes under the line (no blur, cheap)
-inline void strokeGlow(juce::Graphics& g, const juce::Path& p, juce::Colour c, float width)
+
+// ---- smooth transitions: a value per component + key eases toward its target (about 150 ms) and the component
+// repaints until it arrives. Paint code asks "how far along is this hover / press / switch" instead of jumping.
+struct Anim : juce::Timer
 {
-    for (auto [extra, a] : { std::pair { 9.0f, 0.07f }, { 5.0f, 0.14f }, { 2.5f, 0.24f } })
+    struct Entry { juce::Component::SafePointer<juce::Component> c; float v, target; };
+    std::map<std::pair<juce::Component*, juce::String>, Entry> entries;
+    static Anim& get() { static auto* a = new Anim(); return *a; }   // ponytail: leaked on purpose, lives as long as the app
+    float value(juce::Component& c, const juce::String& key, float target)
     {
-        g.setColour(c.withAlpha(a));
-        g.strokePath(p, juce::PathStrokeType(width + extra, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        auto& e = entries[{ &c, key }];
+        if (e.c == nullptr) { e = { &c, target, target }; return target; }   // first sight (or a new component here): no jump-in
+        e.target = target;
+        if (std::abs(e.v - target) > 0.001f && !isTimerRunning()) startTimerHz(60);
+        return e.v;
     }
-    g.setColour(c);
-    g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-}
-inline void fillGlow(juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour c)
-{
-    for (auto [grow, a] : { std::pair { 7.0f, 0.06f }, { 4.0f, 0.12f }, { 2.0f, 0.2f } })
-    { g.setColour(c.withAlpha(a)); g.fillRoundedRectangle(r.expanded(grow), radius + grow); }
-    g.setColour(c); g.fillRoundedRectangle(r, radius);
-}
+    void timerCallback() override
+    {
+        bool moving = false;
+        for (auto it = entries.begin(); it != entries.end();)
+        {
+            auto& e = it->second;
+            if (e.c == nullptr) { it = entries.erase(it); continue; }
+            if (e.v != e.target)
+            {
+                e.v += (e.target - e.v) * 0.28f;
+                if (std::abs(e.v - e.target) < 0.004f) e.v = e.target;
+                e.c->repaint(); moving = true;
+            }
+            ++it;
+        }
+        if (!moving) stopTimer();
+    }
+};
+inline float anim(juce::Component& c, const juce::String& key, float target) { return Anim::get().value(c, key, target); }
+inline float anim(juce::Component& c, const juce::String& key, bool on) { return anim(c, key, on ? 1.0f : 0.0f); }
 
 inline void drawNumber(juce::Graphics& g, const juce::String& s, const juce::Font& f, float x, float centreY)
 {
@@ -204,8 +225,8 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto c = b.getCentre();
         auto r = size * 0.5f - 3.0f;
         auto ang = a0 + pos * (a1 - a0);
-        auto hot = s.isMouseButtonDown() || s.isMouseOverOrDragging();
-        auto ink = hot ? colour::accent : colour::text;
+        auto hotT = anim(s, "hot", s.isMouseButtonDown() || s.isMouseOverOrDragging());
+        auto ink = colour::text.interpolatedWith(colour::accent, hotT);
 
         juce::Path track;
         track.addCentredArc(c.x, c.y, r, r, 0, a0, a1, true);
@@ -220,13 +241,12 @@ struct LookAndFeel : juce::LookAndFeel_V4
         {
             juce::Path arc;
             arc.addCentredArc(c.x, c.y, r, r, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
-            if (hot) strokeGlow(g, arc, ink, stroke::value);   // the accent glows while you touch the knob
-            else { g.setColour(ink); g.strokePath(arc, juce::PathStrokeType(stroke::value, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+            g.setColour(ink); g.strokePath(arc, juce::PathStrokeType(stroke::value, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
         // face: white disc with hairline, dot indicator
         auto fr = r * 0.70f;
-        g.setColour(hot ? colour::subtle : colour::card);
+        g.setColour(colour::card.interpolatedWith(colour::subtle, hotT));
         g.fillEllipse(c.x - fr, c.y - fr, fr * 2, fr * 2);
         g.setColour(colour::line);
         g.drawEllipse(c.x - fr, c.y - fr, fr * 2, fr * 2, stroke::hair);
@@ -246,12 +266,13 @@ struct LookAndFeel : juce::LookAndFeel_V4
 
         auto b = juce::Rectangle<int>(x, y, w, h).toFloat();
         auto vert = s.isVertical();
-        auto hot = isActive(s);
+        auto hotT = anim(s, "hot", isActive(s));
+        auto hotInk = colour::text.interpolatedWith(colour::accent, hotT);
         if (style == juce::Slider::LinearBar || style == juce::Slider::LinearBarVertical)
         {
             g.setColour(colour::subtle); g.fillRoundedRectangle(b, radius::control * 0.6f);
             auto f = vert ? b.withTop(pos) : b.withRight(pos);
-            g.setColour(hot ? colour::accent : colour::text); g.fillRoundedRectangle(f, radius::control * 0.6f);
+            g.setColour(hotInk); g.fillRoundedRectangle(f, radius::control * 0.6f);
             return;
         }
         auto c = b.getCentre();
@@ -259,14 +280,14 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto thumb = vert ? juce::Point<float>(c.x, pos) : juce::Point<float>(pos, c.y);
         g.setColour(colour::line);
         g.drawLine(juce::Line<float>(start, vert ? juce::Point<float>(c.x, b.getY()) : juce::Point<float>(b.getRight(), c.y)), stroke::track);
-        g.setColour(hot ? colour::accent : colour::text);
+        g.setColour(hotInk);
         g.drawLine(juce::Line<float>(start, thumb), stroke::value);
         // fader cap
         auto cap = vert ? juce::Rectangle<float>(0, 0, juce::jmin(28.0f, b.getWidth()), 12.0f)
                         : juce::Rectangle<float>(0, 0, 12.0f, juce::jmin(28.0f, b.getHeight()));
         cap = cap.withCentre(thumb);
         g.setColour(colour::card); g.fillRoundedRectangle(cap, 6.0f);
-        g.setColour(hot ? colour::accent : colour::text); g.drawRoundedRectangle(cap.reduced(0.75f), 6.0f, 1.5f);
+        g.setColour(hotInk); g.drawRoundedRectangle(cap.reduced(0.75f), 6.0f, 1.5f);
         g.drawLine(vert ? juce::Line<float>(cap.getX() + 6, thumb.y, cap.getRight() - 6, thumb.y)
                         : juce::Line<float>(thumb.x, cap.getY() + 6, thumb.x, cap.getBottom() - 6), 1.0f);
     }
@@ -277,22 +298,17 @@ struct LookAndFeel : juce::LookAndFeel_V4
     {
         auto r = b.getLocalBounds().toFloat().reduced(0.5f);
         auto rad = r.getHeight() * 0.5f;
-        auto on = b.getToggleState();
-        auto fill = on ? (b.getProperties()["swAccent"] ? colour::accent : colour::text)
-                       : (down ? colour::line : over ? colour::subtle : colour::card);
-        g.setColour(fill); g.fillRoundedRectangle(r, rad);
-        if (on && fill == colour::accent)   // lit accent button: brighter core, like a lamp
-        {
-            juce::ColourGradient gl(colour::accent.brighter(0.45f), r.getCentreX(), r.getCentreY(), colour::accent, r.getRight(), r.getCentreY(), true);
-            g.setGradientFill(gl); g.fillRoundedRectangle(r.reduced(1.0f), rad);
-        }
-        if (!on) { g.setColour(colour::line); g.drawRoundedRectangle(r, rad, stroke::hair); }
+        auto onT = anim(b, "on", b.getToggleState()), overT = anim(b, "over", over), downT = anim(b, "down", down);
+        auto lit = b.getProperties()["swAccent"] ? colour::accent : colour::text;
+        auto rest = colour::card.interpolatedWith(colour::subtle, overT).interpolatedWith(colour::line, downT);
+        g.setColour(rest.interpolatedWith(lit, onT)); g.fillRoundedRectangle(r, rad);
+        g.setColour(colour::line.withMultipliedAlpha(1.0f - onT)); g.drawRoundedRectangle(r, rad, stroke::hair);
     }
     juce::Font getTextButtonFont(juce::TextButton&, int h) override { return label(juce::jlimit(9.0f, 13.0f, h * 0.4f)); }
     void drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool) override
     {
         g.setFont(getTextButtonFont(b, b.getHeight()));
-        g.setColour((b.getToggleState() ? colour::card : colour::text).withMultipliedAlpha(b.isEnabled() ? 1.0f : 0.4f));
+        g.setColour(colour::text.interpolatedWith(colour::card, anim(b, "on", b.getToggleState())).withMultipliedAlpha(b.isEnabled() ? 1.0f : 0.4f));
         g.drawText(b.getButtonText().toUpperCase(), b.getLocalBounds().reduced(6, 0), juce::Justification::centred, true);
     }
 
@@ -301,12 +317,11 @@ struct LookAndFeel : juce::LookAndFeel_V4
     {
         auto r = b.getLocalBounds().toFloat();
         auto sw = juce::Rectangle<float>(r.getX() + 2, r.getCentreY() - 8, 30, 16);
-        auto on = b.getToggleState();
-        if (on) { g.setColour(colour::accent); g.fillRoundedRectangle(sw, 8); }   // flat red, no glow
-        else { g.setColour(over ? colour::subtle : colour::card); g.fillRoundedRectangle(sw, 8); }
-        if (!on) { g.setColour(colour::line); g.drawRoundedRectangle(sw.reduced(0.5f), 8, stroke::hair); }
-        auto k = juce::Rectangle<float>(12, 12).withCentre({ on ? sw.getRight() - 8 : sw.getX() + 8, sw.getCentreY() });
-        g.setColour(on ? colour::card : colour::text); g.fillEllipse(k);
+        auto onT = anim(b, "on", b.getToggleState()), overT = anim(b, "over", over);
+        g.setColour(colour::card.interpolatedWith(colour::subtle, overT).interpolatedWith(colour::accent, onT)); g.fillRoundedRectangle(sw, 8);   // flat, no glow
+        g.setColour(colour::line.withMultipliedAlpha(1.0f - onT)); g.drawRoundedRectangle(sw.reduced(0.5f), 8, stroke::hair);
+        auto k = juce::Rectangle<float>(12, 12).withCentre({ sw.getX() + 8 + (sw.getWidth() - 16) * onT, sw.getCentreY() });
+        g.setColour(colour::text.interpolatedWith(colour::card, onT)); g.fillEllipse(k);
         g.setColour(colour::text.withMultipliedAlpha(b.isEnabled() ? 1.0f : 0.4f));
         g.setFont(label(11.0f));
         g.drawText(b.getButtonText().toUpperCase(), r.withLeft(sw.getRight() + 8), juce::Justification::centredLeft, true);
@@ -316,9 +331,10 @@ struct LookAndFeel : juce::LookAndFeel_V4
     void drawComboBox(juce::Graphics& g, int w, int h, bool down, int, int, int, int, juce::ComboBox& cb) override
     {
         auto r = juce::Rectangle<float>(0, 0, (float) w, (float) h).reduced(0.5f);
-        g.setColour(down || cb.isPopupActive() ? colour::subtle : colour::card);
+        auto openT = anim(cb, "open", down || cb.isPopupActive()), overT = anim(cb, "over", cb.isMouseOver(true));
+        g.setColour(colour::card.interpolatedWith(colour::subtle, juce::jmax(openT, overT * 0.6f)));
         g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
-        g.setColour(cb.hasKeyboardFocus(true) || cb.isPopupActive() ? colour::text : colour::line);
+        g.setColour(colour::line.interpolatedWith(colour::text, juce::jmax(openT, cb.hasKeyboardFocus(true) ? 1.0f : 0.0f)));
         g.drawRoundedRectangle(r, r.getHeight() * 0.5f, stroke::hair);
         juce::Path p;  // chevron
         auto cx = (float) w - h * 0.55f, cy = h * 0.5f;
