@@ -677,6 +677,19 @@ struct Session
         }
         if (! anyArmed())
             if (auto t = selTrack && returnBus (*selTrack) < 0 ? selTrack.get() : regularTracks().getFirst()) arm (*t, true);
+        bool audioArmed = false;
+        for (auto t : regularTracks()) if (auto in = inputOf (*t); in && isAudioIn (in) && in->isRecordingEnabled (t->itemID)) audioArmed = true;
+        if (audioArmed && ! ensureAudioInputsOpen())
+        {
+            AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "GRABAR", String::fromUTF8 (
+                "No se ha podido abrir la entrada de audio.\n\n"
+                "Abre AJUSTES, elige tu micrófono o interfaz en ENTRADA y comprueba que el medidor se mueve al hablar. "
+                "En Windows, revisa también Configuración > Privacidad y seguridad > Micrófono."));
+            return;
+        }
+        // reopening the card can rename its inputs (Windows Audio -> DirectSound): re-arm if the track lost its input
+        if (! anyArmed())
+            if (auto t = selTrack && returnBus (*selTrack) < 0 ? selTrack.get() : regularTracks().getFirst()) arm (*t, true);
         if (! anyArmed())
         {
             AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "GRABAR",
@@ -740,20 +753,52 @@ struct Session
         if (edit) edit->getTransport().ensureContextAllocated (true);
     }
 
-    // If the sound card has inputs but none are open, open the first two so there is something to record.
-    void ensureAudioInputsOpen()
+    // Makes sure the card's input is really open before recording (a silent take was the usual result otherwise):
+    //  - no input device chosen (Windows Audio may leave it empty): the system's default microphone / interface
+    //  - every input channel on (a mic on input 2 would record silence)
+    //  - Windows Audio can't open an input and an output at different rates (mic 44.1 kHz, speakers 48 kHz):
+    //    then DirectSound, which converts, with the default devices
+    // Returns false if no input could be opened.
+    bool ensureAudioInputsOpen()
     {
         auto& dm = engine.getDeviceManager().deviceManager;
-        auto setup = dm.getAudioDeviceSetup();
-        auto* dev = dm.getCurrentAudioDevice();
-        if (dev && setup.inputChannels.isZero() && dev->getInputChannelNames().size() > 0)
+        auto inputOpen = [&dm]
         {
+            auto* d = dm.getCurrentAudioDevice();
+            return d && ! d->getActiveInputChannels().isZero();
+        };
+        auto openInput = [&dm]
+        {
+            auto* type = dm.getCurrentDeviceTypeObject();
+            if (! type) return String ("no driver");
+            auto setup = dm.getAudioDeviceSetup();
+            auto ins = type->getDeviceNames (true);
+            if (ins.isEmpty()) return String ("no input devices");
+            if (setup.inputDeviceName.isEmpty() || ! ins.contains (setup.inputDeviceName))
+                setup.inputDeviceName = ins[jmax (0, type->getDefaultDeviceIndex (true))];
             setup.useDefaultInputChannels = false;
-            setup.inputChannels.setRange (0, jmin (2, dev->getInputChannelNames().size()), true);
-            dm.setAudioDeviceSetup (setup, true);
-            engine.getDeviceManager().rescanWaveDeviceList();
-            edit->getTransport().ensureContextAllocated (true);
+            setup.inputChannels.setRange (0, 64, true);   // every channel the device has (the rest are ignored)
+            return dm.setAudioDeviceSetup (setup, true);
+        };
+        if (inputOpen()) return true;
+        auto err = openInput();
+        Logger::writeToLog ("open input (" + dm.getCurrentAudioDeviceType() + "): " + (err.isEmpty() ? String ("ok") : err));
+       #if JUCE_WINDOWS
+        if (! inputOpen() && dm.getCurrentAudioDeviceType() != "DirectSound")
+        {
+            dm.setCurrentAudioDeviceType ("DirectSound", true);
+            err = openInput();
+            Logger::writeToLog ("open input (DirectSound): " + (err.isEmpty() ? String ("ok") : err));
         }
+       #endif
+        if (dm.getCurrentAudioDevice() == nullptr) ensureAudioDevice();   // never leave the app without sound
+        engine.getDeviceManager().rescanWaveDeviceList();
+        if (edit) edit->getTransport().ensureContextAllocated (true);
+        if (auto* d = dm.getCurrentAudioDevice())
+            Logger::writeToLog ("card: " + dm.getCurrentAudioDeviceType() + " in=" + dm.getAudioDeviceSetup().inputDeviceName
+                                + " out=" + dm.getAudioDeviceSetup().outputDeviceName + " rate=" + String (d->getCurrentSampleRate())
+                                + " inputs=" + d->getActiveInputChannels().toString (2));
+        return inputOpen();
     }
 
     // Every MIDI keyboard plays this track (like arming it), with live monitoring on.
