@@ -1208,6 +1208,22 @@ static void fadeIn (Component& c, int ms = 180)
     Desktop::getInstance().getAnimator().animateComponent (&c, c.getBounds(), 1.0f, ms, false, 1.0, 0.0);
 }
 
+// empty areas say what to do: a dotted rounded frame, a "+" made of dots, a title and a hint
+static void paintEmptyHint (Graphics& g, Rectangle<int> area, const String& title, const String& hint)
+{
+    if (area.getWidth() < 60 || area.getHeight() < 50) return;
+    Path p; p.addRoundedRectangle (area.toFloat().reduced (1.5f), 14.0f);
+    g.setColour (sw::colour::card); g.fillPath (p);   // covers grid lines behind it
+    g.setColour (sw::colour::line);
+    for (float d = 0; d < p.getLength(); d += 8) { auto pt = p.getPointAlongPath (d); g.fillEllipse (pt.x - 1.2f, pt.y - 1.2f, 2.4f, 2.4f); }
+    auto c = area.getCentre().toFloat().translated (0, -22);
+    g.setColour (sw::colour::text2);
+    for (int i = -2; i <= 2; ++i) { g.fillRoundedRectangle (c.x + i * 5.0f - 1.5f, c.y - 1.5f, 3, 3, 1); if (i) g.fillRoundedRectangle (c.x - 1.5f, c.y + i * 5.0f - 1.5f, 3, 3, 1); }
+    g.setColour (sw::colour::text); g.setFont (sw::label (11.0f));
+    g.drawText (title, area.withY ((int) c.y + 20).withHeight (16), Justification::centred);
+    sw::paintCaption (g, hint, area.withY ((int) c.y + 38).withHeight (14), Justification::centred);
+}
+
 struct Pill : TextButton
 {
     Pill (const String& t) : TextButton (t) { setWantsKeyboardFocus (false); }
@@ -2406,6 +2422,17 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
 
         g.restoreState();
 
+        // a new song: say where sounds go
+        {
+            bool anyClip = false;
+            for (auto t : tracks()) if (! t->getClips().isEmpty()) { anyClip = true; break; }
+            if (! anyClip && ! tracks().isEmpty())
+            {
+                auto lanes = Rectangle<int> (headerW + 12, rulerH + 12, getWidth() - headerW - 24 - (io.isEmpty() ? 0 : ioW), jmin (220, getHeight() - rulerH - 24));
+                paintEmptyHint (g, lanes.withSizeKeepingCentre (jmin (520, lanes.getWidth()), jmin (170, lanes.getHeight())), String::fromUTF8 ("EMPIEZA AQUÍ"),
+                                String::fromUTF8 ("ARRASTRA UN SONIDO DE LA LIBRERÍA A UNA PISTA · O DOBLE CLIC PARA UN CLIP MIDI"));
+            }
+        }
         // playhead (drag it from the ruler or grab the line)
         auto px = xFor (edit().getTransport().getPosition());
         if (px >= headerW)
@@ -3780,7 +3807,7 @@ struct PianoRoll : Component
         auto r = rollArea();
         g.setColour (sw::colour::card); g.fillRect (getLocalBounds().withTrimmedTop (toolH));
         const_cast<PianoRoll*> (this)->pruneSel();
-        if (! clip) { sw::paintCaption (g, "DOBLE CLIC EN UN HUECO DE UNA PISTA PARA CREAR UN CLIP MIDI", r, Justification::centred); return; }
+        if (! clip) { paintEmptyHint (g, getLocalBounds().withTrimmedTop (toolH + 8).reduced (2, 4), "SIN CLIP", "DOBLE CLIC EN UN HUECO DE UNA PISTA PARA CREAR UN CLIP MIDI"); return; }
         if (steps) { paintSteps (g); return; }
         // rows
         for (int n = topNote; yFor (n) < r.getBottom(); --n)
@@ -4973,7 +5000,9 @@ struct DeviceChain : Component, DragAndDropTarget
         g.setColour (sw::colour::text); g.setFont (sw::display (18.0f));
         g.drawText ("Dispositivos", 4, 0, getWidth(), 24, Justification::centredLeft);
         if (t) sw::paintCaption (g, t->getName().toUpperCase(), Rectangle<int> (0, 0, getWidth() - 4, 24), Justification::centredRight);
-        else sw::paintCaption (g, "ELIGE UNA PISTA", getLocalBounds().withTrimmedTop (24), Justification::centred);
+        if (numItems() == 0)
+            paintEmptyHint (g, getLocalBounds().withTrimmedTop (70).reduced (2, 4), t ? String ("SIN PLUGINS") : String ("ELIGE UNA PISTA"),
+                            t ? String::fromUTF8 ("ARRASTRA UN PLUGIN DE LA LIBRERÍA O PULSA + AÑADIR") : String::fromUTF8 ("SUS PLUGINS APARECEN AQUÍ"));
     }
     void resized() override
     {
