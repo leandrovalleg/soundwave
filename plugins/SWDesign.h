@@ -195,7 +195,7 @@ struct LookAndFeel : juce::LookAndFeel_V4
         setColour(juce::Slider::textBoxTextColourId, text);
         setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour(juce::ScrollBar::thumbColourId, text2);
-        setColour(juce::TooltipWindow::backgroundColourId, text);
+        setColour(juce::TooltipWindow::backgroundColourId, text.withAlpha(0.995f));   // not opaque: round corners
         setColour(juce::TooltipWindow::textColourId, card);
         setColour(juce::TabbedComponent::backgroundColourId, juce::Colours::transparentBlack);
         setColour(juce::TabbedComponent::outlineColourId, juce::Colours::transparentBlack);

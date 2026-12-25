@@ -2132,13 +2132,15 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             for (int i = 0; i < trs0.size(); ++i)   // every clip of the song, tiny
                 for (auto c : trs0[i]->getClips())
                 {
-                    g.setColour (dynamic_cast<te::MidiClip*> (c) ? sw::colour::accent : sw::colour::text2);
+                    g.setColour (Session::shownColour (*trs0[i], i).withAlpha (0.8f));   // each clip in its track's colour
                     g.fillRect (Rectangle<float>::leftTopRightBottom (ovX (c->getPosition().getStart().inSeconds()), ov.getY() + 2 + i * lh,
                                                                      ovX (c->getPosition().getEnd().inSeconds()) + 1, ov.getY() + 2 + (i + 1) * lh - (lh > 2 ? 1 : 0)));
                 }
             auto view = Rectangle<float>::leftTopRightBottom (ovX (timeAt ((float) headerW).inSeconds()), ov.getY(),
                                                               jmin (ov.getRight(), ovX (timeAt ((float) rulerRight()).inSeconds())), ov.getBottom());
-            g.setColour (sw::colour::text); g.drawRoundedRectangle (view.reduced (0.5f), 6.0f, 1.5f);
+            // the part on screen: a soft lighter window with a hairline, not a heavy black frame
+            g.setColour (sw::colour::card.withAlpha (0.55f)); g.fillRoundedRectangle (view, 6.0f);
+            g.setColour (sw::colour::text2.withAlpha (0.6f)); g.drawRoundedRectangle (view.reduced (0.5f), 6.0f, 1.0f);
             g.setColour (sw::colour::accent); g.fillRect (ovX (edit().getTransport().getPosition().inSeconds()), ov.getY(), 1.5f, ov.getHeight());
             // loop brace
             auto& tc = edit().getTransport();
@@ -3300,7 +3302,9 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 stop.onClick = [this] { launch::stopTrack (*track); };
                 if (! ret)
                 {
-                    addAndMakeVisible (stop); addAndMakeVisible (arm);
+                    addAndMakeVisible (arm);   // (stopping a track's clips lives in ESCENAS now: the strips are only in MEZCLA)
+                    arm.setButtonText (String::fromUTF8 ("● GRABAR")); arm.getProperties().set ("swAccent", true);
+                    arm.setTooltip ("Armar la pista para grabar");
                     arm.setClickingTogglesState (true);
                     arm.setToggleState (s.isArmed (*t), dontSendNotification);
                     arm.setColour (TextButton::buttonOnColourId, sw::colour::accent);
@@ -3341,7 +3345,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
                 if (! isReturn)
                 {
                     auto top = r.removeFromTop (22); r.removeFromTop (6);
-                    arm.setBounds (top.removeFromRight (34)); top.removeFromRight (4); stop.setBounds (top);
+                    arm.setBounds (top);
                 }
                 if (! sends.isEmpty())
                 {
@@ -3635,7 +3639,7 @@ struct PianoRoll : Component
         listen.setClickingTogglesState (true); listen.setToggleState (true, dontSendNotification);
         listen.setTooltip (String::fromUTF8 ("Escuchar las notas al pulsarlas"));
         addAndMakeVisible (listen);
-        lane.addItemList ({ "Velocidad", "Pitch bend", String::fromUTF8 ("Modulación (CC1)"), String::fromUTF8 ("Expresión (CC11)"), "Volumen (CC7)", "Sustain (CC64)" }, 1);
+        lane.addItemList ({ "VELOCIDAD", "PITCH BEND", String::fromUTF8 ("MODULACIÓN (CC1)"), String::fromUTF8 ("EXPRESIÓN (CC11)"), "VOLUMEN (CC7)", "SUSTAIN (CC64)" }, 1);
         lane.setSelectedId (1, dontSendNotification);
         lane.setTooltip (String::fromUTF8 ("Carril de abajo: dibuja la velocidad de las notas o un controlador. Clic derecho borra un punto."));
         lane.onChange = [this] { repaint(); };
@@ -4113,9 +4117,11 @@ struct PianoRoll : Component
     }
     void setSteps (bool on)
     {
+        const bool changed = steps != on;
         steps = on; stepsBtn.setToggleState (on, dontSendNotification); pianoBtn.setToggleState (! on, dontSendNotification);
         for (auto* c : std::initializer_list<Component*> { &octUp, &octDown, &lane, &chord, &arp }) c->setVisible (! on);
         resized(); repaint();
+        if (changed && isShowing()) ::fadeIn (*this, 160);   // the grid cross-fades into the other editor
     }
     OwnedArray<Label> labels;
     int topNote = 84;
@@ -4145,15 +4151,15 @@ struct AudioClipEditor : Component, ChangeListener
             addAndMakeVisible (k);
             caption (*this, labels, name)->setJustificationType (Justification::centred);
         };
-        knob (transpose, -24, 24, 1, " st", "TRANSPOSE");
-        knob (detune, -50, 50, 1, " ct", "DETUNE");
-        knob (gain, -36, 12, 0.1, " dB", "GAIN");
+        knob (transpose, -24, 24, 1, " st", "TONO");
+        knob (detune, -50, 50, 1, " ct", "AFINAR");
+        knob (gain, -36, 12, 0.1, " dB", "VOLUMEN");
         knob (fadeIn, 0, 4, 0.01, " s", "FADE IN");
         knob (fadeOut, 0, 4, 0.01, " s", "FADE OUT");
         for (auto* b : { &warp, &reverse, &loop }) { b->setClickingTogglesState (true); addAndMakeVisible (b); b->onClick = [this] { apply(); }; }
-        stretch.addItemList ({ "STRETCH: NORMAL", "STRETCH: BETTER" }, 1); stretch.setSelectedId (2, dontSendNotification);
+        stretch.addItemList ({ "ESTIRAR: NORMAL", "ESTIRAR: MEJOR" }, 1); stretch.setSelectedId (2, dontSendNotification);
         stretch.onChange = [this] { apply(); };
-        chopGrid.addItemList ({ "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/8 T", "1/16 T" }, 1); chopGrid.setSelectedId (4, dontSendNotification);
+        chopGrid.addItemList ({ String::fromUTF8 ("1 COMPÁS"), "1/2", "1/4", "1/8", "1/16", "1/8 T", "1/16 T" }, 1); chopGrid.setSelectedId (4, dontSendNotification);
         chop.onClick = [this] { chopClip(); };
         quant.setTooltip (String::fromUTF8 ("Corta el audio en cada golpe y lo cuadra con la rejilla de al lado: moviendo los golpes o estirando cada trozo (warp). Ctrl+Z lo deshace"));
         quant.onClick = [this]
@@ -4174,12 +4180,12 @@ struct AudioClipEditor : Component, ChangeListener
             if (n == 0) AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "A KIT", String::fromUTF8 ("No he encontrado golpes claros en este clip."));
         };
         addAndMakeVisible (toKit);
-        speed.addItemList ({ "SPEED 0.25x", "SPEED 0.5x", "SPEED 0.75x", "SPEED 1x", "SPEED 1.5x", "SPEED 2x" }, 1);
+        speed.addItemList ({ "VELOCIDAD 0.25x", "VELOCIDAD 0.5x", "VELOCIDAD 0.75x", "VELOCIDAD 1x", "VELOCIDAD 1.5x", "VELOCIDAD 2x" }, 1);
         speed.setSelectedId (4, dontSendNotification);
         speed.onChange = [this] { applySpeed(); };
         addAndMakeVisible (speed);
         for (auto* c : { (Component*) &stretch, (Component*) &chopGrid, (Component*) &chop }) addAndMakeVisible (c);
-        caption (*this, labels, "VOCAL CHOP");
+        caption (*this, labels, "TROCEAR");
     }
 
     void changeListenerCallback (ChangeBroadcaster*) override { repaint(); }
@@ -4300,10 +4306,13 @@ struct AudioClipEditor : Component, ChangeListener
         const int kw = knobs.getWidth() / 5;
         for (int i = 0; i < 5; ++i)
         {
+            // label, knob and value stacked tight and centred (no big gaps between them)
             auto c = knobs.removeFromLeft (kw);
-            labels[i]->setBounds (c.removeFromTop (16));
-            values[i]->setBounds (c.removeFromBottom (20));
-            ks[i]->setBounds (c.reduced (4, 0).withSizeKeepingCentre (jmin (c.getWidth() - 8, c.getHeight()), jmin (c.getWidth() - 8, c.getHeight())));   // square: the arc never clips
+            const int ksz = jmax (24, jmin (c.getWidth() - 8, c.getHeight() - 40, 64));
+            auto block = c.withSizeKeepingCentre (c.getWidth(), 16 + ksz + 20);
+            labels[i]->setBounds (block.removeFromTop (16));
+            values[i]->setBounds (block.removeFromBottom (20));
+            ks[i]->setBounds (block.withSizeKeepingCentre (ksz, ksz));   // square: the arc never clips
         }
         r.removeFromLeft (12);
         // each row of buttons shrinks together to fit the width that is left
@@ -4328,7 +4337,7 @@ struct AudioClipEditor : Component, ChangeListener
     AudioThumbnailCache cache { 8 };
     AudioThumbnail thumb;
     Slider transpose, detune, gain, fadeIn, fadeOut;
-    Pill warp { "WARP" }, reverse { "REVERSE" }, loop { "LOOP" }, chop { "CHOP" }, quant { "CUANTIZAR" }, toKit { "A KIT" };
+    Pill warp { "WARP" }, reverse { String::fromUTF8 ("AL REVÉS") }, loop { "LOOP" }, chop { "CORTAR" }, quant { "CUANTIZAR" }, toKit { "A KIT" };
     ComboBox stretch, chopGrid, speed;
     OwnedArray<Label> labels, values;
     bool loading = false;
@@ -5776,6 +5785,12 @@ struct TopBar : Component, Timer
 //==============================================================================
 struct AppLook : sw::LookAndFeel
 {
+    // menus and drop-down lists fade in (quick: they must still feel instant)
+    void preparePopupMenuWindow (Component& w) override
+    {
+        w.setAlpha (0.0f);
+        Desktop::getInstance().getAnimator().animateComponent (&w, w.getBounds(), 1.0f, 110, false, 1.0, 0.0);
+    }
     // pop-overs (track colour...): a flat rounded card with a thin outline, no shadow or arrow
     void drawCallOutBoxBackground (CallOutBox&, Graphics& g, const Path& path, Image&) override
     {
