@@ -268,7 +268,11 @@ struct Session
         }
         else
         edit = f.existsAsFile() ? te::loadEditFromFile (engine, f) : te::createEmptyEdit (engine, f);
-        if (! f.existsAsFile()) edit->ensureNumberOfAudioTracks (4);
+        if (! f.existsAsFile())   // a new song: four empty tracks, named in Spanish (the engine calls them "Track n")
+        {
+            edit->ensureNumberOfAudioTracks (4);
+            int n = 0; for (auto t : te::getAudioTracks (*edit)) t->setName ("PISTA " + String (++n));
+        }
         // the engine writes sample paths relative to the song FILE ("../x.wav" from a.swd = beside it) but reads them
         // relative to its folder, so reopened songs lost their audio. Read them the way they were written.
         edit->filePathResolver = [e = edit.get()] (const String& path) -> File
@@ -3145,7 +3149,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     te::TimeDuration dragOffset; int dragRow = -1; bool edited = false;
     int dragTrack = -1, dropLine = -1;
     Waveforms waves;
-    Pill zOut { String::fromUTF8 ("− ZOOM") }, zIn { "+ ZOOM" }, hOut { String::fromUTF8 ("− ALTO") }, hIn { "+ ALTO" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARM") }, follow { "SEGUIR" };
+    Pill zOut { String::fromUTF8 ("− ZOOM") }, zIn { "+ ZOOM" }, hOut { String::fromUTF8 ("− ALTO") }, hIn { "+ ALTO" }, ioToggle { "I/O" }, autoToggle { "AUTO" }, autoArm { String::fromUTF8 ("● ARMAR") }, follow { "SEGUIR" };
 
     // ---- automation: one curve per track over its lane (Volume by default, any plugin knob on request)
     bool autoMode = false;
@@ -3580,8 +3584,8 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
 
 //==============================================================================
 // Project key and scale (bit n = semitone n above the root)
-static const StringArray keyNames { "KEY", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-static const StringArray scaleNames { "MAJOR", "MINOR", "DORIAN", "HARM. MINOR", "PENT. MAJOR", "PENT. MINOR", "BLUES" };
+static const StringArray keyNames { "TONO", "DO", "DO#", "RE", "RE#", "MI", "FA", "FA#", "SOL", "SOL#", "LA", "LA#", "SI" };
+static const StringArray scaleNames { "MAYOR", "MENOR", String::fromUTF8 ("DÓRICA"), "MENOR ARM.", "PENT. MAYOR", "PENT. MENOR", "BLUES" };
 static int scaleMask (int i) { static const int m[] { 0b101010110101, 0b010110101101, 0b011010101101, 0b100110101101, 0b001010010101, 0b010010101001, 0b010011101001 }; return m[jlimit (0, 6, i)]; }
 
 // chords: stacked thirds from the song's scale (KEY / scale on the top bar); with no key, major chords
@@ -5580,7 +5584,7 @@ struct TopBar : Component, Timer
             if (n >= 1 && n <= 64 && (d == 2 || d == 4 || d == 8 || d == 16))
                 session.edit->tempoSequence.getTimeSigs()[0]->setStringTimeSig (String (n) + "/" + String (d));
         };
-        quant.addItemList ({ "NO", String::fromUTF8 ("1 COMPÁS"), "1/2", "1/4", "1/8", "1/16" }, 1); quant.setTooltip (String::fromUTF8 ("Cuantización al lanzar clips"));
+        quant.addItemList ({ "LANZAR: AL MOMENTO", String::fromUTF8 ("LANZAR: 1 COMPÁS"), "LANZAR: 1/2", "LANZAR: 1/4", "LANZAR: 1/8", "LANZAR: 1/16" }, 1); quant.setTooltip (String::fromUTF8 ("Cuantización al lanzar clips"));
         quant.onChange = [this]
         {
             static const te::LaunchQType q[] { te::LaunchQType::none, te::LaunchQType::bar, te::LaunchQType::half,
@@ -5786,7 +5790,7 @@ struct TopBar : Component, Timer
     DotButton browser { String::fromUTF8 ("LIBRERÍA"), DotButton::browser, "Navegador (Ctrl+Alt+B)" }, panel { "PANEL", DotButton::panel, "Panel inferior (Ctrl+Alt+L)" },
               timeline { "TIMELINE", DotButton::timeline, "Vista TIMELINE (Tab)" }, grid { "ESCENAS", DotButton::grid, "Vista ESCENAS: bucles para lanzar, como la Session de Ableton (Tab)" },
               mixer { "MEZCLA", DotButton::mixer, "Vista MEZCLA (Ctrl+Alt+M)" },
-              metro { "CLICK", DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
+              metro { String::fromUTF8 ("CLIC"), DotButton::metro, String::fromUTF8 ("Metr\xc3\xb3nomo (flecha o clic derecho: sonido, volumen, acento, cuenta previa)") },
               play { "PLAY", DotButton::play, "Play / pausa (Espacio)" },
               stop { "STOP", DotButton::stop, "Stop (dos veces: volver al inicio)" },
               rec { "REC", DotButton::rec, "Grabar (R): si no hay ninguna pista armada, arma la seleccionada" },
@@ -6809,7 +6813,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
         for (auto* b : arrButtons()) if (b->getParentComponent() != this) addAndMakeVisible (b);
         top.addTrack.setBounds (head.removeFromRight (90)); head.removeFromRight (8);
         top.quant.setVisible (gridView.isVisible() && ! grid.mixerOnly);
-        if (top.quant.isVisible()) { top.quant.setBounds (head.removeFromRight (110)); head.removeFromRight (8); }
+        if (top.quant.isVisible()) { top.quant.setBounds (head.removeFromRight (180)); head.removeFromRight (8); }
         head.removeFromLeft (110);
         for (auto* b : { &top.timeline, &top.grid, &top.mixer }) { b->setBounds (head.removeFromLeft (96)); head.removeFromLeft (6); }
         r = r.reduced (6, 0).withTrimmedBottom (6);
