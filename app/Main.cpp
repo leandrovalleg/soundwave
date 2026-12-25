@@ -1417,7 +1417,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         known.addChangeListener (this);
         for (auto* b : { &add, &remove, &previewToggle }) addAndMakeVisible (b);
         addAndMakeVisible (folders);
-        folders.onChange = [this] { showFolder (folders.getText()); };
+        folders.onChange = [this] { auto p = savedFolders()[folders.getSelectedItemIndex()]; folders.setTooltip (p); showFolder (p); };
         add.onClick = [this] { addFolder(); };
         remove.onClick = [this] { removeFolder(); };
         previewToggle.setClickingTogglesState (true);
@@ -1587,7 +1587,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
     {
         auto s = savedFolders();
         folders.clear (dontSendNotification);
-        folders.addItemList (s, 1);
+        for (int i = 0; i < s.size(); ++i) folders.addItem (File (s[i]).getFileName().toUpperCase(), i + 1);   // just the folder's name (the path is in the tooltip)
         if (s.size()) folders.setSelectedItemIndex (0);
         else showFolder ({});
     }
@@ -1606,7 +1606,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
 
     void removeFolder()
     {
-        auto s = savedFolders(); s.removeString (folders.getText()); saveFolders (s); reloadFolders();
+        auto s = savedFolders(); s.remove (folders.getSelectedItemIndex()); saveFolders (s); reloadFolders();
     }
 
     void showFolder (const String& path)
@@ -2371,23 +2371,32 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             g.setColour (ink); g.setFont (sw::display (16.0f));
             g.drawText ((rb >= 0 ? String ("RET") : String (i + 1).paddedLeft ('0', 2)) + "  " + t->getName().toUpperCase(),
                         titleRow, Justification::centredLeft, true);
-            auto drawToggle = [&] (Rectangle<int> r, const String& s, bool on, bool red)
+            // M · S · ● : small keys with a hairline, clear ink; on = filled (S and ● red), eased in and out
+            auto* t0 = t;
+            auto drawToggle = [&] (Rectangle<int> r, const String& s, bool on, bool red, const char* key)
             {
-                g.setColour (on ? (red ? sw::colour::accent : ink) : sel ? sw::colour::card.withAlpha (0.14f) : sw::colour::card);
-                g.fillRoundedRectangle (r.toFloat(), 6.0f);
-                g.setColour (on ? (sel && ! red ? sw::colour::text : sw::colour::card) : ink2); g.setFont (sw::mono (10.0f));
-                g.drawText (s, r, Justification::centred);
+                const float t = sw::anim (*this, key + t0->itemID.toString(), on);
+                const Colour lit = red ? sw::colour::accent : ink;
+                auto rf = r.toFloat().reduced (0.5f);
+                g.setColour (sw::colour::card.interpolatedWith (lit, t)); g.fillRoundedRectangle (rf, 6.0f);
+                g.setColour (sw::colour::line.withMultipliedAlpha (1.0f - t)); g.drawRoundedRectangle (rf, 6.0f, 1.0f);
+                g.setColour (ink.interpolatedWith (sw::colour::card, t));
+                if (s.isEmpty())   // arm: a dot, red until it's armed (then white on red)
+                { g.setColour (sw::colour::accent.interpolatedWith (sw::colour::card, t)); g.fillEllipse (rf.withSizeKeepingCentre (7.0f, 7.0f)); }
+                else { g.setFont (sw::label (10.0f)); g.drawText (s, r, Justification::centred); }
             };
-            drawToggle (muteBox (i), "M", t->isMuted (false), false);
-            drawToggle (soloBox (i), "S", t->isSolo (false), true);
+            drawToggle (muteBox (i), "M", t->isMuted (false), false, "m");
+            drawToggle (soloBox (i), "S", t->isSolo (false), true, "s");
             if (rb < 0)
             {
-                drawToggle (armBox (i), "o", session.isArmed (*t), true);
-                auto vb = inBox (i).toFloat().withSizeKeepingCentre ((float) inBox (i).getWidth(), 4.0f);   // volume: drag it
+                drawToggle (armBox (i), {}, session.isArmed (*t), true, "a");
+                auto vb = inBox (i).toFloat().withSizeKeepingCentre ((float) inBox (i).getWidth(), 3.0f);   // volume: drag it
                 const float v = volNorm (*t);
-                g.setColour (sw::colour::line); g.fillRoundedRectangle (vb, 2.0f);
-                g.setColour (ink2); g.fillRoundedRectangle (vb.withWidth (vb.getWidth() * v), 2.0f);
-                g.setColour (ink); g.fillEllipse (vb.getX() + vb.getWidth() * v - 6.0f, vb.getCentreY() - 6.0f, 12.0f, 12.0f);
+                g.setColour (sw::colour::line); g.fillRoundedRectangle (vb, 1.5f);
+                g.setColour (ink2); g.fillRoundedRectangle (vb.withWidth (vb.getWidth() * v), 1.5f);
+                auto knob = Rectangle<float> (10.0f, 10.0f).withCentre ({ vb.getX() + vb.getWidth() * v, vb.getCentreY() });
+                g.setColour (sw::colour::card); g.fillEllipse (knob);
+                g.setColour (ink); g.drawEllipse (knob.reduced (0.75f), 1.5f);
             }
         }
 
@@ -3777,11 +3786,19 @@ struct PianoRoll : Component
             const int keyRoot = session.edit->state.getProperty ("swKey", -1);
             const bool outOfKey = keyRoot >= 0 && ! (scaleMask (session.edit->state.getProperty ("swScale", 0)) & (1 << (((n - keyRoot) % 12 + 12) % 12)));
             if (keyRoot >= 0 ? outOfKey : black) { g.setColour (sw::colour::subtle); g.fillRect (row); }
-            g.setColour (black ? sw::colour::text : sw::colour::card);
-            g.fillRect (Rectangle<float> (0, yFor (n), keysW - 4.0f, (float) rowH - 1));
+            // a small keyboard: white keys full width with a hairline between them, black keys shorter and soft grey
+            auto key = Rectangle<float> (0, yFor (n), keysW - 4.0f, (float) rowH);
+            if (black) { g.setColour (sw::colour::text2); g.fillRoundedRectangle (key.withWidth ((keysW - 4.0f) * 0.62f).reduced (0, 0.5f), 2.0f); }
+            else
+            {
+                g.setColour (sw::colour::subtle); g.fillRect (key);
+                const int pc = n % 12;
+                if (pc == 4 || pc == 11) { g.setColour (sw::colour::line); g.drawHorizontalLine ((int) key.getY(), key.getX(), key.getRight()); }   // E|F and B|C
+            }
             if (n % 12 == 0)
             {
                 g.setColour (sw::colour::line); g.drawHorizontalLine ((int) row.getBottom(), (float) r.getX(), (float) r.getRight());
+                g.drawHorizontalLine ((int) row.getBottom(), 0.0f, keysW - 4.0f);
                 g.setColour (sw::colour::text2); g.setFont (sw::mono (9.0f));
                 g.drawText ("C" + String (n / 12 - 1), 2, (int) row.getY(), keysW - 8, rowH, Justification::centredRight);
             }
@@ -4813,12 +4830,15 @@ struct DeviceChain : Component, DragAndDropTarget
             if (const int fitRows = jmax (1, r.getHeight() / 52); (knobs.size() + cols - 1) / cols > fitRows)   // short card: more columns, fewer rows
                 cols = jmin (jmax (1, knobs.size()), (knobs.size() + fitRows - 1) / fitRows);
             const int rows = jmax (1, (knobs.size() + cols - 1) / cols);
-            const int cw = r.getWidth() / jmax (1, cols), ch = jmin (64, r.getHeight() / jmax (2, rows));
+            // each knob: dial + its name right under it, and air between the rows; the grid sits in the middle of the card
+            const int cw = r.getWidth() / jmax (1, cols), ch = jmin (78, r.getHeight() / jmax (1, rows));
+            const int top = r.getY() + jmax (0, (r.getHeight() - ch * rows) / 2);
             for (int i = 0; i < knobs.size(); ++i)
             {
-                auto cell = Rectangle<int> (r.getX() + (i % cols) * cw, r.getY() + (i / cols) * ch, cw, ch);
-                names[i]->setBounds (cell.removeFromBottom (12));
-                knobs[i]->setBounds (cell.reduced (4, 0));
+                auto cell = Rectangle<int> (r.getX() + (i % cols) * cw, top + (i / cols) * ch, cw, ch).withTrimmedBottom (8);
+                names[i]->setBounds (cell.removeFromBottom (14));
+                const int k = jmin (cell.getWidth() - 8, cell.getHeight());
+                knobs[i]->setBounds (cell.withSizeKeepingCentre (k, k));
             }
         }
         Session& session; te::AudioTrack::Ptr track; te::Plugin::Ptr plugin;
