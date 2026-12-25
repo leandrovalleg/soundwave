@@ -21,7 +21,7 @@ namespace colour
     inline bool dark = false;
     // Themes: same layout, different paint. 0 light · 1 dark grey · 2 Unidad 01 (purple + lime)
     // · 3 Unidad 02 (red + orange) · 4 Unidad 00 (white-blue + blue). The app repaints after calling this.
-    inline const juce::StringArray themeNames { "Claro", "Oscuro", "EVA 01 (morado / verde)", "EVA 02 (rojo / naranja)", "EVA 00 (blanco / azul)" };
+    inline const juce::StringArray themeNames { "Claro", "Oscuro", "EVA 01 (morado / verde)", "EVA 02 (rojo / naranja)", "EVA 00 (blanco / azul)", "Claude (crema / terracota)" };
     inline int theme = 0;
     // SoundWave's red, in a few shades (the light and dark themes use the one you pick; EVA themes keep their own)
     inline const juce::StringArray redNames { juce::String::fromUTF8("Carmín"), "Cereza", "Coral", juce::String::fromUTF8("Bermellón"), "Granate", juce::String::fromUTF8("Rubí") };
@@ -35,8 +35,9 @@ namespace colour
             { 0xff2b2c30, 0xff3b3c41, 0xff36373c, 0xff4a4b51, 0xff404147, 0xfff0f0f2, 0xffa3a3ab, 0xffe8343b, true },
             { 0xff261a36, 0xff3a2a52, 0xff33244a, 0xff523d77, 0xff40305e, 0xffeaffdc, 0xffa3d98a, 0xff8ef542, true },
             { 0xff2a1414, 0xff4a2020, 0xff3b1b1b, 0xff612a2a, 0xff4b2222, 0xfffff0e3, 0xfff0a46e, 0xffff8a1f, true },
-            { 0xffe7ecf4, 0xffc5d0e2, 0xffffffff, 0xffcbd5e6, 0xffeef2f9, 0xff17284a, 0xff6b7fa5, 0xff2a63d9, false } };
-        theme = juce::jlimit(0, 4, t);
+            { 0xffe7ecf4, 0xffc5d0e2, 0xffffffff, 0xffcbd5e6, 0xffeef2f9, 0xff17284a, 0xff6b7fa5, 0xff2a63d9, false },
+            { 0xffe8e3d8, 0xffd3ccbe, 0xfff3efe7, 0xffd8d0c2, 0xffece6db, 0xff1f1d1a, 0xff8b8476, 0xffd97757, false } };   // Claude: warm cream paper, ink, terracotta
+        theme = juce::jlimit(0, 5, t);
         const auto& c = p[theme];
         bg = juce::Colour(c.bg); dot = juce::Colour(c.dot); card = juce::Colour(c.card); line = juce::Colour(c.line);
         subtle = juce::Colour(c.subtle); text = juce::Colour(c.text); text2 = juce::Colour(c.text2); accent = juce::Colour(c.accent); dark = c.dark;

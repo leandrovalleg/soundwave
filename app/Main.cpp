@@ -1436,7 +1436,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         tiles.onFavChanged = [this] { refreshPlugins(); };
         for (auto* c : { (Component*) &search, (Component*) &typeFilter, (Component*) &tilesView }) addChildComponent (c);
         known.addChangeListener (this);
-        for (auto* b : { &add, &remove, &previewToggle }) addAndMakeVisible (b);
+        for (auto* b : std::initializer_list<Component*> { &add, &remove, &previewToggle }) addAndMakeVisible (b);
         addAndMakeVisible (folders);
         folders.onChange = [this] { auto p = savedFolders()[folders.getSelectedItemIndex()]; folders.setTooltip (p); showFolder (p); };
         add.onClick = [this] { addFolder(); };
@@ -1696,7 +1696,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
         add.setBounds (row.removeFromRight (28)); row.removeFromRight (6);
         folders.setBounds (row);
         r.removeFromTop (8);
-        previewToggle.setBounds (r.removeFromBottom (26).removeFromLeft (110));
+        previewToggle.setBounds (r.removeFromBottom (24).withTrimmedLeft (2));
         r.removeFromBottom (8);
         previewBox = r.removeFromBottom (86); r.removeFromBottom (10);
         tree.setBounds (r); samplesView.setBounds (r);
@@ -1711,7 +1711,8 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
     Pill tabSamples { "SAMPLES" }, tabInst { "PLUGINS" }, tabFx { "SOUNDWAVE" };
     Pill& tabNative = tabFx;
     ComboBox folders;
-    Pill add { "+" }, remove { "-" }, previewToggle { "ESCUCHAR" };
+    Pill add { "+" }, remove { "-" };
+    ToggleButton previewToggle { "ESCUCHAR AL ELEGIR" };   // a quiet switch (was a big black key)
     TimeSliceThread thread { "SW file scan" };
     WildcardFileFilter filter { "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg", "*", "Audio" };
     DirectoryContentsList list { &filter, thread };
@@ -2037,22 +2038,23 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     Timeline (Session& s) : session (s)
     {
         startTimerHz (30);
-        for (auto* b : { &zOut, &zIn, &hOut, &hIn, &ioToggle, &autoToggle, &follow }) addAndMakeVisible (b);
+        for (auto* b : { &ioToggle, &autoToggle, &follow }) addAndMakeVisible (b);
+        for (auto* b : { &zOut, &zIn, &hOut, &hIn }) addChildComponent (b);   // minimal: zoom with Ctrl+wheel / Z, height with Alt+wheel
         follow.setClickingTogglesState (true);
         follow.setToggleState (settings().getBoolValue ("follow", true), dontSendNotification);
         follow.setTooltip (String::fromUTF8 ("Seguir la reproducción (F): la vista avanza sola mientras suena"));
         follow.onClick = [this] { settings().setValue ("follow", follow.getToggleState()); };
         autoToggle.setClickingTogglesState (true);
         autoToggle.setTooltip (String::fromUTF8 ("Automatización (A): dibuja cómo cambia un parámetro en el tiempo"));
-        autoToggle.onClick = [this] { autoMode = autoToggle.getToggleState(); repaint(); };
-        addAndMakeVisible (autoArm);
+        autoToggle.onClick = [this] { autoMode = autoToggle.getToggleState(); autoArm.setVisible (autoMode); resized(); repaint(); };
+        addChildComponent (autoArm);   // only while editing automation
         autoArm.setClickingTogglesState (true);
         autoArm.setColour (TextButton::buttonOnColourId, sw::colour::accent);
         autoArm.setTooltip (String::fromUTF8 ("Grabar automatización: con play o REC, lo que muevas en los knobs se graba en la curva"));
         autoArm.onClick = [this] { edit().getAutomationRecordManager().setWritingAutomation (autoArm.getToggleState()); };
-        ioToggle.setClickingTogglesState (true); ioToggle.setToggleState (true, dontSendNotification);
+        ioToggle.setClickingTogglesState (true); ioToggle.setToggleState (settings().getBoolValue ("showIO", false), dontSendNotification);   // hidden by default, like Ableton
         ioToggle.setTooltip ("Mostrar u ocultar entradas/salidas de cada pista");
-        ioToggle.onClick = [this] { rebuildIO(); };
+        ioToggle.onClick = [this] { settings().setValue ("showIO", ioToggle.getToggleState()); rebuildIO(); };
         zIn.onClick = [this] { zoomStep (1.4); };
         zOut.onClick = [this] { zoomStep (1 / 1.4); };
         hIn.onClick  = [this] { glideRowH = jmin (220, (glideRowH > 0 ? glideRowH : rowH) + 20); startGlide(); };
@@ -2081,7 +2083,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         ioToggle.setBounds (getWidth() - 52, ovH + loopH, 46, rulerH - ovH - loopH - 3);
         autoToggle.setBounds (getWidth() - 106, ovH + loopH, 50, rulerH - ovH - loopH - 3);
         autoArm.setBounds (getWidth() - 160, ovH + loopH, 50, rulerH - ovH - loopH - 3);
-        follow.setBounds (getWidth() - 220, ovH + loopH, 56, rulerH - ovH - loopH - 3);
+        follow.setBounds (getWidth() - (autoArm.isVisible() ? 220 : 166), ovH + loopH, 56, rulerH - ovH - loopH - 3);   // closes the gap when ARMAR is hidden
         // zoom keys in the free corner above SEGUIR / AUTO (not floating over the lanes)
         auto r = Rectangle<int> (getWidth() - 220, 4, 214, ovH + loopH - 6);
         for (auto* b : { &zOut, &zIn, &hOut, &hIn }) { b->setBounds (r.removeFromLeft (50)); r.removeFromLeft (4); }
@@ -2374,8 +2376,9 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             // selection and hover ease in and out
             const float selT = sw::anim (*this, "sel" + t->itemID.toString(), isSel);
             const float hovT = sw::anim (*this, "hov" + t->itemID.toString(), i == hoverRow);
-            g.setColour (sw::colour::subtle.interpolatedWith (sw::colour::line, jmax (selT, hovT * 0.35f))); g.fillRoundedRectangle (h, 5.0f);
-            if (selT > 0.01f) { g.setColour (sw::colour::text.withAlpha (selT)); g.drawRoundedRectangle (h.reduced (0.75f), 5.0f, 1.5f); }
+            // minimal: no card; a soft tint under the mouse, the selected one gets a tint and a thin bar in the track's colour
+            if (const float tint = jmax (selT * 0.9f, hovT * 0.45f); tint > 0.01f) { g.setColour (sw::colour::subtle.withAlpha (tint)); g.fillRoundedRectangle (h, 5.0f); }
+            if (selT > 0.01f) { g.setColour (Session::shownColour (*t, i).withAlpha (selT)); g.fillRoundedRectangle (h.getX(), h.getY() + 4, 3.0f, h.getHeight() - 8, 1.5f); }
             if (Session::returnBus (*t) < 0)   // colour badge with the track's kind: bars for audio, keys for MIDI
             {
                 auto bd = badge (i);
@@ -3201,7 +3204,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     bool autoMode = false;
     int autoRow = -1, autoPoint = -1, autoCurveSeg = -1; float autoCurveStart = 0; bool autoDraw = false;
     String autoReadout; Point<float> autoReadoutAt;
-    void setAutoMode (bool on) { autoMode = on; autoToggle.setToggleState (on, dontSendNotification); repaint(); }
+    void setAutoMode (bool on) { autoMode = on; autoToggle.setToggleState (on, dontSendNotification); autoArm.setVisible (on); resized(); repaint(); }
     te::AutomatableParameter* autoParam (te::AudioTrack& t)
     {
         const auto want = t.state.getProperty ("swAutoParam").toString();
@@ -5370,14 +5373,52 @@ struct ExportPanel : Component
 };
 
 //==============================================================================
-// AJUSTES: the sound card (system, output, input, rate, buffer, test, input meter), MIDI inputs and plugins.
-// Our own controls in Spanish, in the app's style (the stock JUCE selector looked like the engine's skeleton).
+// AJUSTES, organised like a pro DAW's preferences: pages on the left (APARIENCIA, AUDIO, MIDI, GRABAR, PLUGINS,
+// ARCHIVOS), the page on the right. Our own controls in Spanish, in the app's style.
 struct SettingsPanel : Component, ChangeListener, Timer
 {
+    // MainComponent fills these in, so the dialog can repaint the whole app
+    static inline std::function<void (int)> applyTheme, applyRed, applyTextSize;
+    static inline int lastPage = 1;
+
+    // a row of red swatches (the shade of SoundWave's red)
+    struct Swatches : Component, SettableTooltipClient
+    {
+        std::function<void (int)> onPick;
+        void paint (Graphics& g) override
+        {
+            for (int i = 0; i < sw::colour::redNames.size(); ++i)
+            {
+                auto r = cell (i).toFloat().reduced (3);
+                g.setColour (Colour (sw::colour::redValues[i])); g.fillEllipse (r);
+                if (i == sw::colour::red) { g.setColour (sw::colour::text); g.drawEllipse (r.expanded (2.5f), 1.5f); }
+            }
+        }
+        Rectangle<int> cell (int i) const { return { i * 34, 0, 30, 30 }; }
+        void mouseUp (const MouseEvent& e) override { const int i = e.x / 34; if (isPositiveAndBelow (i, sw::colour::redNames.size()) && onPick) { onPick (i); repaint(); } }
+        String getTooltip() override { const int i = getMouseXYRelative().x / 34; return isPositiveAndBelow (i, sw::colour::redNames.size()) ? sw::colour::redNames[i] : String(); }
+    };
+
     SettingsPanel (Session& s) : session (s), dm (s.engine.getDeviceManager().deviceManager)
     {
-        for (auto* c : { &type, &out, &in, &rate, &buffer }) { addAndMakeVisible (c); c->setTextWhenNothingSelected ("SIN DISPOSITIVO"); c->setTextWhenNoChoicesAvailable ("SIN DISPOSITIVO"); }
-        for (auto* b : { &test, &scan, &folder }) addAndMakeVisible (b);
+        const char* names[] { "APARIENCIA", "AUDIO", "MIDI", "GRABAR", "PLUGINS", "ARCHIVOS" };
+        for (int i = 0; i < 6; ++i)
+        {
+            auto* t = tabs.add (new Pill (names[i]));
+            t->setRadioGroupId (51); t->setClickingTogglesState (true);
+            t->onClick = [this, i] { show (i); };
+            addAndMakeVisible (t);
+        }
+        // APARIENCIA
+        for (int i = 0; i < sw::colour::themeNames.size(); ++i) theme.addItem (sw::colour::themeNames[i].toUpperCase(), i + 1);
+        theme.setSelectedItemIndex (sw::colour::theme, dontSendNotification);
+        theme.onChange = [this] { if (applyTheme) applyTheme (theme.getSelectedItemIndex()); repaint(); };
+        swatches.onPick = [this] (int i) { if (applyRed) applyRed (i); repaint(); };
+        textSize.addItemList ({ "NORMAL (100 %)", "GRANDE (115 %)", "MUY GRANDE (130 %)" }, 1);
+        textSize.setSelectedItemIndex (settings().getIntValue ("textSize", 1), dontSendNotification);
+        textSize.onChange = [this] { if (applyTextSize) applyTextSize (textSize.getSelectedItemIndex()); };
+        // AUDIO
+        for (auto* c : { &type, &out, &in, &rate, &buffer }) { c->setTextWhenNothingSelected ("SIN DISPOSITIVO"); c->setTextWhenNoChoicesAvailable ("SIN DISPOSITIVO"); }
         type.onChange = [this] { if (type.getText().isNotEmpty() && type.getText() != dm.getCurrentAudioDeviceType()) { dm.setCurrentAudioDeviceType (type.getText(), true); enableAllChannels(); } };
         out.onChange = [this] { apply ([this] (auto& st) { st.outputDeviceName = out.getText(); }); };
         in.onChange = [this] { apply ([this] (auto& st) { st.inputDeviceName = in.getSelectedId() == 1 ? String() : in.getText(); }); enableAllChannels(); };
@@ -5385,6 +5426,24 @@ struct SettingsPanel : Component, ChangeListener, Timer
         buffer.onChange = [this] { apply ([this] (auto& st) { st.bufferSize = buffer.getText().getIntValue(); }); };
         test.onClick = [this] { dm.playTestSound(); };
         test.setTooltip ("Suena un pitido por la salida elegida");
+        // GRABAR: count-in and the metronome
+        auto& e = *session.edit;
+        countIn.addItemList ({ "SIN CUENTA PREVIA", String::fromUTF8 ("1 COMPÁS"), String::fromUTF8 ("2 COMPASES") }, 1);
+        countIn.setSelectedItemIndex (e.getCountInMode() == te::Edit::CountIn::oneBar ? 1 : e.getCountInMode() == te::Edit::CountIn::twoBar ? 2 : 0, dontSendNotification);
+        countIn.onChange = [this] { const te::Edit::CountIn m[] { te::Edit::CountIn::none, te::Edit::CountIn::oneBar, te::Edit::CountIn::twoBar };
+                                    session.edit->setCountInMode (m[jlimit (0, 2, countIn.getSelectedItemIndex())]); };
+        clickSound.addItemList (Session::clickSounds, 1); clickSound.setSelectedItemIndex (settings().getIntValue ("clickSound", 0), dontSendNotification);
+        clickSound.onChange = [this] { session.setClickSound (clickSound.getSelectedItemIndex()); };
+        clickVol.addItemList ({ "25 %", "50 %", "75 %", "100 %" }, 1);
+        clickVol.setSelectedItemIndex (jlimit (0, 3, roundToInt (e.getClickTrackVolume() / 0.25f) - 1), dontSendNotification);
+        clickVol.onChange = [this] { session.edit->setClickTrackVolume ((clickVol.getSelectedItemIndex() + 1) * 0.25f); };
+        accent.setButtonText ("ACENTO EN EL PRIMER TIEMPO"); accent.setToggleState (e.clickTrackEmphasiseBars.get(), dontSendNotification);
+        accent.onClick = [this] { session.edit->clickTrackEmphasiseBars = accent.getToggleState(); };
+        onlyRec.setButtonText (String::fromUTF8 ("METRÓNOMO SOLO AL GRABAR")); onlyRec.setToggleState (e.clickTrackRecordingOnly.get(), dontSendNotification);
+        onlyRec.onClick = [this] { session.edit->clickTrackRecordingOnly = onlyRec.getToggleState(); };
+        punch.setButtonText ("GRABAR SOLO DENTRO DEL LOOP (PUNCH)"); punch.setToggleState (e.recordingPunchInOut.get(), dontSendNotification);
+        punch.onClick = [this] { session.edit->recordingPunchInOut = punch.getToggleState(); };
+        // PLUGINS
         scan.onClick = [this] { session.scanPluginsInBackground(); refresh(); };
         folder.onClick = [this]
         {
@@ -5398,15 +5457,44 @@ struct SettingsPanel : Component, ChangeListener, Timer
                 session.scanPluginsInBackground(); refresh();
             });
         };
+        // ARCHIVOS
+        openProjects.onClick = [] { Session::projectsFolder().createDirectory(); Session::projectsFolder().revealToUser(); };
+        openSettings.onClick = [] { settings().getFile().revealToUser(); };
+
+        for (auto* c : pageItems()) addChildComponent (c);
         dm.addChangeListener (this);
         meter = dm.getInputLevelGetter();
         refresh();
         startTimerHz (20);
-        setSize (480, 0); layoutHeight();
+        setSize (720, 500);
+        show (lastPage);
     }
     ~SettingsPanel() override { dm.removeChangeListener (this); }
 
-    // inputs record from every channel of the card (else a mic on input 2 would record silence)
+    // what each page shows
+    std::vector<Component*> pageItems (int p = -1)
+    {
+        std::vector<Component*> v;
+        auto add = [&] (int page, std::initializer_list<Component*> cs) { if (p < 0 || p == page) for (auto* c : cs) v.push_back (c); };
+        add (0, { &theme, &swatches, &textSize });
+        add (1, { &type, &out, &in, &rate, &buffer, &test });
+        add (2, {});
+        add (3, { &countIn, &clickSound, &clickVol, &accent, &onlyRec, &punch });
+        add (4, { &scan, &folder });
+        add (5, { &openProjects, &openSettings });
+        return v;
+    }
+    int page = 1;
+    void show (int p)
+    {
+        page = lastPage = p;
+        for (int i = 0; i < tabs.size(); ++i) tabs[i]->setToggleState (i == p, dontSendNotification);
+        for (auto* c : pageItems()) c->setVisible (false);
+        for (auto* c : pageItems (p)) c->setVisible (true);
+        for (auto* t : midi) t->setVisible (p == 2);
+        resized(); repaint();
+    }
+
     void enableAllChannels()
     {
         apply ([this] (auto& st)
@@ -5453,7 +5541,6 @@ struct SettingsPanel : Component, ChangeListener, Timer
                                  / jmax (1.0, dev->getCurrentSampleRate()), 1) + " MS"
                      : String::fromUTF8 ("NINGUNA TARJETA DE SONIDO ABIERTA");
         if (error.isNotEmpty()) status = error.toUpperCase();
-        // MIDI: one switch per keyboard/controller
         midi.clear();
         for (auto& d : session.engine.getDeviceManager().getMidiInDevices())
         {
@@ -5461,68 +5548,90 @@ struct SettingsPanel : Component, ChangeListener, Timer
             auto* t = midi.add (new ToggleButton (name));
             t->setToggleState (d->isEnabled(), dontSendNotification);
             t->onClick = [d, t] { d->setEnabled (t->getToggleState()); };
-            addAndMakeVisible (t);
+            addChildComponent (t); t->setVisible (page == 2);
         }
         auto& kl = session.engine.getPluginManager().knownPluginList;
         plugins = String (kl.getNumTypes()) + " PLUGINS" + (session.scanning ? String::fromUTF8 ("  ·  BUSCANDO…") : String());
         scan.setEnabled (! session.scanning);
-        layoutHeight(); resized(); repaint();
+        resized(); repaint();
     }
     void timerCallback() override
     {
         if (scanWas != session.scanning) { scanWas = session.scanning; refresh(); }
-        repaint (meterArea());
+        if (page == 1) repaint (meterArea());
     }
 
-    static constexpr int left = 32, labelW = 130, rowH = 34;
-    int midiTop() const { return 62 + 6 * rowH + 44; }
-    int pluginsTop() const { return midiTop() + 24 + jmax (1, midi.size()) * 30 + 26; }
-    void layoutHeight() { setSize (getWidth(), pluginsTop() + 26 + 28 + 40); }
-    Rectangle<int> meterArea() const { return { left + labelW + 8 + 120, 62 + 5 * rowH + 8, getWidth() - left * 2 - labelW - 128 - 8, 10 }; }
+    static constexpr int sideW = 168, rowH = 38;
+    Rectangle<int> content() const { return getLocalBounds().reduced (sw::space::m).withTrimmedLeft (sideW).reduced (22, 20).withTrimmedTop (36); }
+    Rectangle<int> row (int i) const { auto c = content(); return { c.getX() + 150, c.getY() + i * rowH, c.getWidth() - 150, 28 }; }
+    Rectangle<int> label (int i) const { auto c = content(); return { c.getX(), c.getY() + i * rowH, 146, 28 }; }
+    Rectangle<int> meterArea() const { auto r = row (5); return r.withTrimmedLeft (130).withSizeKeepingCentre (r.getWidth() - 130, 10); }
 
     void paint (Graphics& g) override
     {
         paintBackground (g, getLocalBounds());
-        sw::paintCard (g, getLocalBounds().reduced (sw::space::m).toFloat());
-        g.setColour (sw::colour::text); g.setFont (sw::display (22.0f));
-        g.drawText ("AJUSTES", left, 22, getWidth() - 64, 28, Justification::centredLeft);
-        const char* labels[] = { "SISTEMA", "SALIDA", "ENTRADA", "FRECUENCIA", "BUFFER", "PROBAR" };
-        for (int i = 0; i < 6; ++i) sw::paintCaption (g, labels[i], { left, 62 + i * rowH, labelW, 26 });
-        sw::paintCaption (g, status, { left, 62 + 6 * rowH, getWidth() - left * 2, 20 }, Justification::centredLeft,
-                          error.isNotEmpty() || dm.getCurrentAudioDevice() == nullptr ? sw::colour::accent : sw::colour::text2);
-        g.setColour (sw::colour::line); g.fillRect (left, midiTop() - 14, getWidth() - left * 2, 1);
-        sw::paintCaption (g, "MIDI", { left, midiTop(), labelW, 20 });
-        if (midi.isEmpty()) sw::paintCaption (g, "NO HAY TECLADOS MIDI CONECTADOS", { left + labelW + 8, midiTop() + 24, 300, 24 }, Justification::centredLeft);
-        g.setColour (sw::colour::line); g.fillRect (left, pluginsTop() - 14, getWidth() - left * 2, 1);
-        sw::paintCaption (g, "PLUGINS", { left, pluginsTop(), labelW, 20 });
-        sw::paintCaption (g, plugins, { left + labelW + 8, pluginsTop(), 260, 20 }, Justification::centredLeft);
-        // input level: dots, red near the top, so you can see the sound card hears you
-        auto m = meterArea().toFloat();
-        const double lvl = meter ? jlimit (0.0, 1.0, std::sqrt (meter->getCurrentLevel()) * 1.4) : 0.0;
-        const int n = 16; const float step = m.getWidth() / n;
-        for (int i = 0; i < n; ++i)
+        auto card = getLocalBounds().reduced (sw::space::m).toFloat();
+        sw::paintCard (g, card);
+        // the side column: a soft strip with the title on top
+        auto side = card.withWidth ((float) sideW);
+        Path sp; sp.addRoundedRectangle (side.getX(), side.getY(), side.getWidth(), side.getHeight(), 12.0f, 12.0f, true, false, true, false);
+        g.setColour (sw::colour::subtle); g.fillPath (sp);
+        g.setColour (sw::colour::text); g.setFont (sw::display (20.0f));
+        g.drawText ("Ajustes", side.reduced (18, 0).withTrimmedTop (16).removeFromTop (26).toNearestInt(), Justification::centredLeft);
+        const char* titles[] { "APARIENCIA", "AUDIO", "MIDI", "GRABAR · METRÓNOMO", "PLUGINS", "ARCHIVOS" };
+        g.setFont (sw::label (11.0f)); g.setColour (sw::colour::text);
+        g.drawText (String::fromUTF8 (titles[page]), content().withY (content().getY() - 36).withHeight (24), Justification::centredLeft);
+        auto cap = [&] (int i, const String& s) { sw::paintCaption (g, s, label (i), Justification::centredLeft); };
+        if (page == 0) { cap (0, "TEMA"); cap (1, "ROJO"); cap (2, String::fromUTF8 ("TAMAÑO DEL TEXTO"));
+                         sw::paintCaption (g, sw::colour::theme <= 1 ? sw::colour::redNames[sw::colour::red].toUpperCase() : String ("CADA TEMA EVA Y CLAUDE TRAE SU COLOR"),
+                                           row (1).withTrimmedLeft (34 * sw::colour::redNames.size() + 10), Justification::centredLeft); }
+        if (page == 1)
         {
-            g.setColour (i < (int) std::round (lvl * n) ? (i >= n - 3 ? sw::colour::accent : sw::colour::text) : sw::colour::line);
-            g.fillRoundedRectangle (m.getX() + i * step, m.getY(), jmax (2.0f, step - 3.0f), m.getHeight(), 2.0f);
+            cap (0, "SISTEMA"); cap (1, "SALIDA"); cap (2, "ENTRADA"); cap (3, "FRECUENCIA"); cap (4, "BUFFER"); cap (5, "PROBAR");
+            sw::paintCaption (g, status, row (6).withX (label (6).getX()).withRight (row (6).getRight()), Justification::centredLeft,
+                              error.isNotEmpty() || dm.getCurrentAudioDevice() == nullptr ? sw::colour::accent : sw::colour::text2);
+            auto m = meterArea().toFloat();
+            const double lvl = meter ? jlimit (0.0, 1.0, std::sqrt (meter->getCurrentLevel()) * 1.4) : 0.0;
+            const int n = 16; const float step = m.getWidth() / n;
+            for (int i = 0; i < n; ++i)
+            {
+                g.setColour (i < (int) std::round (lvl * n) ? (i >= n - 3 ? sw::colour::accent : sw::colour::text) : sw::colour::line);
+                g.fillRoundedRectangle (m.getX() + i * step, m.getY(), jmax (2.0f, step - 3.0f), m.getHeight(), 2.0f);
+            }
         }
-        sw::paintCaption (g, "ENTRADA", meterArea().translated (0, -16).withHeight (14), Justification::centredLeft);
+        if (page == 2) { cap (0, "ENTRADAS"); if (midi.isEmpty()) sw::paintCaption (g, "NO HAY TECLADOS MIDI CONECTADOS", row (0), Justification::centredLeft); }
+        if (page == 3) { cap (0, "CUENTA PREVIA"); cap (1, String::fromUTF8 ("SONIDO DEL CLIC")); cap (2, "VOLUMEN DEL CLIC"); cap (3, "OPCIONES");
+                         sw::paintCaption (g, String::fromUTF8 ("LA CUANTIZACIÓN AL LANZAR CLIPS ESTÁ ARRIBA EN LA VISTA ESCENAS"), row (7).withX (label (7).getX()).withRight (row (7).getRight()), Justification::centredLeft); }
+        if (page == 4) { cap (0, "INSTALADOS"); sw::paintCaption (g, plugins, row (0), Justification::centredLeft); cap (1, "BUSCAR"); }
+        if (page == 5) { cap (0, "PROYECTOS"); sw::paintCaption (g, Session::projectsFolder().getFullPathName(), row (0), Justification::centredLeft);
+                         cap (1, ""); cap (2, "AJUSTES"); sw::paintCaption (g, settings().getFile().getFullPathName(), row (2), Justification::centredLeft);
+                         sw::paintCaption (g, String::fromUTF8 ("SOUNDWAVE GUARDA UNA COPIA AUTOMÁTICA MIENTRAS TRABAJAS"), row (5).withX (label (5).getX()).withRight (row (5).getRight()), Justification::centredLeft); }
     }
 
     void resized() override
     {
-        const int x = left + labelW + 8, w = getWidth() - x - left;
-        ComboBox* boxes[] = { &type, &out, &in, &rate, &buffer };
-        for (int i = 0; i < 5; ++i) boxes[i]->setBounds (x, 62 + i * rowH, w, 26);
-        test.setBounds (x, 62 + 5 * rowH, 110, 26);
-        for (int i = 0; i < midi.size(); ++i) midi[i]->setBounds (x, midiTop() + 22 + i * 30, w, 24);
-        scan.setBounds (x, pluginsTop() + 26, 150, 28);
-        folder.setBounds (x + 158, pluginsTop() + 26, w - 158, 28);
+        auto side = getLocalBounds().reduced (sw::space::m).withWidth (sideW).reduced (14, 0).withTrimmedTop (60);
+        for (auto* t : tabs) { t->setBounds (side.removeFromTop (28)); side.removeFromTop (6); }
+        theme.setBounds (row (0)); swatches.setBounds (row (1).withWidth (34 * sw::colour::redNames.size()).withSizeKeepingCentre (34 * sw::colour::redNames.size(), 30));
+        textSize.setBounds (row (2));
+        ComboBox* boxes[] { &type, &out, &in, &rate, &buffer };
+        for (int i = 0; i < 5; ++i) boxes[i]->setBounds (row (i));
+        test.setBounds (row (5).withWidth (120));
+        for (int i = 0; i < midi.size(); ++i) midi[i]->setBounds (row (i).withHeight (24));
+        countIn.setBounds (row (0)); clickSound.setBounds (row (1)); clickVol.setBounds (row (2));
+        accent.setBounds (row (3).withHeight (24)); onlyRec.setBounds (row (4).withHeight (24)); punch.setBounds (row (5).withHeight (24));
+        scan.setBounds (row (1).withWidth (150)); folder.setBounds (row (1).withTrimmedLeft (158));
+        openProjects.setBounds (row (1).withWidth (190)); openSettings.setBounds (row (3).withWidth (190));
     }
 
     Session& session;
     AudioDeviceManager& dm;
-    ComboBox type, out, in, rate, buffer;
-    Pill test { "PROBAR SONIDO" }, scan { "BUSCAR PLUGINS" }, folder { String::fromUTF8 ("AÑADIR CARPETA…") };
+    OwnedArray<Pill> tabs;
+    ComboBox theme, textSize, type, out, in, rate, buffer, countIn, clickSound, clickVol;
+    Swatches swatches;
+    ToggleButton accent, onlyRec, punch;
+    Pill test { "PROBAR SONIDO" }, scan { "BUSCAR PLUGINS" }, folder { String::fromUTF8 ("AÑADIR CARPETA…") },
+         openProjects { "ABRIR CARPETA" }, openSettings { "VER ARCHIVO DE AJUSTES" };
     OwnedArray<ToggleButton> midi;
     AudioDeviceManager::LevelMeter::Ptr meter;
     String status, error, plugins;
@@ -6375,6 +6484,9 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
     MainComponent()
     {
         sw::colour::red = settings().getIntValue ("redShade", 0);
+        SettingsPanel::applyTheme = [this] (int t) { setTheme (t); };
+        SettingsPanel::applyRed = [this] (int r) { sw::colour::red = r; settings().setValue ("redShade", r); setTheme (sw::colour::theme); };
+        SettingsPanel::applyTextSize = [this] (int t) { setTextSize (t); };
         if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th >= 0) { sw::colour::setTheme (th); laf.applyColours(); }
         applyTextSize();
         LookAndFeel::setDefaultLookAndFeel (&laf);
@@ -6598,7 +6710,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                         confirmDiscard ([this, f = tpls[id - 600]] { timeline.selected = nullptr; session.newFromTemplate (f); top.syncFromEdit(); updateTitle(); });
                 }
                 break;
-            case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
+            case 460: case 461: case 462: case 463: case 464: case 465: setTheme (id - 460); break;
             case 480: case 481: case 482: case 483: case 484: case 485:
                 sw::colour::red = id - 480; settings().setValue ("redShade", sw::colour::red); setTheme (sw::colour::theme); break;
             case 470: case 471: case 472: setTextSize (id - 470); break;
