@@ -23,6 +23,10 @@ namespace colour
     // · 3 Unidad 02 (red + orange) · 4 Unidad 00 (white-blue + blue). The app repaints after calling this.
     inline const juce::StringArray themeNames { "Claro", "Oscuro", "EVA 01 (morado / verde)", "EVA 02 (rojo / naranja)", "EVA 00 (blanco / azul)" };
     inline int theme = 0;
+    // SoundWave's red, in a few shades (the light and dark themes use the one you pick; EVA themes keep their own)
+    inline const juce::StringArray redNames { juce::String::fromUTF8("Carmín"), "Cereza", "Coral", juce::String::fromUTF8("Bermellón"), "Granate", juce::String::fromUTF8("Rubí") };
+    inline const juce::uint32 redValues[] { 0xffd71921, 0xffe0244b, 0xffff4d3d, 0xffef3b1c, 0xff9e1b24, 0xffc2185b };
+    inline int red = 0;
     inline void setTheme(int t)
     {
         struct P { juce::uint32 bg, dot, card, line, subtle, text, text2, accent; bool dark; };
@@ -36,6 +40,7 @@ namespace colour
         const auto& c = p[theme];
         bg = juce::Colour(c.bg); dot = juce::Colour(c.dot); card = juce::Colour(c.card); line = juce::Colour(c.line);
         subtle = juce::Colour(c.subtle); text = juce::Colour(c.text); text2 = juce::Colour(c.text2); accent = juce::Colour(c.accent); dark = c.dark;
+        if (theme <= 1) accent = juce::Colour(redValues[juce::jlimit(0, 5, red)]).brighter(theme == 1 ? 0.12f : 0.0f);   // a touch brighter on dark
     }
     inline void setDark(bool d) { setTheme(d ? 1 : 0); }
 }
@@ -297,7 +302,7 @@ struct LookAndFeel : juce::LookAndFeel_V4
     void drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) override
     {
         auto r = b.getLocalBounds().toFloat().reduced(0.5f);
-        auto rad = r.getHeight() * 0.5f;
+        auto rad = juce::jmin(4.0f, r.getHeight() * 0.5f);   // compact keys with a small radius (like a pro DAW), not pills
         auto onT = anim(b, "on", b.getToggleState()), overT = anim(b, "over", over), downT = anim(b, "down", down);
         auto lit = b.getProperties()["swAccent"] ? colour::accent : colour::text;
         auto rest = colour::card.interpolatedWith(colour::subtle, overT).interpolatedWith(colour::line, downT);
@@ -333,9 +338,9 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto r = juce::Rectangle<float>(0, 0, (float) w, (float) h).reduced(0.5f);
         auto openT = anim(cb, "open", down || cb.isPopupActive()), overT = anim(cb, "over", cb.isMouseOver(true));
         g.setColour(colour::card.interpolatedWith(colour::subtle, juce::jmax(openT, overT * 0.6f)));
-        g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+        g.fillRoundedRectangle(r, 4.0f);
         g.setColour(colour::line.interpolatedWith(colour::text, juce::jmax(openT, cb.hasKeyboardFocus(true) ? 1.0f : 0.0f)));
-        g.drawRoundedRectangle(r, r.getHeight() * 0.5f, stroke::hair);
+        g.drawRoundedRectangle(r, 4.0f, stroke::hair);
         juce::Path p;  // chevron
         auto cx = (float) w - h * 0.55f, cy = h * 0.5f;
         p.startNewSubPath(cx - 4, cy - 2); p.lineTo(cx, cy + 2); p.lineTo(cx + 4, cy - 2);

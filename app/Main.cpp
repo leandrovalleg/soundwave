@@ -390,7 +390,8 @@ struct Session
     static Colour trackColour (te::Track& t)
     { return t.state.hasProperty ("swColour") ? Colour ((uint32) (int64) t.state["swColour"]) : Colour(); }
     // every track has a colour (like Logic): the one the user picked, else a vivid one by position
-    static inline const Array<Colour> autoPalette { Colour (0xff7b4dff), Colour (0xff3d7bff), Colour (0xff19b6d4), Colour (0xff2fc46f), Colour (0xffff4fa3), Colour (0xffffb020) };
+    // the colours of the SoundWave plugins' knobs (pink, yellow, lilac, teal, orange, blue): the DAW and the plugins look like one family
+    static inline const Array<Colour> autoPalette { Colour (0xffe0457b), Colour (0xffe7b83d), Colour (0xff8b7bdc), Colour (0xff2fb3b8), Colour (0xffee8a4f), Colour (0xff5c8ee6) };
     static Colour shownColour (te::Track& t, int index)
     { auto c = trackColour (t); return ! c.isTransparent() ? c : autoPalette[((index % autoPalette.size()) + autoPalette.size()) % autoPalette.size()]; }
     Colour colourOf (te::Track* t)   // a track's shown colour (by its place in the list); red if it's not a regular track
@@ -1501,7 +1502,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
                 auto pill = r.toFloat().reduced (0, 1);
                 const auto key = rows[i].file.getFullPathName();
                 const float selT = sw::anim (*this, "s" + key, sel), hovT = sw::anim (*this, "h" + key, i == hover);
-                g.setColour (sw::colour::subtle.withAlpha (hovT).interpolatedWith (Colour (0xff7b4dff), selT)); g.fillRoundedRectangle (pill, 7.0f);
+                g.setColour (sw::colour::subtle.withAlpha (hovT).interpolatedWith (sw::colour::accent, selT)); g.fillRoundedRectangle (pill, 4.0f);
                 const Colour ink = sw::colour::text.interpolatedWith (Colours::white, selT);
                 for (int d = 0; d < 3; ++d) { g.setColour (sw::colour::text2.interpolatedWith (ink, selT)); g.fillRoundedRectangle (pill.getX() + 10 + d * 4.5f, pill.getCentreY() - 1.2f, 2.5f, 2.5f, 0.8f); }
                 g.setColour (ink); g.setFont (sw::mono (11.0f));
@@ -1665,7 +1666,7 @@ struct Browser : Component, FileBrowserListener, ListBoxModel, ChangeListener   
             auto b = previewBox.reduced (12, 10);
             sw::paintCaption (g, thumbFile.existsAsFile() ? thumbFile.getFileNameWithoutExtension().toUpperCase() + String::fromUTF8 ("  ·  ")
                                                             + String (thumb.getTotalLength(), 2) + " s" : String ("ELIGE UN SONIDO"), b.removeFromTop (14), Justification::centredLeft);
-            g.setColour (Colour (0xff7b4dff));
+            g.setColour (sw::colour::accent);
             if (thumb.getTotalLength() > 0) thumb.drawChannel (g, b.withTrimmedTop (6), 0.0, thumb.getTotalLength(), 0, 1.0f);
         }
     }
@@ -1868,8 +1869,14 @@ struct IORow : Component, Timer
         monitor[m]->setToggleState (true, dontSendNotification);
     }
 
-    Rectangle<int> lines() const { return getLocalBounds().reduced (14, 0).withSizeKeepingCentre (getWidth() - 28, 50); }
-    Rectangle<int> outArea() const { auto r = lines(); r.removeFromTop (28); return r.withTrimmedLeft (r.getWidth() * 3 / 5 + 8); }
+    bool compact() const { return getHeight() < 60; }   // short rows (Ableton-like): everything on one line
+    Rectangle<int> lines() const { return getLocalBounds().reduced (12, 0).withSizeKeepingCentre (getWidth() - 24, compact() ? 22 : 50); }
+    Rectangle<int> outArea() const
+    {
+        auto r = lines();
+        if (compact()) return r.withLeft (arm.getRight() + 8);   // "→ MAIN" (or the input meter) after the arm key
+        r.removeFromTop (28); return r.withTrimmedLeft (r.getWidth() * 3 / 5 + 8);
+    }
     void paint (Graphics& g) override
     {
         // no card of its own: the Timeline paints one panel behind all the rows (with a line between tracks)
@@ -1887,6 +1894,7 @@ struct IORow : Component, Timer
             return;
         }
         auto* dest = track->getOutput().getDestinationTrack();
+        if (compact() && Session::returnBus (*track) < 0) return;   // no room on short rows: the output is in the tooltip
         sw::paintCaption (g, String::fromUTF8 ("→ ") + (dest ? dest->getName().toUpperCase() : String ("MAIN")),
                           Session::returnBus (*track) >= 0 ? lines() : out, Justification::centredLeft);
     }
@@ -1895,6 +1903,15 @@ struct IORow : Component, Timer
     {
         if (monitor.isEmpty()) return;
         auto r = lines();
+        if (compact())   // [input ⌄][IN AUTO OFF][●] → MAIN
+        {
+            auto row = r;
+            input.setBounds (row.removeFromLeft (jmax (60, row.getWidth() - 104 - 26))); row.removeFromLeft (4);
+            auto mon = row.removeFromLeft (100);
+            for (int i = 0; i < monitor.size(); ++i) monitor[i]->setBounds (mon.removeFromLeft (mon.getWidth() / (monitor.size() - i)));
+            row.removeFromLeft (4); arm.setBounds (row.removeFromLeft (22));
+            return;
+        }
         auto top = r.removeFromTop (22); r.removeFromTop (6);
         arm.setBounds (top.removeFromRight (30)); top.removeFromRight (6);
         input.setBounds (top);
@@ -1983,7 +2000,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         return u ("Doble clic: clip MIDI nuevo. Arrastra: seleccionar un rango. K: marcador");
     }
     // ruler, top to bottom: overview of the whole song · loop brace · bar numbers (drag: up/down zoom, sideways scroll)
-    static constexpr int headerW = 250, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
+    static constexpr int headerW = 210, ovH = 18, loopH = 14, rulerH = ovH + loopH + 24;
     enum class RulerDrag { none, overview, loopNew, loopMove, loopStart, loopEnd, zoom } rulerDrag = RulerDrag::none;
     double downPx = 0; float downScroll = 0; te::TimePosition downT; te::TimeRange downLoop;
     int rulerRight() const { return getWidth() - 224; }
@@ -2013,7 +2030,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         auto& ts = edit().tempoSequence;
         return ts.toTime (te::BeatPosition::fromBeats (std::round (ts.toBeats (t).inBeats())));
     }
-    int rowH = 70;
+    int rowH = 46;   // compact like Ableton (H+ / Alt+wheel make tracks taller)
     int scrollY = 0;
     bool scrubbing = false;
 
@@ -2039,7 +2056,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         zIn.onClick = [this] { zoomStep (1.4); };
         zOut.onClick = [this] { zoomStep (1 / 1.4); };
         hIn.onClick  = [this] { glideRowH = jmin (220, (glideRowH > 0 ? glideRowH : rowH) + 20); startGlide(); };
-        hOut.onClick = [this] { glideRowH = jmax (44, (glideRowH > 0 ? glideRowH : rowH) - 20); startGlide(); };
+        hOut.onClick = [this] { glideRowH = jmax (40, (glideRowH > 0 ? glideRowH : rowH) - 20); startGlide(); };
     }
     void changeListenerCallback (ChangeBroadcaster*) override { repaint(); }
 
@@ -2088,7 +2105,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         int n = 0; for (auto t : session.orderedTracks()) n += t->getOutput().getDestinationTrack() == &g;
         return n;
     }
-    Rectangle<int> foldBox (int row) const { auto h = rowBounds (row).withWidth (headerW).reduced (8, 6); return { h.getRight() - 50, h.getY() + 8, 40, 18 }; }
+    Rectangle<int> foldBox (int row) const { auto h = headCard (row); return { h.getRight() - 44, h.getY() + 4, 36, 14 }; }
 
     float xFor (te::TimePosition t) const { return headerW + (float) (t.inSeconds() * pxPerSec) - scrollX; }
     te::TimePosition timeAt (float x) const { return te::TimePosition::fromSeconds (jmax (0.0, (x - headerW + scrollX) / pxPerSec)); }
@@ -2102,11 +2119,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     }
     // header buttons, all inside the card (card spans x 8..182)
     // header (like Logic): colour badge · name · M S R and the volume on one row (inputs live in the I/O column)
-    Rectangle<int> muteBox (int i) const { return rowBounds (i).withWidth (headerW).withTrimmedLeft (62).withTrimmedTop (jmin (38, rowH - 30)).withHeight (20).withWidth (22); }
-    Rectangle<int> soloBox (int i) const { return muteBox (i).translated (26, 0); }
+    Rectangle<int> headCard (int i) const { return rowBounds (i).withWidth (headerW).reduced (6, 2); }
+    Rectangle<int> muteBox (int i) const { auto h = headCard (i); return { h.getX() + 34, h.getBottom() - 19, 20, 16 }; }
+    Rectangle<int> soloBox (int i) const { return muteBox (i).translated (23, 0); }
     Rectangle<int> fxBox (int)     const { return {}; }   // FX live in Dispositivos (and the track's right-click menu)
-    Rectangle<int> armBox (int i)  const { return muteBox (i).translated (52, 0); }
-    Rectangle<int> inBox (int i)   const { return armBox (i).translated (30, 0).withRight (headerW - 22); }   // volume slider
+    Rectangle<int> armBox (int i)  const { return muteBox (i).translated (46, 0); }
+    Rectangle<int> inBox (int i)   const { return armBox (i).translated (30, 0).withRight (headCard (i).getRight() - 10); }   // volume slider
     static float volNorm (te::AudioTrack& t) { return jlimit (0.0f, 1.0f, (t.getVolumePlugin()->getVolumeDb() + 60.0f) / 66.0f); }
     void setVolFromX (te::AudioTrack& t, int row, int x)
     {
@@ -2127,7 +2145,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
         };
         ::fadeIn (CallOutBox::launchAsynchronously (std::move (grid), screenArea, nullptr), 150);
     }
-    Rectangle<float> badge (int i) const { auto h = rowBounds (i).withWidth (headerW).reduced (8, 6).toFloat(); return { h.getX() + 10, h.getCentreY() - 17, 34, 34 }; }
+    Rectangle<float> badge (int i) const { auto h = headCard (i).toFloat(); return { h.getX() + 8, h.getCentreY() - 10, 20, 20 }; }
 
     Rectangle<float> clipBounds (int row, te::Clip& c) const
     {
@@ -2248,9 +2266,10 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 // like Logic: a band in the track's colour with the name, a lighter body, the wave in dark ink
                 const Colour tcol = Session::shownColour (*t, i);
                 const Colour wink = sw::colour::dark ? Colours::white.withAlpha (0.85f) : Colours::black.withAlpha (0.55f);
-                g.setColour (tcol); g.fillRoundedRectangle (b, 7.0f);
+                const float band = bandH (b);
+                g.setColour (tcol); g.fillRoundedRectangle (b, 4.0f);
                 {
-                    Path body; body.addRoundedRectangle (b.getX(), b.getY() + 20, b.getWidth(), jmax (0.0f, b.getHeight() - 20), 7.0f, 7.0f, false, false, true, true);
+                    Path body; body.addRoundedRectangle (b.getX(), b.getY() + band, b.getWidth(), jmax (0.0f, b.getHeight() - band), 4.0f, 4.0f, false, false, true, true);
                     g.setColour (tcol.interpolatedWith (sw::colour::dark ? sw::colour::bg : Colours::white, sw::colour::dark ? 0.45f : 0.55f)); g.fillPath (body);
                 }
                 g.setColour (wink);
@@ -2259,10 +2278,10 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 {   // a reversed clip shows its waveform mirrored, so you can tell at a glance
                     Graphics::ScopedSaveState ss (g);
                     if (rev) g.addTransform (AffineTransform::scale (-1.0f, 1.0f, b.getCentreX(), 0.0f));
-                    waves.draw (g, *c, b.reduced (2, 3).withTrimmedTop (21), this);
+                    waves.draw (g, *c, b.reduced (2, 2).withTrimmedTop (band + 1), this);
                     if (auto* a = dynamic_cast<te::AudioClipBase*> (c))
                     {
-                        auto body = b.reduced (2, 3).withTrimmedTop (21);
+                        auto body = b.reduced (2, 2).withTrimmedTop (band + 1);
                         const float fi = jmin (body.getWidth(), (float) (a->getFadeIn().inSeconds() * pxPerSec)), fo = jmin (body.getWidth(), (float) (a->getFadeOut().inSeconds() * pxPerSec));
                         Path shade;   // the faded part of the sound is veiled, under a straight fade line
                         if (fi > 1) { shade.startNewSubPath (body.getX(), body.getY()); shade.lineTo (body.getX() + fi, body.getY()); shade.lineTo (body.getX(), body.getBottom()); shade.closeSubPath(); }
@@ -2281,9 +2300,9 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                     }
                 }
                 if (const float cs = sw::anim (*this, "clip" + c->itemID.toString(), c == selected); cs > 0.01f)   // selection outline fades
-                { g.setColour (sw::colour::text.withAlpha (cs)); g.drawRoundedRectangle (b.reduced (1.0f), 7.0f, 2.0f); }
-                g.setColour (Colours::white); g.setFont (sw::mono (11.0f));
-                auto nameRow = b.reduced (8, 3).removeFromTop (14);
+                { g.setColour (sw::colour::text.withAlpha (cs)); g.drawRoundedRectangle (b.reduced (0.75f), 4.0f, 1.5f); }
+                g.setColour (Colours::white); g.setFont (sw::mono (band < 16 ? 9.5f : 11.0f));
+                auto nameRow = b.reduced (6, 0).removeFromTop (band);
                 if (auto* a = dynamic_cast<te::AudioClipBase*> (c); a && b.getWidth() >= 170 && (c == selected || a->getFadeIn().inSeconds() > 0 || a->getFadeOut().inSeconds() > 0))
                 {   // the name sits between the two fade handles, never under them
                     nameRow.setLeft (jmax (nameRow.getX(), fadeHandle (b, *a, true).x + 8));
@@ -2306,7 +2325,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 }
                 if (auto mc = dynamic_cast<te::MidiClip*> (c))   // tiny note preview
                 {
-                    auto area = b.reduced (6, 4).withTrimmedTop (20);
+                    auto area = b.reduced (6, 3).withTrimmedTop (band);
                     auto len = jmax (0.25, mc->getLengthInBeats().inBeats());
                     g.setColour (wink);
                     const double off = mc->getOffsetInBeats().inBeats();
@@ -2349,31 +2368,30 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
             g.restoreState();   // back to the full width for the header
             if (autoMode) paintAutomation (g, i, *t);
 
-            auto h = row.withWidth (headerW).reduced (8, 6).toFloat();
+            auto h = headCard (i).toFloat();
             const bool isSel = t == session.selTrack.get(), sel = false;   // selected: a grey card with an outline, the ink stays dark
             const Colour ink = sw::colour::text, ink2 = sw::colour::text2;
             // selection and hover ease in and out
             const float selT = sw::anim (*this, "sel" + t->itemID.toString(), isSel);
             const float hovT = sw::anim (*this, "hov" + t->itemID.toString(), i == hoverRow);
-            g.setColour (sw::colour::subtle.interpolatedWith (sw::colour::line, jmax (selT, hovT * 0.35f))); g.fillRoundedRectangle (h, 10.0f);
-            if (selT > 0.01f) { g.setColour (sw::colour::text.withAlpha (selT)); g.drawRoundedRectangle (h.reduced (1.0f), 10.0f, 2.0f); }
+            g.setColour (sw::colour::subtle.interpolatedWith (sw::colour::line, jmax (selT, hovT * 0.35f))); g.fillRoundedRectangle (h, 5.0f);
+            if (selT > 0.01f) { g.setColour (sw::colour::text.withAlpha (selT)); g.drawRoundedRectangle (h.reduced (0.75f), 5.0f, 1.5f); }
             if (Session::returnBus (*t) < 0)   // colour badge with the track's kind: bars for audio, keys for MIDI
             {
                 auto bd = badge (i);
-                g.setColour (Session::shownColour (*t, i)); g.fillRoundedRectangle (bd, 9.0f);
+                g.setColour (Session::shownColour (*t, i)); g.fillRoundedRectangle (bd, 4.0f);
                 g.setColour (Colours::white);
                 auto cc = bd.getCentre();
                 if (Session::isMidiTrack (*t))
-                    for (int k = 0; k < 3; ++k) g.fillRoundedRectangle (cc.x - 9 + k * 6.5f, cc.y - 7, 4.5f, 14.0f, 1.5f);
+                    for (int k = 0; k < 3; ++k) g.fillRoundedRectangle (cc.x - 5.5f + k * 4.0f, cc.y - 4.5f, 3.0f, 9.0f, 1.0f);
                 else
-                    for (auto [dx, hh] : { std::pair { -8.0f, 6.0f }, { -4.0f, 12.0f }, { 0.0f, 16.0f }, { 4.0f, 10.0f }, { 8.0f, 6.0f } })
-                        g.fillRoundedRectangle (cc.x + dx - 1.25f, cc.y - hh / 2, 2.5f, hh, 1.25f);
+                    for (auto [dx, hh] : { std::pair { -5.0f, 4.0f }, { -2.5f, 8.0f }, { 0.0f, 11.0f }, { 2.5f, 7.0f }, { 5.0f, 4.0f } })
+                        g.fillRoundedRectangle (cc.x + dx - 0.9f, cc.y - hh / 2, 1.8f, hh, 0.9f);
             }
             const int rb = Session::returnBus (*t);
-            auto titleRow = h.reduced (10, 6).removeFromTop (20).toNearestInt();
-            titleRow.setLeft (muteBox (i).getX());   // after the colour badge
+            auto titleRow = Rectangle<int> (muteBox (i).getX(), (int) h.getY() + 3, (int) h.getRight() - muteBox (i).getX() - 8, 16);   // after the colour square
             auto inst = Session::instrumentOf (*t);
-            if (rb >= 0) { g.setColour (sw::colour::accent); g.fillEllipse (h.getRight() - 18, h.getY() + 10, 7, 7); titleRow.removeFromRight (14); }
+            if (rb >= 0) { g.setColour (sw::colour::accent); g.fillEllipse (h.getRight() - 14, h.getY() + 7, 6, 6); titleRow.removeFromRight (14); }
             if (inst)   // instrument name gets its own space on the right, the title never runs under it
             {
                 g.setColour (sw::colour::accent); g.setFont (sw::label (9.0f));
@@ -2388,7 +2406,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 g.drawText (String::fromUTF8 (folded ? "▸ " : "▾ ") + String (groupSize (*t)), foldBox (i), Justification::centred);
                 titleRow.removeFromRight (46);
             }
-            g.setColour (ink); g.setFont (sw::display (16.0f));
+            g.setColour (ink); g.setFont (sw::mono (12.0f));
             g.drawText ((rb >= 0 ? String ("RET") : String (i + 1).paddedLeft ('0', 2)) + "  " + t->getName().toUpperCase(),
                         titleRow, Justification::centredLeft, true);
             // M · S · ● : small keys with a hairline, clear ink; on = filled (S and ● red), eased in and out
@@ -2398,12 +2416,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 const float t = sw::anim (*this, key + t0->itemID.toString(), on);
                 const Colour lit = red ? sw::colour::accent : ink;
                 auto rf = r.toFloat().reduced (0.5f);
-                g.setColour (sw::colour::card.interpolatedWith (lit, t)); g.fillRoundedRectangle (rf, 6.0f);
-                g.setColour (sw::colour::line.withMultipliedAlpha (1.0f - t)); g.drawRoundedRectangle (rf, 6.0f, 1.0f);
+                g.setColour (sw::colour::card.interpolatedWith (lit, t)); g.fillRoundedRectangle (rf, 3.0f);
+                g.setColour (sw::colour::line.withMultipliedAlpha (1.0f - t)); g.drawRoundedRectangle (rf, 3.0f, 1.0f);
                 g.setColour (ink.interpolatedWith (sw::colour::card, t));
                 if (s.isEmpty())   // arm: a dot, red until it's armed (then white on red)
-                { g.setColour (sw::colour::accent.interpolatedWith (sw::colour::card, t)); g.fillEllipse (rf.withSizeKeepingCentre (7.0f, 7.0f)); }
-                else { g.setFont (sw::label (10.0f)); g.drawText (s, r, Justification::centred); }
+                { g.setColour (sw::colour::accent.interpolatedWith (sw::colour::card, t)); g.fillEllipse (rf.withSizeKeepingCentre (6.0f, 6.0f)); }
+                else { g.setFont (sw::label (9.0f)); g.drawText (s, r, Justification::centred); }
             };
             drawToggle (muteBox (i), "M", t->isMuted (false), false, "m");
             drawToggle (soloBox (i), "S", t->isSolo (false), true, "s");
@@ -3061,7 +3079,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     {
         // wheel: up/down · Shift+wheel or trackpad sideways: left/right · Ctrl+wheel: zoom · Alt+wheel: track height
         // every move glides to its target (timerCallback eases toward it) instead of jumping
-        if (e.mods.isAltDown()) { rowH = jlimit (36, 220, rowH + (w.deltaY > 0 ? 8 : -8)); scrollBy (0); return; }
+        if (e.mods.isAltDown()) { rowH = jlimit (40, 220, rowH + (w.deltaY > 0 ? 8 : -8)); scrollBy (0); return; }
         if (e.mods.isCommandDown())   // zoom keeping the time under the mouse in place
         {
             zoomAnchorX = jmax (headerW, e.x);
@@ -3159,11 +3177,12 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
     enum { moveClip, trimLeft, trimRight, fadeIn, fadeOut } dragMode = moveClip;
     // fade handles: two dots on the top edge of an audio clip, at the end of its fade in / start of its fade out
     static constexpr float fadeBand = 14.0f;
+    static float bandH (Rectangle<float> b) { return jlimit (12.0f, 20.0f, b.getHeight() * 0.36f); }   // the clip's colour band
     Point<float> fadeHandle (Rectangle<float> b, te::AudioClipBase& a, bool in) const
     {
         const float w = (float) ((in ? a.getFadeIn() : a.getFadeOut()).inSeconds() * pxPerSec);
         // inset from the edges; in the band on wide clips, just under it on narrow ones (the name keeps the band)
-        return { in ? jmin (b.getRight() - 14, b.getX() + 14 + w) : jmax (b.getX() + 14, b.getRight() - 14 - w), b.getY() + (b.getWidth() < 170 ? 29.0f : 10.0f) };
+        return { in ? jmin (b.getRight() - 14, b.getX() + 14 + w) : jmax (b.getX() + 14, b.getRight() - 14 - w), b.getY() + (b.getWidth() < 170 ? bandH (b) + 8.0f : bandH (b) / 2) };
     }
     int fadeHit (Rectangle<float> b, te::Clip& c, Point<float> p) const
     {
@@ -4473,10 +4492,10 @@ struct DotButton : TextButton, Timer
         Colour bg = a.bg.interpolatedWith (b.bg, onT), border = a.border.interpolatedWith (b.border, onT), txt = a.txt.interpolatedWith (b.txt, onT),
                main = a.main.interpolatedWith (b.main, onT), second = a.second.interpolatedWith (b.second, onT), detail = a.detail.interpolatedWith (b.detail, onT);
         auto r = getLocalBounds().toFloat().reduced (0.5f);
-        const float rad = iconOnly && borderless ? r.getHeight() / 2 : jmin (10.0f, r.getHeight() / 2);
+        const float rad = iconOnly && borderless ? r.getHeight() / 2 : jmin (4.0f, r.getHeight() / 2);
         if (borderless)
         {
-            const Colour onFill = onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : C::line) : C::accent.withAlpha (0.13f);
+            const Colour onFill = onStyle == OnStyle::grey ? (C::dark ? Colour (0xff303036) : C::line) : onStyle == OnStyle::redSolid ? C::accent : C::accent.withAlpha (0.13f);
             g.setColour (C::subtle.withAlpha (overT).interpolatedWith (onFill, onT)); g.fillEllipse (r);
         }
         else
@@ -4527,57 +4546,52 @@ struct DotButton : TextButton, Timer
             if (! iconOnly) { g.setColour (txt); g.setFont (font); g.drawText (getButtonText(), Rectangle<float> (box.getRight() + gap, 0, textW + 2, (float) getHeight()), Justification::centredLeft); }
             return;
         }
-        if (auto* bits = rows (glyph))
+        if (rows (glyph))
         {
-            const float y0 = getHeight() / 2.0f - step * 3.5f;
-            // one colour per icon: REC is red, the rest take the button's ink (black, red or white when pressed)
+            // thin geometric line icons (drawn on a 20x20 grid), each with its own small hover move
             const Colour ink = (glyph == rec || glyph == cross) && ! on ? C::accent : main;
-            // hover: each icon does its own little move, then settles (t: 0..1, e: out-and-back 0..1..0)
             const bool anim = animStep >= 0;
             const float t = anim ? animStep / (float) animSteps : 1.0f, e = anim ? std::sin (t * MathConstants<float>::pi) : 0.0f;
-            const float spin = anim ? (1.0f - std::pow (1.0f - t, 3.0f)) : 0.0f;   // eased 0..1 for rotations
-            for (int i = 0; i < 49 && bits[i]; ++i)
+            const float spin = anim ? (1.0f - std::pow (1.0f - t, 3.0f)) : 0.0f;
+            const float box = step * 7.0f + 2.0f, k = box / 20.0f, bx = x - 1.0f, by = getHeight() / 2.0f - box / 2;
+            Path p; Path fill;
+            auto line = [&] (float x1, float y1, float x2, float y2) { p.startNewSubPath (x1, y1); p.lineTo (x2, y2); };
+            auto rrect = [&] (float x1, float y1, float w, float h, float r) { p.addRoundedRectangle (x1, y1, w, h, r); };
+            AffineTransform move;
+            switch (glyph)
             {
-                if (bits[i] == '.') continue;
-                const int c = i % 7, r = i / 7;
-                float px = (float) c, py = (float) r, size = 1.0f, alpha = 1.0f;
-                auto rotate = [&] (float ang) { const float dx = px - 3, dy = py - 3;
-                                                px = 3 + dx * std::cos (ang) - dy * std::sin (ang); py = 3 + dx * std::sin (ang) + dy * std::cos (ang); };
-                switch (glyph)
-                {
-                    case play:     px += e * 1.6f; if (c < 2) alpha = 1.0f - e * 0.7f; break;                       // nudges forward
-                    case stop:     { const float k = 1.0f - e * 0.45f; px = 3 + (px - 3) * k; py = 3 + (py - 3) * k; break; }   // squeezes
-                    case rec:      { const float d = std::hypot (px - 3, py - 3); size = 1.0f + 0.5f * e * (1.0f - d / 4.3f); break; } // heartbeat
-                    case loop:     rotate (spin * MathConstants<float>::pi); break;                                  // half turn
-                    case gear:     rotate (spin * MathConstants<float>::halfPi); break;                              // quarter turn
-                    case plus:     rotate (spin * MathConstants<float>::halfPi); size = 1.0f + 0.3f * e; break;
-                    case cross:    px += std::sin (t * 18.0f) * (1.0f - t) * 0.9f; break;                            // shakes no
-                    case exportUp: { const float lift = (r < 5) ? e * 1.8f : 0.0f; py -= lift; break; }              // arrow rises from the tray
-                    case arrowL:   px -= e * 1.6f; break;
-                    case arrowR:   px += e * 1.6f; break;
-                    case chevron:  py += e * 1.2f; break;
-                    case power:    if (r < 3 && c == 3) py -= e * 1.4f; else size = 1.0f + 0.25f * e; break;         // switch flicks
-                    case dup:      if (c >= 3 && r >= 3) { px += e * 1.0f; py += e * 1.0f; } break;                  // copy slides out
-                    case window:   { const float k = 0.6f + 0.4f * spin; px = 3 + (px - 3) * k; py = 3 + (py - 3) * k; break; } // opens up
-                    case timeline: px += (r % 2 ? -1.0f : 1.0f) * e * 1.3f; break;                                    // lanes slide
-                    case grid:     alpha = ((i * 7 + animStep) % 5 == 0 && anim) ? 0.25f : 1.0f; size = alpha < 1 ? 1.3f : 1.0f; break;   // clips launch
-                    case browser:  if (c > 0 && c < 6 && r > 0 && r < 6) px -= (1.0f - spin) * 2.0f; break;           // list slides in
-                    case panel:    if (r >= 3) py += (1.0f - spin) * 2.0f; break;                                    // panel rises
-                    default: break;
-                }
-                const float d = dot * size;
-                g.setColour (ink.withAlpha (alpha * (bits[i] == '2' ? 0.55f : 1.0f)));
-                square (x + px * step + (dot - d) / 2, y0 + py * step + (dot - d) / 2, d);
+                case browser:  rrect (3, 3, 14, 14, 3); line (7, 8, 13, 8); line (7, 12, 11, 12); move = AffineTransform::translation (-(1.0f - spin) * 1.5f + 1.5f * (anim ? 0 : 0), 0); break;
+                case panel:    rrect (3, 3, 14, 14, 3); line (3, 12, 17, 12); move = AffineTransform::translation (0, e * 0.8f); break;
+                case timeline: line (3, 6, 12, 6); line (7, 10, 17, 10); line (3, 14, 10, 14); move = AffineTransform::translation (e * 1.2f, 0); break;
+                case grid:     rrect (3, 3, 6, 6, 1.5f); rrect (11, 3, 6, 6, 1.5f); rrect (3, 11, 6, 6, 1.5f); fill.addRoundedRectangle (11, 11, 6, 6, 1.5f); break;
+                case mixer:    for (auto [xx, kn] : { std::pair { 5.0f, 12.0f }, { 10.0f, 7.0f }, { 15.0f, 10.0f } })
+                               { line (xx, 3, xx, 17); fill.addEllipse (xx - 2.0f, kn - 2.0f + (xx == 10.0f ? e * 3.0f : 0.0f), 4.0f, 4.0f); } break;
+                case plus:     line (10, 4, 10, 16); line (4, 10, 16, 10); move = AffineTransform::rotation (spin * MathConstants<float>::halfPi, 10, 10); break;
+                case gear:     p.addEllipse (6.5f, 6.5f, 7, 7);
+                               for (int i = 0; i < 8; ++i) { const float an = i * MathConstants<float>::twoPi / 8; line (10 + std::cos (an) * 6.0f, 10 + std::sin (an) * 6.0f, 10 + std::cos (an) * 8.0f, 10 + std::sin (an) * 8.0f); }
+                               move = AffineTransform::rotation (spin * MathConstants<float>::pi / 4, 10, 10); break;
+                case exportUp: line (10, 3, 10, 12 ); line (6.5f, 6.5f, 10, 3); line (10, 3, 13.5f, 6.5f);
+                               p.startNewSubPath (4, 12); p.lineTo (4, 16); p.lineTo (16, 16); p.lineTo (16, 12); break;
+                case chevron:  line (6, 8, 10, 12); line (10, 12, 14, 8); move = AffineTransform::translation (0, e * 1.0f); break;
+                case metro:    p.startNewSubPath (6, 16); p.lineTo (9, 4); p.lineTo (11, 4); p.lineTo (14, 16); p.closeSubPath(); line (10, 13, 14.5f, 6); break;
+                case power:    p.addCentredArc (10, 11, 6, 6, 0, MathConstants<float>::pi * 0.22f, MathConstants<float>::twoPi - MathConstants<float>::pi * 0.22f, true);
+                               line (10, 3, 10, 10 - e * 1.5f); break;
+                case window:   rrect (3, 4, 14, 12, 2.5f); line (3, 8, 17, 8); break;
+                case arrowL:   line (4, 10, 16, 10); line (8, 6, 4, 10); line (4, 10, 8, 14); move = AffineTransform::translation (-e * 1.5f, 0); break;
+                case arrowR:   line (4, 10, 16, 10); line (12, 6, 16, 10); line (16, 10, 12, 14); move = AffineTransform::translation (e * 1.5f, 0); break;
+                case dup:      rrect (3, 3, 10, 10, 2); rrect (7 + e, 7 + e, 10, 10, 2); break;
+                case cross:    line (5, 5, 15, 15); line (15, 5, 5, 15); move = AffineTransform::translation (std::sin (t * 18.0f) * (1.0f - t) * 0.8f, 0); break;
+                default: break;
             }
-            if (glyph == metro)   // two dots: left lights red on beat 1, right lights on the other beats
+            const auto toBox = move.scaled (k).translated (bx, by);
+            p.applyTransform (toBox); fill.applyTransform (toBox);
+            g.setColour (ink);
+            g.strokePath (p, PathStrokeType (jmax (1.1f, 1.5f * k), PathStrokeType::curved, PathStrokeType::rounded));
+            g.fillPath (fill);
+            if (glyph == metro && beatLight > 0)   // the beat: a small dot at the tip, red on beat 1
             {
-                const float d = step * 2.4f, cy = getHeight() / 2.0f;
-                // both dots share one colour: red on beat 1, black otherwise; the dot for the current beat is full, the other faint
-                const Colour ink = beatLight == 1 ? (on ? main : C::accent) : main;
-                const bool hideR = animStep >= 0 && animStep < 8;
-                g.setColour (beatLight == 2 ? ink.withAlpha (0.3f) : ink);
-                square (x + step * 0.2f, cy - d / 2, d);
-                if (! hideR) { g.setColour (beatLight == 1 ? ink.withAlpha (0.3f) : ink); square (x + step * 4.0f, cy - d / 2, d); }
+                g.setColour (beatLight == 1 ? (on ? main : C::accent) : ink);
+                g.fillEllipse (bx + 13.0f * k, by + 3.5f * k, 3.5f * k, 3.5f * k);
             }
             x += glyphW;
         }
@@ -5587,6 +5601,7 @@ struct BpmBox : Component
 
 struct TopBar : Component, Timer
 {
+    void lookAndFeelChanged() override { key.setColour (ComboBox::textColourId, sw::colour::accent); repaint(); }   // follows the chosen red
     void parentHierarchyChanged() override { setOpaque (true); }   // paints every pixel: no half-repainted edges on Windows zoom
     TopBar (Session& s) : session (s)
     {
@@ -5656,7 +5671,7 @@ struct TopBar : Component, Timer
         for (auto* c : { &sig, &key }) c->getProperties().set ("lcd", 1);          // big readouts in the display
         for (auto* c : { &scale, &loopLen }) c->getProperties().set ("lcd", 2);    // small captions you can click
         for (auto* c : { &sig, &key, &scale, &loopLen }) c->sendLookAndFeelChange();
-        key.setColour (ComboBox::textColourId, Colour (0xff7b4dff));
+        key.setColour (ComboBox::textColourId, sw::colour::accent);
         loopLen.setTextWhenNothingSelected ("LOOP");
         bpm.lcd = true;
         loop.redKey = true;
@@ -5761,13 +5776,13 @@ struct TopBar : Component, Timer
         g.fillAll (sw::colour::bg);
         g.setColour (sw::colour::text); g.setFont (sw::display (19.0f));
         g.drawText ("SOUNDWAVE", 16, 0, 150, getHeight(), Justification::centredLeft);
-        // the display: one rounded block with position · tempo · signature · key · click/loop
-        g.setColour (sw::colour::card); g.fillRoundedRectangle (lcdArea.toFloat(), 10.0f);
-        g.setColour (sw::colour::line);
-        for (auto x : dividers) g.drawVerticalLine (x, lcdArea.getY() + 6.0f, lcdArea.getBottom() - 6.0f);
-        g.setColour (sw::colour::text); g.setFont (readout (20.0f));
-        g.drawText (position, positionArea, Justification::centredLeft);
-        for (auto& [r, cap] : captions) sw::paintCaption (g, cap, r, Justification::centredLeft);
+        // the deck: one quiet capsule with the transport, the readouts and the click/loop keys; hairline dividers
+        g.setColour (sw::colour::card); g.fillRoundedRectangle (lcdArea.toFloat(), 12.0f);
+        g.setColour (sw::colour::line); g.drawRoundedRectangle (lcdArea.toFloat().reduced (0.5f), 12.0f, 1.0f);
+        for (auto x : dividers) g.drawVerticalLine (x, lcdArea.getY() + 10.0f, lcdArea.getBottom() - 10.0f);
+        g.setColour (sw::colour::text); g.setFont (readout (22.0f));
+        g.drawText (position, positionArea, Justification::centred);
+        for (auto& [r, cap] : captions) sw::paintCaption (g, cap, r, Justification::centredLeft);   // small units next to the numbers
         g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
         g.drawText (cpu, cpuArea, Justification::centredRight);
     }
@@ -5783,31 +5798,32 @@ struct TopBar : Component, Timer
         auto right = getLocalBounds().reduced (16, 0);
         cpuArea = narrow ? Rectangle<int>() : right.removeFromRight (52).withSizeKeepingCentre (52, 20);
         if (! narrow) right.removeFromRight (8);
-        for (auto* b : { &settingsBtn, &exportBtn })
+        for (auto* b : { &settingsBtn, &exportBtn })   // quiet round icon keys (the words are in the tooltips)
         {
-            b->setButtonText (narrow ? "" : b == &exportBtn ? "EXPORTAR" : "AJUSTES");
-            const int w = narrow ? 36 : 96;
-            b->setBounds (right.removeFromRight (w).withSizeKeepingCentre (w, 28)); right.removeFromRight (6);
+            b->borderless = true; b->setButtonText ("");
+            b->setBounds (right.removeFromRight (34).withSizeKeepingCentre (34, 34)); right.removeFromRight (4);
         }
-        const int key = 34, gap = 6;
-        const int cells[] { 130, 96, 74, 84, 118 };   // position, bpm, signature, key, click/loop
+        // [ ▶ ■ ● | 4.1.3 | 120 BPM | 4/4 | RE MAYOR | ◷ ⟲ 1→5 ]  centred, everything inside one capsule
+        const int keyS = 32;
+        const int cells[] { 3 * keyS + 8, 124, 96, 58, 92, 2 * keyS + 74 };
         int lcdW = 0; for (int c : cells) lcdW += c;
-        const int groupW = 3 * key + 2 * gap + 12 + lcdW + 12 + key;
         const int minX = 540, maxRight = right.getRight() - 12;
-        const float k = jmin (1.0f, (maxRight - minX - (groupW - lcdW)) / (float) lcdW);
+        const float k = jmin (1.0f, (maxRight - minX) / (float) lcdW);
         const int lw = roundToInt (lcdW * k);
-        int x = jmax (minX, (getWidth() - (groupW - lcdW + lw)) / 2);
-        for (auto* b : { &play, &stop, &rec }) { b->setButtonText (""); b->setBounds (x, cy - key / 2, key, key); x += key + gap; }
-        x += 12 - gap;
-        lcdArea = { x, cy - 20, lw, 40 };
-        auto cell = [&] (int i) { const int w = roundToInt (cells[i] * k); auto c = Rectangle<int> (x, lcdArea.getY(), w, lcdArea.getHeight()); x += w; if (i < 4) dividers.add (x); return c.reduced (12, 4); };
-        {   auto c = cell (0); positionArea = c.removeFromTop (21); captions.push_back ({ c, String::fromUTF8 (k < 0.95f ? "POSICIÓN" : "COMPÁS · TIEMPO") }); }
-        {   auto c = cell (1); bpm.setBounds (c.removeFromTop (21)); captions.push_back ({ c, "BPM" }); }
-        {   auto c = cell (2); sig.setBounds (c.removeFromTop (21)); if (k >= 0.95f) captions.push_back ({ c, String::fromUTF8 ("COMPÁS") }); }
-        {   auto c = cell (3); this->key.setBounds (c.removeFromTop (21)); scale.setBounds (c); }
-        {   auto c = cell (4); metro.setBounds (c.removeFromTop (17).withWidth (jmin (c.getWidth(), 80))); c.removeFromTop (1); loopLen.setBounds (c); }
-        x += 12;
-        loop.setButtonText (""); loop.setBounds (x, cy - key / 2, key, key);
+        int x = jmax (minX, (getWidth() - lw) / 2);
+        lcdArea = { x, cy - 21, lw, 42 };
+        auto cell = [&] (int i) { const int w = roundToInt (cells[i] * k); auto c = Rectangle<int> (x, lcdArea.getY(), w, lcdArea.getHeight()); x += w; if (i < 5) dividers.add (x); return c; };
+        {   auto c = cell (0).reduced (4, 5);
+            for (auto* b : { &play, &stop, &rec }) { b->borderless = true; b->setButtonText (""); b->setBounds (c.removeFromLeft (roundToInt (keyS * k)).withSizeKeepingCentre (keyS, keyS)); } }
+        {   auto c = cell (1); positionArea = c; }
+        {   auto c = cell (2).reduced (12, 0); auto unit = c.removeFromRight (26); bpm.setBounds (c.withSizeKeepingCentre (c.getWidth(), 26)); captions.push_back ({ unit.withSizeKeepingCentre (26, 12), "BPM" }); }
+        {   auto c = cell (3).reduced (10, 0); sig.setBounds (c.withSizeKeepingCentre (c.getWidth(), 26)); }
+        {   auto c = cell (4).reduced (10, 5); this->key.setBounds (c.removeFromTop (19)); scale.setBounds (c); }
+        {   auto c = cell (5).reduced (4, 5);
+            metro.borderless = true; metro.setButtonText (""); metro.setBounds (c.removeFromLeft (keyS).withSizeKeepingCentre (keyS, keyS));
+            loop.borderless = true; loop.redKey = false; loop.onStyle = DotButton::OnStyle::redSolid; loop.setButtonText ("");
+            loop.setBounds (c.removeFromLeft (keyS).withSizeKeepingCentre (keyS, keyS)); c.removeFromLeft (4);
+            loopLen.setBounds (c.withSizeKeepingCentre (c.getWidth(), 20)); }
         loopArea = {};
     }
     bool editing = false;   // (the bar is fixed now)
@@ -5855,12 +5871,14 @@ struct AppLook : sw::LookAndFeel
     // Style B: 10 px corners for buttons and drop-downs, chevron made of soft-square dots
     void drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool) override
     {
+        // compact keys with a small radius; hover and on/off ease in and out
         auto r = b.getLocalBounds().toFloat().reduced (0.5f);
-        const float rad = jmin (10.0f, r.getHeight() / 2);
-        const bool on = b.getToggleState();
-        g.setColour (on ? b.findColour (TextButton::buttonOnColourId) : over ? sw::colour::subtle : sw::colour::card);
+        const float rad = jmin (4.0f, r.getHeight() / 2);
+        const float onT = sw::anim (b, "on", b.getToggleState()), overT = sw::anim (b, "over", over);
+        const Colour lit = b.findColour (TextButton::buttonOnColourId);
+        g.setColour (sw::colour::card.interpolatedWith (sw::colour::subtle, overT).interpolatedWith (lit, onT));
         g.fillRoundedRectangle (r, rad);
-        g.setColour (on ? b.findColour (TextButton::buttonOnColourId) : sw::colour::line);
+        g.setColour (sw::colour::line.interpolatedWith (lit, onT));
         g.drawRoundedRectangle (r, rad, 1.0f);
     }
     Font getLabelFont (Label& l) override   // the display's readouts keep their own (big, thin) font
@@ -5884,8 +5902,9 @@ struct AppLook : sw::LookAndFeel
     {
         auto r = Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
         if ((int) cb.getProperties()["lcd"] > 0) { if (cb.isMouseOver (true)) { g.setColour (sw::colour::subtle); g.fillRoundedRectangle (r, 4.0f); } return; }   // a readout: no box, no arrow
-        g.setColour (cb.isMouseOver (true) ? sw::colour::subtle : sw::colour::card); g.fillRoundedRectangle (r, jmin (10.0f, r.getHeight() / 2));
-        g.setColour (sw::colour::line); g.drawRoundedRectangle (r, jmin (10.0f, r.getHeight() / 2), 1.0f);
+        const float openT = sw::anim (cb, "open", cb.isPopupActive());
+        g.setColour (sw::colour::card.interpolatedWith (sw::colour::subtle, jmax (openT, cb.isMouseOver (true) ? 0.7f : 0.0f))); g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (sw::colour::line.interpolatedWith (sw::colour::text, openT)); g.drawRoundedRectangle (r, 4.0f, 1.0f);
         const float sp = 2.2f, d = 1.6f, cx = w - 13.0f, cy = h / 2.0f - sp * 0.5f;
         g.setColour (sw::colour::text);
         for (auto [dx, dy] : { std::pair { -2, 0 }, { -1, 1 }, { 0, 2 }, { 1, 1 }, { 2, 0 } })
@@ -6355,6 +6374,7 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
 {
     MainComponent()
     {
+        sw::colour::red = settings().getIntValue ("redShade", 0);
         if (const int th = settings().getIntValue ("theme", settings().getBoolValue ("night") ? 1 : 0); th >= 0) { sw::colour::setTheme (th); laf.applyColours(); }
         applyTextSize();
         LookAndFeel::setDefaultLookAndFeel (&laf);
@@ -6521,6 +6541,10 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                     { PopupMenu themes;
                       for (int i = 0; i < sw::colour::themeNames.size(); ++i) themes.addItem (460 + i, sw::colour::themeNames[i], true, sw::colour::theme == i);
                       m.addSubMenu ("Tema", themes); }
+                    { PopupMenu reds;   // SoundWave is red: pick the shade (light and dark themes)
+                      for (int i = 0; i < sw::colour::redNames.size(); ++i)
+                          reds.addColouredItem (480 + i, sw::colour::redNames[i], Colour (sw::colour::redValues[i]), sw::colour::theme <= 1, sw::colour::red == i);
+                      m.addSubMenu ("Rojo", reds); }
                     { PopupMenu sizes; const int cur = settings().getIntValue ("textSize", 1);
                       const char* n[] { "Normal (100 %)", "Grande (115 %)", "Muy grande (130 %)" };
                       for (int i = 0; i < 3; ++i) sizes.addItem (470 + i, n[i], true, cur == i);
@@ -6575,6 +6599,8 @@ struct MainComponent : Component, DragAndDropContainer, MenuBarModel
                 }
                 break;
             case 460: case 461: case 462: case 463: case 464: setTheme (id - 460); break;
+            case 480: case 481: case 482: case 483: case 484: case 485:
+                sw::colour::red = id - 480; settings().setValue ("redShade", sw::colour::red); setTheme (sw::colour::theme); break;
             case 470: case 471: case 472: setTextSize (id - 470); break;
             case 20: session.addTrack (false); break;
             case 22: session.addTrack (true); break;
