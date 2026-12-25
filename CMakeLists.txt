@@ -18,8 +18,19 @@ function(sw_plugin NAME CODE)  # extra args (e.g. IS_SYNTH TRUE) go to juce_add_
     PRODUCT_NAME "SW ${NAME}"
     FORMATS ${SW_FORMATS}
     COPY_PLUGIN_AFTER_BUILD FALSE)
-  target_sources(${NAME} PRIVATE plugins/${NAME}.cpp)
-  target_include_directories(${NAME} PRIVATE plugins)
+  set(HW ${CMAKE_CURRENT_SOURCE_DIR}/hardware-test/HW)
+  if (EXISTS ${HW}/${NAME}HW.cpp)   # hardware-render UI: same engine, params, name and code; only the editor changes
+    string(TOLOWER ${NAME} n)
+    set(L ${CMAKE_CURRENT_SOURCE_DIR}/hardware-test/out/${n}3)
+    juce_add_binary_data(${NAME}HWData HEADER_NAME HWData.h NAMESPACE HWData
+      SOURCES ${L}_alu_hw.png ${L}_alu_hw_down.png ${L}_alu_hw_lit.png ${L}_hw.json)
+    target_sources(${NAME} PRIVATE ${HW}/${NAME}HW.cpp)
+    target_include_directories(${NAME} PRIVATE plugins ${HW})
+    target_link_libraries(${NAME} PRIVATE ${NAME}HWData)
+  else()
+    target_sources(${NAME} PRIVATE plugins/${NAME}.cpp)
+    target_include_directories(${NAME} PRIVATE plugins)
+  endif()
   target_compile_definitions(${NAME} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
   target_link_libraries(${NAME} PRIVATE SWFonts juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

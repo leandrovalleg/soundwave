@@ -1,0 +1,10 @@
+.venv/
+*/build/
+out/*.mp4
+out/plugin_*.png
+out/proto_*.png
+out/*.log
+out/pulse_alu_front.png
+out/pulse2_*
+out/pulse3_alu_layer_*.png
+__pycache__/
