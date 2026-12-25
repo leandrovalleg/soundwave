@@ -4428,9 +4428,15 @@ struct DotButton : TextButton, Timer
         if (onMenu && (e.mods.isPopupMenu() || e.x > getWidth() - menuW)) { onMenu(); return; }
         TextButton::mouseDown (e);
     }
-    void mouseEnter (const MouseEvent& e) override { TextButton::mouseEnter (e); animStep = 0; startTimer (30); repaint(); }
-    static constexpr int animSteps = 16;
-    void timerCallback() override { if (++animStep > animSteps) { animStep = -1; stopTimer(); } repaint(); }
+    void mouseEnter (const MouseEvent& e) override { TextButton::mouseEnter (e); if (animStep < 0) animStep = 0; startTimer (83); repaint(); }
+    static constexpr int animSteps = 12;   // pixel icons: 12 frames at 12 fps
+    void timerCallback() override
+    {
+        if (glyph == play && getToggleState()) { animStep = (animStep + 1) % animSteps; repaint(); return; }   // loops while playing
+        if (++animStep >= animSteps) { animStep = -1; stopTimer(); }
+        repaint();
+    }
+    static inline bool pixelIcons = true;   // the pixel-art icon set (a test, see AJUSTES > Apariencia)
 
     enum Glyph { none, play, stop, rec, loop, browser, panel, timeline, grid, plus, gear, exportUp, chevron, metro, power, window, arrowL, arrowR, dup, cross, mixer };
     enum class OnStyle { grey, redSoft, redSolid };
@@ -4521,6 +4527,79 @@ struct DotButton : TextButton, Timer
                 g.fillRoundedRectangle (cx + dx * sp - d / 2, cy + dy * sp - d / 2, d, d, d * 0.28f);
         }
         auto square = [&] (float px, float py, float d) { g.fillRoundedRectangle (px, py, d, d, d * (borderless ? 0.45f : 0.28f)); };
+        if (pixelIcons && glyph != none)   // pixel art: crisp square pixels in the plugins' colours, 12-frame animations
+        {
+            if (glyph == play && on && ! isTimerRunning()) { animStep = 0; startTimer (83); }
+            const int f = jmax (0, animStep);   // 0..11
+            const bool anim = animStep >= 0;
+            const float px = jmax (2.0f, std::floor (getHeight() * 0.075f)), iconW = 9 * px, gap = iconOnly ? 0.0f : 7.0f;
+            const float x0 = std::round (contentW / 2.0f - (iconW + gap + textW) / 2), y0 = std::round (getHeight() / 2.0f - iconW / 2);
+            const Colour P (0xffe0457b), Y (0xffe7b83d), L (0xff8b7bdc), T (0xff2fb3b8), O (0xffee8a4f), B (0xff5c8ee6);
+            const Colour K = main, G = main.withAlpha (0.38f), R = on && onStyle == OnStyle::redSolid ? main : C::accent;
+            const Colour cyc[] { P, Y, L, T, O, B };
+            // the sprite is drawn into a 9x9 image, then scaled up without smoothing: crisp pixels at any zoom, no seams
+            Image spr (Image::ARGB, 9, 9, true);
+            auto set = [&] (int cx, int cy, Colour c) { if (cx >= 0 && cx < 9 && cy >= 0 && cy < 9) spr.setPixelAt (cx, cy, c); };
+            auto rectF = [&] (int ax, int ay, int w, int h, Colour c) { for (int yy = ay; yy < ay + h; ++yy) for (int xx = ax; xx < ax + w; ++xx) set (xx, yy, c); };
+            auto rectO = [&] (int ax, int ay, int w, int h, Colour c) { for (int xx = ax; xx < ax + w; ++xx) { set (xx, ay, c); set (xx, ay + h - 1, c); } for (int yy = ay; yy < ay + h; ++yy) { set (ax, yy, c); set (ax + w - 1, yy, c); } };
+            const int bob = anim ? (f % 4 < 2 ? 0 : 1) : 0;   // a 1-pixel bounce
+            auto drawMap = [&] (std::initializer_list<const char*> rows, int dx, int dy, Colour k)
+            { int yy = 0; for (auto* r : rows) { for (int xx = 0; r[xx]; ++xx) if (r[xx] != '.') set (xx + dx, yy + dy, r[xx] == 'Y' ? Y : r[xx] == 'P' ? P : r[xx] == 'T' ? T : k); ++yy; } };
+            switch (glyph)
+            {
+                case play:     { const int sh = anim ? (f % 6 < 3 ? 0 : 1) : 0;   // steps forward, a coloured pixel trails behind
+                                 drawMap ({ ".KK......", ".KKKK....", ".KKKKKK..", ".KKKKKKK.", ".KKKKKK..", ".KKKK....", ".KK......" }, sh, 1, K);
+                                 if (anim) set (sh - 1 + (f % 2), 4, cyc[f % 6]); } break;
+                case stop:     { const int in = anim && f % 6 >= 3 ? 1 : 0; rectF (1 + in, 1 + in, 7 - in * 2, 7 - in * 2, K); } break;
+                case rec:      { const int in = anim && f % 4 >= 2 ? 1 : 0;   // heartbeat
+                                 rectF (3, 1 + in, 3, 7 - in * 2, R); rectF (2, 2 + in, 5, 5 - in * 2, R); rectF (1 + in, 3, 7 - in * 2, 3, R); } break;
+                case loop:     { const int q = anim ? f / 3 : 0;   // two arrows chase around (quarter turns)
+                                 const char* m[] { "..KKKKK..", ".K.....K.", "K......KK", "K.......K", ".........", "K.......K", "KK......K", ".K.....K.", "..KKKKK.." };
+                                 for (int yy = 0; yy < 9; ++yy) for (int xx = 0; xx < 9; ++xx)
+                                 { int sx = xx, sy = yy; for (int k = 0; k < q; ++k) { const int t = sx; sx = 8 - sy; sy = t; }
+                                   if (m[sy][sx] == 'K') set (xx, yy, K); }
+                                 set (4, 0, anim ? cyc[f % 6] : K); } break;
+                case timeline: { const Colour lane[] { P, Y, L, T };   // four coloured lanes slide past each other
+                                 const int len[] { 5, 6, 5, 6 }, off[] { 0, 2, 1, 3 };
+                                 for (int i = 0; i < 4; ++i) { const int dx = anim ? ((f + i * 3) % 6 < 3 ? 1 : 0) * (i % 2 ? -1 : 1) : 0; rectF (off[i] + dx, 1 + i * 2, len[i], 1, lane[i]); } } break;
+                case grid:     { const Colour cell[] { P, Y, L, T, O, B, G, G, G };   // clips light up one after another
+                                 for (int i = 0; i < 9; ++i) { const bool lit = anim && i == f % 9; rectF ((i % 3) * 3, (i / 3) * 3, 2, 2, lit ? K : cell[i]); } } break;
+                case mixer:    { const Colour kn[] { P, Y, T }; const int base[] { 5, 2, 4 };
+                                 for (int i = 0; i < 3; ++i) { rectF (1 + i * 3, 0, 1, 9, G);
+                                     const int ky = jlimit (0, 7, base[i] + (anim ? ((f + i * 4) % 8 < 4 ? (f + i * 4) % 4 : 4 - (f + i * 4) % 4) - 2 : 0));
+                                     rectF (i * 3, ky, 3, 2, kn[i]); } } break;
+                case plus:     { const Colour c = anim ? cyc[f % 6] : K; rectF (4, 1, 1, 7, c); rectF (1, 4, 7, 1, c); } break;
+                case gear:     { const int q = anim ? (f / 3) % 2 : 0;   // turns by 45-degree steps (two poses)
+                                 rectO (2, 2, 5, 5, K); set (4, 4, Y);
+                                 if (q == 0) { rectF (4, 0, 1, 2, K); rectF (4, 7, 1, 2, K); rectF (0, 4, 2, 1, K); rectF (7, 4, 2, 1, K); }
+                                 else { set (1, 1, K); set (7, 1, K); set (1, 7, K); set (7, 7, K); set (0, 0, K); set (8, 0, K); set (0, 8, K); set (8, 8, K); } } break;
+                case exportUp: { const int up = anim ? -(f % 3) : 0;   // the arrow lifts out of the tray, pixel by pixel
+                                 drawMap ({ "....K....", "...KKK...", "..K.K.K..", "....K....", "....K...." }, 0, up, K);
+                                 drawMap ({ "K.......K", "K.......K", "KKKKKKKKK" }, 0, 6, K); if (anim) set (4, 8, cyc[f % 6]); } break;
+                case chevron:  { for (int i = 0; i < 4; ++i) { set (1 + i, 2 + i + bob, K); set (7 - i, 2 + i + bob, K); } } break;
+                case metro:    { drawMap ({ "....K....", "...K.K...", "...K.K...", "..K...K..", "..K...K..", ".K.....K.", ".K.....K.", "KKKKKKKKK" }, 0, 0, K);
+                                 const int sw = anim ? (f % 6 < 3 ? -1 : 1) : 1;   // the pendulum swings; red on beat 1
+                                 const Colour pc = beatLight == 1 ? C::accent : Y;
+                                 set (4, 6, pc); set (4 + sw, 5, pc); set (4 + sw, 4, pc); set (4 + sw * 2, 3, pc); } break;
+                case power:    { const Colour c = anim && f % 4 < 2 ? T : K; rectO (1, 2, 7, 7, c); set (1, 2, Colours::transparentBlack); set (7, 2, Colours::transparentBlack);
+                                 rectF (3, 2, 3, 1, C::card); rectF (4, 0, 1, 5, c); } break;
+                case window:   { rectO (0, 1, 9, 8, K); rectF (1, 2, 7, 2, anim ? cyc[f % 6] : L); } break;
+                case arrowL:   { const int sh = anim ? -(f % 3) : 0; rectF (2 + sh, 4, 6, 1, K); for (int i = 1; i < 4; ++i) { set (2 + sh + i, 4 - i, K); set (2 + sh + i, 4 + i, K); } } break;
+                case arrowR:   { const int sh = anim ? (f % 3) : 0; rectF (1 + sh, 4, 6, 1, K); for (int i = 1; i < 4; ++i) { set (6 + sh - i, 4 - i, K); set (6 + sh - i, 4 + i, K); } } break;
+                case dup:      { const int o = anim ? (f % 4 < 2 ? 0 : 1) : 0; rectO (0, 0, 6, 6, G); rectO (2 + o, 2 + o, 6, 6, K); rectF (3 + o, 3 + o, 4, 4, anim ? cyc[f % 6] : L); } break;
+                case cross:    { const int sh = anim && f < 6 ? (f % 2 ? 1 : -1) : 0; const Colour c = on ? K : C::accent;
+                                 for (int i = 0; i < 7; ++i) { set (1 + i + sh, 1 + i, c); set (7 - i + sh, 1 + i, c); } } break;
+                case browser:  { rectO (0, 0, 9, 9, K); const Colour ln[] { P, Y, T }; const int shown = anim ? jmin (3, f / 2 + 1) : 3;
+                                 for (int i = 0; i < shown; ++i) rectF (2, 2 + i * 2, 5 - i, 1, ln[i]); } break;
+                case panel:    { rectO (0, 0, 9, 9, K); rectF (1, 5 + (anim ? (f % 4 < 2 ? 0 : -1) : 0), 7, 3, L); } break;
+                default: break;
+            }
+            g.setImageResamplingQuality (Graphics::lowResamplingQuality);
+            g.setOpacity (1.0f);
+            g.drawImage (spr, Rectangle<float> (x0, y0, iconW, iconW));
+            if (! iconOnly) { g.setColour (txt); g.setFont (font); g.drawText (getButtonText(), Rectangle<float> (x0 + iconW + gap, 0, textW + 2, (float) getHeight()), Justification::centredLeft); }
+            return;
+        }
         if (glyph == play || glyph == stop || glyph == rec || glyph == loop)   // transport icons are solid shapes, not dots
         {
             const float s = jlimit (9.0f, 18.0f, getHeight() * 0.36f), gap = iconOnly ? 0.0f : 8.0f;
