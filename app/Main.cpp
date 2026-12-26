@@ -4446,6 +4446,34 @@ struct DotButton : TextButton, Timer
     bool borderless = false;   // small icon-only buttons (device cards): no outline, soft circle on hover
     DotButton (const String& label, Glyph g, const String& tip) : TextButton (label), glyph (g) { setTooltip (tip); setWantsKeyboardFocus (false); }
 
+    // 16x16 pixel icons, 1-px lines: K line, A detail (a lighter red)
+    static std::vector<const char*> pixelMap (Glyph g)
+    {
+        switch (g)
+        {
+                case play: return { "................", "................", "....K...........", "....KK..........", "....K.K.........", "....K..K........", "....K...K.......", "....K..A.K......", "....K..A.K......", "....K...K.......", "....K..K........", "....K.K.........", "....KK..........", "....K...........", "................", "................" };
+                case stop: return { "................", "................", "................", "...KKKKKKKKKK...", "...K........K...", "...K........K...", "...K........K...", "...K...AA...K...", "...K...AA...K...", "...K........K...", "...K........K...", "...K........K...", "...KKKKKKKKKK...", "................", "................", "................" };
+                case rec: return { "................", "................", "......KKKK......", "....KK....KK....", "...K........K...", "...K........K...", "..K....AA....K..", "..K...AAAA...K..", "..K...AAAA...K..", "..K....AA....K..", "...K........K...", "...K........K...", "....KK....KK....", "......KKKK......", "................", "................" };
+                case loop: return { "................", "................", "................", "...........K....", "...KKKKKKKKKK...", "..K........K....", "..K.............", "..K.............", ".............K..", ".............K..", "....A........K..", "...AAAAAAAAAA...", "....A...........", "................", "................", "................" };
+                case metro: return { "................", ".......KK.......", "......K..K......", "......K..K....A.", ".....K....K..A..", ".....K....K.A...", "....K......A....", "....K.....AK....", "...K.....A..K...", "...K........K...", "..K..........K..", "..K..........K..", "..KKKKKKKKKKKK..", "................", "................", "................" };
+                case timeline: return { "................", "................", "................", "..AAAAAA........", "................", "................", "......KKKKKKKK..", "................", "................", "...KKKKK........", "................", "................", ".......KKKKKK...", "................", "................", "................" };
+                case grid: return { "................", "................", "..KKKK....KKKK..", "..K..K....K..K..", "..K..K....K..K..", "..KKKK....KKKK..", "................", "................", "..KKKK....KKKK..", "..K..K....K..K..", "..K..K....K..K..", "..KKKK....KKKK..", "................", "................", "................", "................" };
+                case mixer: return { "................", "...K....K....K..", "...K....K....K..", "...K....K...KKK.", "...K...KKK..KAK.", "...K...KAK..KKK.", "..KKK..KKK...K..", "..KAK...K....K..", "..KKK...K....K..", "...K....K....K..", "...K....K....K..", "...K....K....K..", "...K....K....K..", "................", "................", "................" };
+                case exportUp: return { "................", ".......K........", "......KAK.......", ".....K.A.K......", "....K..A..K.....", ".......A........", ".......A........", ".......A........", "................", "..K..........K..", "..K..........K..", "..K..........K..", "..KKKKKKKKKKKK..", "................", "................", "................" };
+                case gear: return { "................", ".......KK.......", "..K....KK....K..", "...K.KKKKKK.K...", "....KK....KK....", "....K......K....", "...K...AA...K...", ".KKK..A..A..KKK.", ".KKK..A..A..KKK.", "...K...AA...K...", "....K......K....", "....KK....KK....", "...K.KKKKKK.K...", "..K....KK....K..", ".......KK.......", "................" };
+                case plus: return { "................", "................", "................", ".......K........", ".......K........", ".......K........", ".......K........", "..KKKKKAKKKKK...", ".......K........", ".......K........", ".......K........", ".......K........", "................", "................", "................", "................" };
+                case browser: return { "................", "................", "................", "..KKKK..........", "..K...K.........", "..K....KKKKKKK..", "..K..........K..", "..KAAAAAAAAAAK..", "..K..........K..", "..K..........K..", "..K..........K..", "..KKKKKKKKKKKK..", "................", "................", "................", "................" };
+                case panel: return { "................", "................", "..KKKKKKKKKKKK..", "..K..........K..", "..K..........K..", "..K..........K..", "..K..........K..", "..KKKKKKKKKKKK..", "..KAAAAAAAAAAK..", "..KAAAAAAAAAAK..", "..K..........K..", "..KKKKKKKKKKKK..", "................", "................", "................", "................" };
+                case chevron: return { "................", "................", "................", "................", "................", "....K......K....", ".....K....K.....", "......K..K......", ".......KK.......", "................", "................", "................", "................", "................", "................", "................" };
+                case power: return { "................", ".......K........", ".......K........", "....K..K..K.....", "...K...K...K....", "..K....K....K...", "..K....A....K...", "..K.........K...", "..K.........K...", "...K.......K....", "....KK...KK.....", "......KKK.......", "................", "................", "................", "................" };
+                case window: return { "................", "................", "..KKKKKKKKKKKK..", "..K..........K..", "..KAAAAAAAAAAK..", "..K..........K..", "..K..........K..", "..K..........K..", "..K..........K..", "..K..........K..", "..K..........K..", "..KKKKKKKKKKKK..", "................", "................", "................", "................" };
+                case arrowL: return { "................", "................", "................", "................", "......K.........", ".....K..........", "....K...........", "...KKKKKKKKKK...", "....K...........", ".....K..........", "......K.........", "................", "................", "................", "................", "................" };
+                case arrowR: return { "................", "................", "................", "................", ".........K......", "..........K.....", "...........K....", "...KKKKKKKKKK...", "...........K....", "..........K.....", ".........K......", "................", "................", "................", "................", "................" };
+                case dup: return { "................", "................", "..KKKKKKK.......", "..K.....K.......", "..K.....K.......", "..K...KKKKKKK...", "..K...K.....K...", "..K...K.AAA.K...", "..KKKKK.AAA.K...", "......K.....K...", "......K.....K...", "......KKKKKKK...", "................", "................", "................", "................" };
+                case cross: return { "................", "................", "................", "...K........K...", "....K......K....", ".....K....K.....", "......K..K......", ".......KK.......", ".......KK.......", "......K..K......", ".....K....K.....", "....K......K....", "...K........K...", "................", "................", "................" };
+            default: return {};
+        }
+    }
     static const char* rows (Glyph g)
     {
         switch (g)
@@ -4527,78 +4555,58 @@ struct DotButton : TextButton, Timer
                 g.fillRoundedRectangle (cx + dx * sp - d / 2, cy + dy * sp - d / 2, d, d, d * 0.28f);
         }
         auto square = [&] (float px, float py, float d) { g.fillRoundedRectangle (px, py, d, d, d * (borderless ? 0.45f : 0.28f)); };
-        if (pixelIcons && glyph != none)   // pixel art: crisp square pixels in the plugins' colours, 12-frame animations
+        if (pixelIcons && glyph != none)   // pixel icons: 16x16, 1-px lines, all in SoundWave's red; 12-frame animations
         {
             if (glyph == play && on && ! isTimerRunning()) { animStep = 0; startTimer (83); }
-            const int f = jmax (0, animStep);   // 0..11
+            const int f = jmax (0, animStep);
             const bool anim = animStep >= 0;
-            const float px = jmax (2.0f, std::floor (getHeight() * 0.075f)), iconW = 9 * px, gap = iconOnly ? 0.0f : 7.0f;
-            const float x0 = std::round (contentW / 2.0f - (iconW + gap + textW) / 2), y0 = std::round (getHeight() / 2.0f - iconW / 2);
-            const Colour P (0xffe0457b), Y (0xffe7b83d), L (0xff8b7bdc), T (0xff2fb3b8), O (0xffee8a4f), B (0xff5c8ee6);
-            const Colour K = main, G = main.withAlpha (0.38f), R = on && onStyle == OnStyle::redSolid ? main : C::accent;
-            const Colour cyc[] { P, Y, L, T, O, B };
-            // the sprite is drawn into a 9x9 image, then scaled up without smoothing: crisp pixels at any zoom, no seams
-            Image spr (Image::ARGB, 9, 9, true);
-            auto set = [&] (int cx, int cy, Colour c) { if (cx >= 0 && cx < 9 && cy >= 0 && cy < 9) spr.setPixelAt (cx, cy, c); };
-            auto rectF = [&] (int ax, int ay, int w, int h, Colour c) { for (int yy = ay; yy < ay + h; ++yy) for (int xx = ax; xx < ax + w; ++xx) set (xx, yy, c); };
-            auto rectO = [&] (int ax, int ay, int w, int h, Colour c) { for (int xx = ax; xx < ax + w; ++xx) { set (xx, ay, c); set (xx, ay + h - 1, c); } for (int yy = ay; yy < ay + h; ++yy) { set (ax, yy, c); set (ax + w - 1, yy, c); } };
-            const int bob = anim ? (f % 4 < 2 ? 0 : 1) : 0;   // a 1-pixel bounce
-            auto drawMap = [&] (std::initializer_list<const char*> rows, int dx, int dy, Colour k)
-            { int yy = 0; for (auto* r : rows) { for (int xx = 0; r[xx]; ++xx) if (r[xx] != '.') set (xx + dx, yy + dy, r[xx] == 'Y' ? Y : r[xx] == 'P' ? P : r[xx] == 'T' ? T : k); ++yy; } };
-            switch (glyph)
+            const auto base = pixelMap (glyph);
+            if (base.size() == 16)
             {
-                case play:     { const int sh = anim ? (f % 6 < 3 ? 0 : 1) : 0;   // steps forward, a coloured pixel trails behind
-                                 drawMap ({ ".KK......", ".KKKK....", ".KKKKKK..", ".KKKKKKK.", ".KKKKKK..", ".KKKK....", ".KK......" }, sh, 1, K);
-                                 if (anim) set (sh - 1 + (f % 2), 4, cyc[f % 6]); } break;
-                case stop:     { const int in = anim && f % 6 >= 3 ? 1 : 0; rectF (1 + in, 1 + in, 7 - in * 2, 7 - in * 2, K); } break;
-                case rec:      { const int in = anim && f % 4 >= 2 ? 1 : 0;   // heartbeat
-                                 rectF (3, 1 + in, 3, 7 - in * 2, R); rectF (2, 2 + in, 5, 5 - in * 2, R); rectF (1 + in, 3, 7 - in * 2, 3, R); } break;
-                case loop:     { const int q = anim ? f / 3 : 0;   // two arrows chase around (quarter turns)
-                                 const char* m[] { "..KKKKK..", ".K.....K.", "K......KK", "K.......K", ".........", "K.......K", "KK......K", ".K.....K.", "..KKKKK.." };
-                                 for (int yy = 0; yy < 9; ++yy) for (int xx = 0; xx < 9; ++xx)
-                                 { int sx = xx, sy = yy; for (int k = 0; k < q; ++k) { const int t = sx; sx = 8 - sy; sy = t; }
-                                   if (m[sy][sx] == 'K') set (xx, yy, K); }
-                                 set (4, 0, anim ? cyc[f % 6] : K); } break;
-                case timeline: { const Colour lane[] { P, Y, L, T };   // four coloured lanes slide past each other
-                                 const int len[] { 5, 6, 5, 6 }, off[] { 0, 2, 1, 3 };
-                                 for (int i = 0; i < 4; ++i) { const int dx = anim ? ((f + i * 3) % 6 < 3 ? 1 : 0) * (i % 2 ? -1 : 1) : 0; rectF (off[i] + dx, 1 + i * 2, len[i], 1, lane[i]); } } break;
-                case grid:     { const Colour cell[] { P, Y, L, T, O, B, G, G, G };   // clips light up one after another
-                                 for (int i = 0; i < 9; ++i) { const bool lit = anim && i == f % 9; rectF ((i % 3) * 3, (i / 3) * 3, 2, 2, lit ? K : cell[i]); } } break;
-                case mixer:    { const Colour kn[] { P, Y, T }; const int base[] { 5, 2, 4 };
-                                 for (int i = 0; i < 3; ++i) { rectF (1 + i * 3, 0, 1, 9, G);
-                                     const int ky = jlimit (0, 7, base[i] + (anim ? ((f + i * 4) % 8 < 4 ? (f + i * 4) % 4 : 4 - (f + i * 4) % 4) - 2 : 0));
-                                     rectF (i * 3, ky, 3, 2, kn[i]); } } break;
-                case plus:     { const Colour c = anim ? cyc[f % 6] : K; rectF (4, 1, 1, 7, c); rectF (1, 4, 7, 1, c); } break;
-                case gear:     { const int q = anim ? (f / 3) % 2 : 0;   // turns by 45-degree steps (two poses)
-                                 rectO (2, 2, 5, 5, K); set (4, 4, Y);
-                                 if (q == 0) { rectF (4, 0, 1, 2, K); rectF (4, 7, 1, 2, K); rectF (0, 4, 2, 1, K); rectF (7, 4, 2, 1, K); }
-                                 else { set (1, 1, K); set (7, 1, K); set (1, 7, K); set (7, 7, K); set (0, 0, K); set (8, 0, K); set (0, 8, K); set (8, 8, K); } } break;
-                case exportUp: { const int up = anim ? -(f % 3) : 0;   // the arrow lifts out of the tray, pixel by pixel
-                                 drawMap ({ "....K....", "...KKK...", "..K.K.K..", "....K....", "....K...." }, 0, up, K);
-                                 drawMap ({ "K.......K", "K.......K", "KKKKKKKKK" }, 0, 6, K); if (anim) set (4, 8, cyc[f % 6]); } break;
-                case chevron:  { for (int i = 0; i < 4; ++i) { set (1 + i, 2 + i + bob, K); set (7 - i, 2 + i + bob, K); } } break;
-                case metro:    { drawMap ({ "....K....", "...K.K...", "...K.K...", "..K...K..", "..K...K..", ".K.....K.", ".K.....K.", "KKKKKKKKK" }, 0, 0, K);
-                                 const int sw = anim ? (f % 6 < 3 ? -1 : 1) : 1;   // the pendulum swings; red on beat 1
-                                 const Colour pc = beatLight == 1 ? C::accent : Y;
-                                 set (4, 6, pc); set (4 + sw, 5, pc); set (4 + sw, 4, pc); set (4 + sw * 2, 3, pc); } break;
-                case power:    { const Colour c = anim && f % 4 < 2 ? T : K; rectO (1, 2, 7, 7, c); set (1, 2, Colours::transparentBlack); set (7, 2, Colours::transparentBlack);
-                                 rectF (3, 2, 3, 1, C::card); rectF (4, 0, 1, 5, c); } break;
-                case window:   { rectO (0, 1, 9, 8, K); rectF (1, 2, 7, 2, anim ? cyc[f % 6] : L); } break;
-                case arrowL:   { const int sh = anim ? -(f % 3) : 0; rectF (2 + sh, 4, 6, 1, K); for (int i = 1; i < 4; ++i) { set (2 + sh + i, 4 - i, K); set (2 + sh + i, 4 + i, K); } } break;
-                case arrowR:   { const int sh = anim ? (f % 3) : 0; rectF (1 + sh, 4, 6, 1, K); for (int i = 1; i < 4; ++i) { set (6 + sh - i, 4 - i, K); set (6 + sh - i, 4 + i, K); } } break;
-                case dup:      { const int o = anim ? (f % 4 < 2 ? 0 : 1) : 0; rectO (0, 0, 6, 6, G); rectO (2 + o, 2 + o, 6, 6, K); rectF (3 + o, 3 + o, 4, 4, anim ? cyc[f % 6] : L); } break;
-                case cross:    { const int sh = anim && f < 6 ? (f % 2 ? 1 : -1) : 0; const Colour c = on ? K : C::accent;
-                                 for (int i = 0; i < 7; ++i) { set (1 + i + sh, 1 + i, c); set (7 - i + sh, 1 + i, c); } } break;
-                case browser:  { rectO (0, 0, 9, 9, K); const Colour ln[] { P, Y, T }; const int shown = anim ? jmin (3, f / 2 + 1) : 3;
-                                 for (int i = 0; i < shown; ++i) rectF (2, 2 + i * 2, 5 - i, 1, ln[i]); } break;
-                case panel:    { rectO (0, 0, 9, 9, K); rectF (1, 5 + (anim ? (f % 4 < 2 ? 0 : -1) : 0), 7, 3, L); } break;
-                default: break;
+                char m[16][17]; for (int y = 0; y < 16; ++y) { for (int x = 0; x < 16; ++x) m[y][x] = base[(size_t) y][x]; m[y][16] = 0; }
+                auto at = [&] (int x, int y) { return base[(size_t) y][x]; };
+                auto clear = [&] { for (auto& r : m) for (int x = 0; x < 16; ++x) r[x] = '.'; };
+                const float ph = f / 12.0f * MathConstants<float>::twoPi;
+                if (anim)
+                    switch (glyph)
+                    {
+                        case play:     if (f % 6 >= 3) for (int y = 0; y < 16; ++y) for (int x = 15; x >= 0; --x) m[y][x] = x > 0 ? at (x - 1, y) : '.'; break;   // steps forward
+                        case rec:      if (f % 6 >= 3) { m[6][7] = m[6][8] = m[9][7] = m[9][8] = '.'; } break;                                                // heartbeat
+                        case timeline: { const int ys[] { 3, 6, 9, 12 }; const int sh = roundToInt (std::sin (ph) * 1.5f);                                   // lanes slide
+                                         for (int i = 0; i < 4; ++i) { const int d = sh * (i % 2 ? -1 : 1); for (int x = 0; x < 16; ++x) { const int sx = x - d; m[ys[i]][x] = sx >= 0 && sx < 16 ? at (sx, ys[i]) : '.'; } } } break;
+                        case grid:     { const int lit = (f / 3) % 4; const int py = lit / 2 == 0 ? 2 : 8, px = lit % 2 == 0 ? 2 : 10;                        // clips light up
+                                         for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) m[py + y][px + x] = 'A'; } break;
+                        case mixer:    { clear(); const int xs[] { 3, 8, 13 }, cy[] { 6, 3, 2 };                                                        // faders move
+                                         for (int i = 0; i < 3; ++i) { for (int y = 1; y < 13; ++y) m[y][xs[i]] = 'K';
+                                             const int yy = jlimit (0, 10, cy[i] + roundToInt (std::sin (ph + i * 2.0f) * 2.0f));
+                                             for (int y = 0; y < 3; ++y) for (int x = 0; x < 3; ++x) m[yy + y][xs[i] - 1 + x] = (x == 1 && y == 1) ? 'A' : 'K'; } } break;
+                        case exportUp: { const int up = roundToInt (std::abs (std::sin (f / 12.0f * MathConstants<float>::pi)) * 2.0f);                       // the arrow lifts
+                                         for (int y = 0; y < 8; ++y) for (int x = 0; x < 16; ++x) m[y][x] = y + up < 8 ? at (x, y + up) : '.'; } break;
+                        case metro:    if (f % 12 >= 6) for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) if (at (x, y) == 'A') { m[y][x] = '.'; m[y][15 - x] = 'A'; } break;   // pendulum
+                        case loop:     if (f % 12 >= 6) for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) m[y][x] = at (15 - x, 15 - y); break;          // turns
+                        case gear:     if (f % 6 >= 3) for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) m[y][x] = at (y, 15 - x); break;
+                        case plus:     if (f % 6 >= 3) for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) if (m[y][x] == 'K') m[y][x] = 'A'; break;
+                        case arrowL:   if (f % 6 >= 3) for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) m[y][x] = x < 15 ? at (x + 1, y) : '.'; break;
+                        case arrowR:   if (f % 6 >= 3) for (int y = 0; y < 16; ++y) for (int x = 15; x >= 0; --x) m[y][x] = x > 0 ? at (x - 1, y) : '.'; break;
+                        case chevron:  if (f % 6 >= 3) for (int y = 15; y >= 0; --y) for (int x = 0; x < 16; ++x) m[y][x] = y > 0 ? at (x, y - 1) : '.'; break;
+                        case cross:    if (f < 6) { const int d = f % 2 ? 1 : -1; for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) { const int sx = x - d; m[y][x] = sx >= 0 && sx < 16 ? at (sx, y) : '.'; } } break;
+                        default: break;
+                    }
+                if (glyph == metro && beatLight == 1) for (auto& r : m) for (int x = 0; x < 16; ++x) if (r[x] == 'A') r[x] = 'K';   // beat 1: the pendulum goes full red
+                // all red: the line in the chosen red, the detail a lighter tint; white on a red key
+                const Colour ink = on && (onStyle == OnStyle::redSolid || redKey) ? Colours::white : C::accent;
+                const Colour detail = ink.withMultipliedAlpha (0.55f);
+                Image spr (Image::ARGB, 16, 16, true);
+                for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x)
+                    if (m[y][x] != '.') spr.setPixelAt (x, y, m[y][x] == 'A' ? detail : ink);
+                const float scale = jmax (1.0f, std::floor (getHeight() / 26.0f)), iconW = 16 * scale, gap = iconOnly ? 0.0f : 6.0f;
+                const float x0 = std::round (contentW / 2.0f - (iconW + gap + textW) / 2), y0 = std::round (getHeight() / 2.0f - iconW / 2);
+                g.setImageResamplingQuality (Graphics::lowResamplingQuality);
+                g.setOpacity (1.0f);
+                g.drawImage (spr, Rectangle<float> (x0, y0, iconW, iconW));
+                if (! iconOnly) { g.setColour (txt); g.setFont (font); g.drawText (getButtonText(), Rectangle<float> (x0 + iconW + gap, 0, textW + 2, (float) getHeight()), Justification::centredLeft); }
+                return;
             }
-            g.setImageResamplingQuality (Graphics::lowResamplingQuality);
-            g.setOpacity (1.0f);
-            g.drawImage (spr, Rectangle<float> (x0, y0, iconW, iconW));
-            if (! iconOnly) { g.setColour (txt); g.setFont (font); g.drawText (getButtonText(), Rectangle<float> (x0 + iconW + gap, 0, textW + 2, (float) getHeight()), Justification::centredLeft); }
-            return;
         }
         if (glyph == play || glyph == stop || glyph == rec || glyph == loop)   // transport icons are solid shapes, not dots
         {
