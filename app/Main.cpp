@@ -4594,8 +4594,9 @@ struct DotButton : TextButton, Timer
                     }
                 if (glyph == metro && beatLight == 1) for (auto& r : m) for (int x = 0; x < 16; ++x) if (r[x] == 'A') r[x] = 'K';   // beat 1: the pendulum goes full red
                 // all red: the line in the chosen red, the detail a lighter tint; white on a red key
-                const Colour ink = on && (onStyle == OnStyle::redSolid || redKey) ? Colours::white : C::accent;
-                const Colour detail = ink.withMultipliedAlpha (0.55f);
+                // neutral: the line in the button's ink, details in grey; red only for REC (and white on a red key)
+                const Colour ink = on && (onStyle == OnStyle::redSolid || redKey) ? Colours::white : main;
+                const Colour detail = glyph == rec && ! on ? C::accent : ink.withMultipliedAlpha (0.45f);
                 Image spr (Image::ARGB, 16, 16, true);
                 for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x)
                     if (m[y][x] != '.') spr.setPixelAt (x, y, m[y][x] == 'A' ? detail : ink);
