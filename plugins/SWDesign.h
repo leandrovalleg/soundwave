@@ -273,7 +273,7 @@ struct LookAndFeel : juce::LookAndFeel_V4
         auto b = juce::Rectangle<int>(x, y, w, h).toFloat();
         auto vert = s.isVertical();
         auto hotT = anim(s, "hot", isActive(s));
-        auto hotInk = colour::text.interpolatedWith(colour::accent, hotT);
+        auto hotInk = colour::text2.interpolatedWith(colour::accent, hotT);
         if (style == juce::Slider::LinearBar || style == juce::Slider::LinearBarVertical)
         {
             g.setColour(colour::subtle); g.fillRoundedRectangle(b, radius::control * 0.6f);
@@ -287,13 +287,13 @@ struct LookAndFeel : juce::LookAndFeel_V4
         g.setColour(colour::line);
         g.drawLine(juce::Line<float>(start, vert ? juce::Point<float>(c.x, b.getY()) : juce::Point<float>(b.getRight(), c.y)), stroke::track);
         g.setColour(hotInk);
-        g.drawLine(juce::Line<float>(start, thumb), stroke::value);
-        // fader cap
-        auto cap = vert ? juce::Rectangle<float>(0, 0, juce::jmin(28.0f, b.getWidth()), 12.0f)
-                        : juce::Rectangle<float>(0, 0, 12.0f, juce::jmin(28.0f, b.getHeight()));
+        g.drawLine(juce::Line<float>(start, thumb), 1.5f);
+        // fader cap: a slim key
+        auto cap = vert ? juce::Rectangle<float>(0, 0, juce::jmin(24.0f, b.getWidth()), 9.0f)
+                        : juce::Rectangle<float>(0, 0, 9.0f, juce::jmin(24.0f, b.getHeight()));
         cap = cap.withCentre(thumb);
-        g.setColour(colour::card); g.fillRoundedRectangle(cap, 6.0f);
-        g.setColour(hotInk); g.drawRoundedRectangle(cap.reduced(0.75f), 6.0f, 1.5f);
+        g.setColour(colour::card); g.fillRoundedRectangle(cap, 3.0f);
+        g.setColour(colour::text.interpolatedWith(colour::accent, hotT)); g.drawRoundedRectangle(cap.reduced(0.75f), 3.0f, 1.2f);
         g.drawLine(vert ? juce::Line<float>(cap.getX() + 6, thumb.y, cap.getRight() - 6, thumb.y)
                         : juce::Line<float>(thumb.x, cap.getY() + 6, thumb.x, cap.getBottom() - 6), 1.0f);
     }

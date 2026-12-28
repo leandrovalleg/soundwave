@@ -2267,7 +2267,7 @@ struct Timeline : Component, Timer, DragAndDropTarget, FileDragAndDropTarget, Ch
                 b.setLeft (jmax ((float) headerW, b.getX()));
                 // like Logic: a band in the track's colour with the name, a lighter body, the wave in dark ink
                 const Colour tcol = Session::shownColour (*t, i);
-                const Colour wink = sw::colour::dark ? Colours::white.withAlpha (0.85f) : Colours::black.withAlpha (0.55f);
+                const Colour wink = sw::colour::dark ? Colours::white.withAlpha (0.6f) : Colours::black.withAlpha (0.55f);
                 const float band = bandH (b);
                 g.setColour (tcol); g.fillRoundedRectangle (b, 4.0f);
                 {
@@ -3383,9 +3383,9 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         }
         void paint (Graphics& g) override
         {
-            sw::paintCard (g, getLocalBounds().toFloat().reduced (3), 14.0f);
-            if (track && ! isReturn)   // the channel's colour along the top, like Logic's mixer
-            { g.setColour (session.colourOf (track)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (14, 0).withHeight (4.0f).translated (0, 7.0f), 2.0f); }
+            sw::paintCard (g, getLocalBounds().toFloat().reduced (3), 6.0f);
+            if (track && ! isReturn)   // the channel's colour along the top
+            { g.setColour (session.colourOf (track)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (10, 0).withHeight (3.0f).translated (0, 7.0f), 1.5f); }
             if (! sends.isEmpty())
             {
                 g.setColour (sw::colour::text2); g.setFont (sw::label (9.0f));
@@ -3394,7 +3394,7 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
             }
             if (isReturn || ! track)
             {
-                g.setColour (isReturn ? sw::colour::accent : sw::colour::text); g.setFont (sw::display (13.0f));
+                g.setColour (isReturn ? sw::colour::accent : sw::colour::text); g.setFont (sw::mono (12.0f));
                 g.drawText (track ? track->getName().toUpperCase() : "MASTER", getLocalBounds().reduced (12, 10).removeFromTop (16), Justification::centred);
             }
         }
@@ -3465,9 +3465,9 @@ struct ClipGrid : Component, Timer, DragAndDropTarget, FileDragAndDropTarget
         if (mixerOnly)   // names over the strips
         {
             auto trs = tracks();
-            g.setColour (sw::colour::text); g.setFont (sw::display (15.0f));
+            g.setColour (sw::colour::text); g.setFont (sw::mono (12.0f));
             for (int c = 0; c < trs.size(); ++c)
-                g.drawText (String (c + 1) + " " + trs[c]->getName().toUpperCase(), Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (8, 6), Justification::centredLeft, true);
+                g.drawText (String (c + 1).paddedLeft ('0', 2) + "  " + trs[c]->getName().toUpperCase(), Rectangle<int> (sw::space::m + c * colW, gridTop(), colW, headerH).reduced (8, 6), Justification::centredLeft, true);
             return;
         }
         // ESCENAS, like Ableton's Session view: a column per track headed in its colour, every clip a block of that colour,
