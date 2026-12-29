@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="800" viewBox="0 0 900 800">
+<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1" dy="2.5" stdDeviation="1.6" flood-opacity=".4"/></filter>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-opacity=".25"/></filter>
+<filter id="glow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<radialGradient id="mknob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f7a3c2"/><stop offset=".6" stop-color="#e2407e"/><stop offset="1" stop-color="#8a1c45"/></radialGradient>
+<radialGradient id="port" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#ffd6e2"/><stop offset="1" stop-color="#f4bccd"/></radialGradient>
+<linearGradient id="frostP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6ee"/><stop offset="1" stop-color="#f3c6d4"/></linearGradient></defs>
+<rect width="900" height="800" fill="#e6e6e4"/>
+<rect x="120.0" y="70.0" width="660.0" height="680.0" rx="35.0" fill="#f3f3f1" filter="url(#drop)" stroke="#d6d6d4"/>
+<circle cx="140.0" cy="90.0" r="8.5" fill="#b9babd" stroke="#8a8b8e"/>
+<line x1="135.5" y1="90.0" x2="144.5" y2="90.0" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<line x1="140.0" y1="94.5" x2="140.0" y2="85.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<circle cx="760.0" cy="90.0" r="8.5" fill="#b9babd" stroke="#8a8b8e"/>
+<line x1="755.5" y1="90.0" x2="764.5" y2="90.0" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<line x1="760.0" y1="94.5" x2="760.0" y2="85.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<circle cx="140.0" cy="730.0" r="8.5" fill="#b9babd" stroke="#8a8b8e"/>
+<line x1="135.5" y1="730.0" x2="144.5" y2="730.0" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<line x1="140.0" y1="734.5" x2="140.0" y2="725.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<circle cx="760.0" cy="730.0" r="8.5" fill="#b9babd" stroke="#8a8b8e"/>
+<line x1="755.5" y1="730.0" x2="764.5" y2="730.0" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<line x1="760.0" y1="734.5" x2="760.0" y2="725.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+<circle cx="330.0" cy="290.0" r="165.0" fill="#d9d9d6" />
+<circle cx="330.0" cy="290.0" r="155.0" fill="url(#port)" />
+<circle cx="355.0" cy="290.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="347.7" cy="272.3" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="330.0" cy="265.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="312.3" cy="272.3" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="305.0" cy="290.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="312.3" cy="307.7" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="330.0" cy="315.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="347.7" cy="307.7" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="381.8" cy="279.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="372.9" cy="258.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="356.5" cy="244.1" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="335.5" cy="237.3" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="313.6" cy="239.6" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="294.5" cy="250.6" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="281.6" cy="268.4" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="277.0" cy="290.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="281.6" cy="311.6" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="294.5" cy="329.4" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="313.6" cy="340.4" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="335.5" cy="342.7" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="356.5" cy="335.9" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="372.9" cy="321.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="381.8" cy="301.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="407.7" cy="267.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="398.1" cy="246.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="383.0" cy="228.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="363.6" cy="216.3" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="341.5" cy="209.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="318.5" cy="209.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="296.4" cy="216.3" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="277.0" cy="228.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="261.9" cy="246.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="252.3" cy="267.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="249.0" cy="290.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="252.3" cy="312.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="261.9" cy="333.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="277.0" cy="351.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="296.4" cy="363.7" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="318.5" cy="370.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="341.5" cy="370.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="363.6" cy="363.7" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="383.0" cy="351.2" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="398.1" cy="333.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="407.7" cy="312.8" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="411.0" cy="290.0" r="3.8" fill="#d71921" filter="url(#glow)"/>
+<circle cx="433.3" cy="255.2" r="3.8" fill="#eaa4b9" />
+<circle cx="423.4" cy="233.8" r="3.8" fill="#eaa4b9" />
+<circle cx="409.1" cy="215.0" r="3.8" fill="#eaa4b9" />
+<circle cx="391.2" cy="199.8" r="3.8" fill="#eaa4b9" />
+<circle cx="370.3" cy="188.7" r="3.8" fill="#eaa4b9" />
+<circle cx="347.6" cy="182.4" r="3.8" fill="#eaa4b9" />
+<circle cx="324.1" cy="181.2" r="3.8" fill="#eaa4b9" />
+<circle cx="300.8" cy="185.0" r="3.8" fill="#eaa4b9" />
+<circle cx="278.9" cy="193.7" r="3.8" fill="#eaa4b9" />
+<circle cx="259.4" cy="206.9" r="3.8" fill="#eaa4b9" />
+<circle cx="243.2" cy="224.0" r="3.8" fill="#eaa4b9" />
+<circle cx="231.1" cy="244.2" r="3.8" fill="#eaa4b9" />
+<circle cx="223.5" cy="266.6" r="3.8" fill="#eaa4b9" />
+<circle cx="221.0" cy="290.0" r="3.8" fill="#eaa4b9" />
+<circle cx="223.5" cy="313.4" r="3.8" fill="#eaa4b9" />
+<circle cx="231.1" cy="335.8" r="3.8" fill="#eaa4b9" />
+<circle cx="243.2" cy="356.0" r="3.8" fill="#eaa4b9" />
+<circle cx="259.4" cy="373.1" r="3.8" fill="#eaa4b9" />
+<circle cx="278.9" cy="386.3" r="3.8" fill="#eaa4b9" />
+<circle cx="300.8" cy="395.0" r="3.8" fill="#eaa4b9" />
+<circle cx="324.1" cy="398.8" r="3.8" fill="#eaa4b9" />
+<circle cx="347.6" cy="397.6" r="3.8" fill="#eaa4b9" />
+<circle cx="370.3" cy="391.3" r="3.8" fill="#eaa4b9" />
+<circle cx="391.2" cy="380.2" r="3.8" fill="#eaa4b9" />
+<circle cx="409.1" cy="365.0" r="3.8" fill="#eaa4b9" />
+<circle cx="423.4" cy="346.2" r="3.8" fill="#eaa4b9" />
+<circle cx="433.3" cy="324.8" r="3.8" fill="#eaa4b9" />
+<circle cx="438.4" cy="301.8" r="3.8" fill="#eaa4b9" />
+<circle cx="438.4" cy="278.2" r="3.8" fill="#eaa4b9" />
+<circle cx="458.7" cy="243.1" r="3.8" fill="#eaa4b9" />
+<circle cx="448.6" cy="221.5" r="3.8" fill="#eaa4b9" />
+<circle cx="434.9" cy="201.9" r="3.8" fill="#eaa4b9" />
+<circle cx="418.1" cy="185.1" r="3.8" fill="#eaa4b9" />
+<circle cx="398.5" cy="171.4" r="3.8" fill="#eaa4b9" />
+<circle cx="376.9" cy="161.3" r="3.8" fill="#eaa4b9" />
+<circle cx="353.8" cy="155.1" r="3.8" fill="#eaa4b9" />
+<circle cx="330.0" cy="153.0" r="3.8" fill="#eaa4b9" />
+<circle cx="306.2" cy="155.1" r="3.8" fill="#eaa4b9" />
+<circle cx="283.1" cy="161.3" r="3.8" fill="#eaa4b9" />
+<circle cx="261.5" cy="171.4" r="3.8" fill="#eaa4b9" />
+<circle cx="241.9" cy="185.1" r="3.8" fill="#eaa4b9" />
+<circle cx="225.1" cy="201.9" r="3.8" fill="#eaa4b9" />
+<circle cx="211.4" cy="221.5" r="3.8" fill="#eaa4b9" />
+<circle cx="201.3" cy="243.1" r="3.8" fill="#eaa4b9" />
+<circle cx="195.1" cy="266.2" r="3.8" fill="#eaa4b9" />
+<circle cx="193.0" cy="290.0" r="3.8" fill="#eaa4b9" />
+<circle cx="195.1" cy="313.8" r="3.8" fill="#eaa4b9" />
+<circle cx="201.3" cy="336.9" r="3.8" fill="#eaa4b9" />
+<circle cx="211.4" cy="358.5" r="3.8" fill="#eaa4b9" />
+<circle cx="225.1" cy="378.1" r="3.8" fill="#eaa4b9" />
+<circle cx="241.9" cy="394.9" r="3.8" fill="#eaa4b9" />
+<circle cx="261.5" cy="408.6" r="3.8" fill="#eaa4b9" />
+<circle cx="283.1" cy="418.7" r="3.8" fill="#eaa4b9" />
+<circle cx="306.2" cy="424.9" r="3.8" fill="#eaa4b9" />
+<circle cx="330.0" cy="427.0" r="3.8" fill="#eaa4b9" />
+<circle cx="353.8" cy="424.9" r="3.8" fill="#eaa4b9" />
+<circle cx="376.9" cy="418.7" r="3.8" fill="#eaa4b9" />
+<circle cx="398.5" cy="408.6" r="3.8" fill="#eaa4b9" />
+<circle cx="418.1" cy="394.9" r="3.8" fill="#eaa4b9" />
+<circle cx="434.9" cy="378.1" r="3.8" fill="#eaa4b9" />
+<circle cx="448.6" cy="358.5" r="3.8" fill="#eaa4b9" />
+<circle cx="458.7" cy="336.9" r="3.8" fill="#eaa4b9" />
+<circle cx="464.9" cy="313.8" r="3.8" fill="#eaa4b9" />
+<circle cx="467.0" cy="290.0" r="3.8" fill="#eaa4b9" />
+<circle cx="464.9" cy="266.2" r="3.8" fill="#eaa4b9" />
+<circle cx="330.0" cy="290.0" r="6.0" fill="#d71921" filter="url(#glow)"/>
+<text x="330.0" y="475.0" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5">HEAT</text>
+<text x="560.0" y="130.0" font-family="Doto" font-weight="900" font-size="30.0" text-anchor="start" dominant-baseline="central" fill="#111" letter-spacing=".5">GLOW</text>
+<text x="560.0" y="157.5" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="start" dominant-baseline="central" fill="#555" letter-spacing=".5">TUBE DRIVE  /  GL-1</text>
+<line x1="633.8" y1="296.2" x2="629.2" y2="300.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="621.1" y="308.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 621.1 308.9)">0</text>
+<line x1="624.8" y1="281.4" x2="621.5" y2="282.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="623.5" y1="264.2" x2="620.0" y2="263.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="630.1" y1="248.3" x2="627.2" y2="246.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="643.2" y1="237.0" x2="641.6" y2="233.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="660.0" y1="233.0" x2="660.0" y2="226.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="676.8" y1="237.0" x2="678.4" y2="233.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="689.9" y1="248.3" x2="692.8" y2="246.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="696.5" y1="264.2" x2="700.0" y2="263.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="695.2" y1="281.4" x2="698.5" y2="282.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="686.2" y1="296.2" x2="690.8" y2="300.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="698.9" y="308.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 698.9 308.9)">36</text>
+<circle cx="660.0" cy="270.0" r="28.0" fill="url(#mknob)" filter="url(#sh)"/>
+<circle cx="660.0" cy="270.0" r="26.2" fill="url(#mknob)" stroke="#0002"/>
+<line x1="663.2" y1="263.8" x2="669.8" y2="250.8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<text x="660.0" y="345.0" font-family="Space Mono" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">DRIVE</text>
+<line x1="633.8" y1="456.2" x2="629.2" y2="460.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="621.1" y="468.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 621.1 468.9)">0</text>
+<line x1="624.8" y1="441.4" x2="621.5" y2="442.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="623.5" y1="424.2" x2="620.0" y2="423.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="630.1" y1="408.3" x2="627.2" y2="406.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="643.2" y1="397.0" x2="641.6" y2="393.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="660.0" y1="393.0" x2="660.0" y2="386.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="676.8" y1="397.0" x2="678.4" y2="393.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="689.9" y1="408.3" x2="692.8" y2="406.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="696.5" y1="424.2" x2="700.0" y2="423.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="695.2" y1="441.4" x2="698.5" y2="442.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="686.2" y1="456.2" x2="690.8" y2="460.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="698.9" y="468.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 698.9 468.9)">100</text>
+<circle cx="660.0" cy="430.0" r="28.0" fill="#e3e3e0" filter="url(#sh)"/>
+<circle cx="660.0" cy="430.0" r="26.2" fill="#e3e3e0" stroke="#0002"/>
+<line x1="656.8" y1="423.8" x2="650.2" y2="410.8" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>
+<text x="660.0" y="505.0" font-family="Space Mono" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">WARMTH</text>
+<line x1="183.8" y1="636.2" x2="179.2" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="171.1" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 171.1 648.9)">1K</text>
+<line x1="174.8" y1="621.4" x2="171.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="173.5" y1="604.2" x2="170.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="180.1" y1="588.3" x2="177.2" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="193.2" y1="577.0" x2="191.6" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="210.0" y1="573.0" x2="210.0" y2="566.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="226.8" y1="577.0" x2="228.4" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="239.9" y1="588.3" x2="242.8" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="246.5" y1="604.2" x2="250.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="245.2" y1="621.4" x2="248.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="236.2" y1="636.2" x2="240.8" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="248.9" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 248.9 648.9)">20K</text>
+<circle cx="210.0" cy="610.0" r="28.0" fill="#e3e3e0" filter="url(#sh)"/>
+<circle cx="210.0" cy="610.0" r="26.2" fill="#e3e3e0" stroke="#0002"/>
+<line x1="210.0" y1="603.0" x2="210.0" y2="588.5" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>
+<text x="210.0" y="685.0" font-family="Space Mono" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">TONE</text>
+<line x1="333.8" y1="636.2" x2="329.2" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="321.1" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 321.1 648.9)">0</text>
+<line x1="324.8" y1="621.4" x2="321.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="323.5" y1="604.2" x2="320.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="330.1" y1="588.3" x2="327.2" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="343.2" y1="577.0" x2="341.6" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="360.0" y1="573.0" x2="360.0" y2="566.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="376.8" y1="577.0" x2="378.4" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="389.9" y1="588.3" x2="392.8" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="396.5" y1="604.2" x2="400.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="395.2" y1="621.4" x2="398.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="386.2" y1="636.2" x2="390.8" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="398.9" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 398.9 648.9)">100</text>
+<circle cx="360.0" cy="610.0" r="28.0" fill="#0d0d0f" filter="url(#sh)"/>
+<circle cx="360.0" cy="610.0" r="26.2" fill="#0d0d0f" stroke="#0002"/>
+<line x1="364.9" y1="614.9" x2="375.2" y2="625.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<text x="360.0" y="685.0" font-family="Space Mono" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">MIX</text>
+<line x1="483.8" y1="636.2" x2="479.2" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="471.1" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(-135.0 471.1 648.9)">-24</text>
+<line x1="474.8" y1="621.4" x2="471.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="473.5" y1="604.2" x2="470.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="480.1" y1="588.3" x2="477.2" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="493.2" y1="577.0" x2="491.6" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="510.0" y1="573.0" x2="510.0" y2="566.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="526.8" y1="577.0" x2="528.4" y2="573.9" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="539.9" y1="588.3" x2="542.8" y2="586.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="546.5" y1="604.2" x2="550.0" y2="603.7" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="545.2" y1="621.4" x2="548.5" y2="622.5" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<line x1="536.2" y1="636.2" x2="540.8" y2="640.8" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+<text x="548.9" y="648.9" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5" transform="rotate(135.0 548.9 648.9)">+12</text>
+<circle cx="510.0" cy="610.0" r="28.0" fill="#0d0d0f" filter="url(#sh)"/>
+<circle cx="510.0" cy="610.0" r="26.2" fill="#0d0d0f" stroke="#0002"/>
+<line x1="510.0" y1="603.0" x2="510.0" y2="588.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<text x="510.0" y="685.0" font-family="Space Mono" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">OUTPUT</text>
+<circle cx="680.0" cy="610.0" r="38.0" fill="url(#frostP)" filter="url(#sh)"/>
+<circle cx="680.0" cy="595.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="674.5" cy="601.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="685.5" cy="601.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="671.8" cy="606.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="680.0" cy="606.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="688.2" cy="606.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="669.0" cy="612.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="691.0" cy="612.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="669.0" cy="617.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="680.0" cy="614.8" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="691.0" cy="617.5" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="674.5" cy="623.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<circle cx="685.5" cy="623.0" r="1.9" fill="#d71921" filter="url(#glow)"/>
+<text x="680.0" y="660.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#555" letter-spacing=".5">BYPASS</text>
+</svg>

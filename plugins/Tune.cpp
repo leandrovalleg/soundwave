@@ -89,6 +89,7 @@ struct Tune : SWEffect
             {
                 hopCount = 0;
                 float f = detect(lo[r], hi[r]);
+                heard = f;                                                  // for the UI meter
                 targetRatio = f > 0 ? std::pow(snap(f) / f, amount) : 1.0f;
             }
             ratio = smooth * ratio + (1 - smooth) * targetRatio;
@@ -117,5 +118,6 @@ struct Tune : SWEffect
     std::vector<float> ring, diff, dly, dly2[2];
     int ringPos = 0, hopCount = 0, wpos = 0;
     float phase = 0, ratio = 1, targetRatio = 1;
+    std::atomic<float> heard { 0 };                                     // last detected pitch, Hz (0 = none)
 };
 SW_ENTRY(Tune)

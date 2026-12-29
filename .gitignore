@@ -4,4 +4,6 @@ app/build/
 shots/all/
 *.user
 .DS_Store
+hardware-test/_pods_tmp.py
+hardware-test/HW/build/
 SoundWave-Linux.deb

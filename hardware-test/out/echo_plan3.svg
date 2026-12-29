@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900.0" height="558.0" viewBox="0 0 900.0 558.0">
+<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="3" stdDeviation="2" flood-opacity=".45"/></filter>
+<filter id="glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="oak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8834f"/><stop offset=".5" stop-color="#d4a46e"/><stop offset="1" stop-color="#b07a46"/></linearGradient>
+<linearGradient id="al" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcdddf"/><stop offset="1" stop-color="#c4c5c8"/></linearGradient>
+<linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e4e1"/></linearGradient></defs>
+<rect width="900.0" height="558.0" fill="#e6e6e4"/>
+<rect x="0.0" y="0.0" width="40.5" height="558.0" rx="13.5" fill="url(#oak)" />
+<rect x="859.5" y="0.0" width="40.5" height="558.0" rx="13.5" fill="url(#oak)" />
+<line x1="4.5" y1="9.0" x2="7.199999999999974" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<line x1="18.0" y1="9.0" x2="20.699999999999974" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<line x1="29.25" y1="9.0" x2="31.949999999999974" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<line x1="868.5" y1="9.0" x2="871.1999999999999" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<line x1="879.75" y1="9.0" x2="882.4499999999999" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<line x1="891.0" y1="9.0" x2="893.6999999999999" y2="549.0" stroke="#8a5a30" stroke-opacity=".35" stroke-width="1"/>
+<rect x="40.5" y="0.0" width="819.0" height="558.0" rx="6.8" fill="url(#al)" />
+<circle cx="63.0" cy="27.0" r="8.1" fill="#9a9b9e" stroke="#0003"/>
+<path d="M58.5,27.0 h9.0 M63.0,31.5 v9.0" stroke="#555" stroke-width="1.2"/>
+<circle cx="837.0" cy="27.0" r="8.1" fill="#9a9b9e" stroke="#0003"/>
+<path d="M832.5,27.0 h9.0 M837.0,31.5 v9.0" stroke="#555" stroke-width="1.2"/>
+<circle cx="63.0" cy="531.0" r="8.1" fill="#9a9b9e" stroke="#0003"/>
+<path d="M58.5,531.0 h9.0 M63.0,535.5 v9.0" stroke="#555" stroke-width="1.2"/>
+<circle cx="837.0" cy="531.0" r="8.1" fill="#9a9b9e" stroke="#0003"/>
+<path d="M832.5,531.0 h9.0 M837.0,535.5 v9.0" stroke="#555" stroke-width="1.2"/>
+<circle cx="135.0" cy="40.5" r="13.5" fill="#b9babd" stroke="#777" filter="url(#sh)"/>
+<circle cx="135.0" cy="40.5" r="6.3" fill="#111" />
+<text x="135.0" y="65.2" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">IN</text>
+<circle cx="198.0" cy="40.5" r="13.5" fill="#b9babd" stroke="#777" filter="url(#sh)"/>
+<circle cx="198.0" cy="40.5" r="6.3" fill="#111" />
+<text x="198.0" y="65.2" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">OUT</text>
+<line x1="513.2" y1="58.3" x2="509.4" y2="62.1" stroke="#333" stroke-width=".8"/>
+<line x1="506.3" y1="45.4" x2="501.0" y2="46.5" stroke="#333" stroke-width=".8"/>
+<line x1="507.7" y1="30.9" x2="502.7" y2="28.8" stroke="#333" stroke-width=".8"/>
+<line x1="517.0" y1="19.5" x2="514.0" y2="15.1" stroke="#333" stroke-width=".8"/>
+<line x1="531.0" y1="15.3" x2="531.0" y2="9.9" stroke="#333" stroke-width=".8"/>
+<line x1="545.0" y1="19.5" x2="548.0" y2="15.1" stroke="#333" stroke-width=".8"/>
+<line x1="554.3" y1="30.9" x2="559.3" y2="28.8" stroke="#333" stroke-width=".8"/>
+<line x1="555.7" y1="45.4" x2="561.0" y2="46.5" stroke="#333" stroke-width=".8"/>
+<line x1="548.8" y1="58.3" x2="552.6" y2="62.1" stroke="#333" stroke-width=".8"/>
+<circle cx="531.0" cy="40.5" r="18.9" fill="#2f5fd8" filter="url(#sh)"/>
+<line x1="531.0" y1="24.3" x2="531.0" y2="21.6" stroke="#0004" stroke-width=".8"/>
+<line x1="535.2" y1="24.9" x2="535.9" y2="22.2" stroke="#0004" stroke-width=".8"/>
+<line x1="539.1" y1="26.5" x2="540.4" y2="24.1" stroke="#0004" stroke-width=".8"/>
+<line x1="542.5" y1="29.0" x2="544.4" y2="27.1" stroke="#0004" stroke-width=".8"/>
+<line x1="545.0" y1="32.4" x2="547.4" y2="31.0" stroke="#0004" stroke-width=".8"/>
+<line x1="546.6" y1="36.3" x2="549.3" y2="35.6" stroke="#0004" stroke-width=".8"/>
+<line x1="547.2" y1="40.5" x2="549.9" y2="40.5" stroke="#0004" stroke-width=".8"/>
+<line x1="546.6" y1="44.7" x2="549.3" y2="45.4" stroke="#0004" stroke-width=".8"/>
+<line x1="545.0" y1="48.6" x2="547.4" y2="50.0" stroke="#0004" stroke-width=".8"/>
+<line x1="542.5" y1="52.0" x2="544.4" y2="53.9" stroke="#0004" stroke-width=".8"/>
+<line x1="539.1" y1="54.5" x2="540.4" y2="56.9" stroke="#0004" stroke-width=".8"/>
+<line x1="535.2" y1="56.1" x2="535.9" y2="58.8" stroke="#0004" stroke-width=".8"/>
+<line x1="531.0" y1="56.7" x2="531.0" y2="59.4" stroke="#0004" stroke-width=".8"/>
+<line x1="526.8" y1="56.1" x2="526.1" y2="58.8" stroke="#0004" stroke-width=".8"/>
+<line x1="522.9" y1="54.5" x2="521.6" y2="56.9" stroke="#0004" stroke-width=".8"/>
+<line x1="519.5" y1="52.0" x2="517.6" y2="53.9" stroke="#0004" stroke-width=".8"/>
+<line x1="517.0" y1="48.6" x2="514.6" y2="50.0" stroke="#0004" stroke-width=".8"/>
+<line x1="515.4" y1="44.7" x2="512.7" y2="45.4" stroke="#0004" stroke-width=".8"/>
+<line x1="514.8" y1="40.5" x2="512.1" y2="40.5" stroke="#0004" stroke-width=".8"/>
+<line x1="515.4" y1="36.3" x2="512.7" y2="35.6" stroke="#0004" stroke-width=".8"/>
+<line x1="517.0" y1="32.4" x2="514.6" y2="31.0" stroke="#0004" stroke-width=".8"/>
+<line x1="519.5" y1="29.0" x2="517.6" y2="27.1" stroke="#0004" stroke-width=".8"/>
+<line x1="522.9" y1="26.5" x2="521.6" y2="24.1" stroke="#0004" stroke-width=".8"/>
+<line x1="526.8" y1="24.9" x2="526.1" y2="22.2" stroke="#0004" stroke-width=".8"/>
+<line x1="531.0" y1="40.5" x2="520.6584000178938" y2="31.82236726923173" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+<text x="531.0" y="74.2" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">LOW CUT</text>
+<line x1="603.2" y1="58.3" x2="599.4" y2="62.1" stroke="#333" stroke-width=".8"/>
+<line x1="596.3" y1="45.4" x2="591.0" y2="46.5" stroke="#333" stroke-width=".8"/>
+<line x1="597.7" y1="30.9" x2="592.7" y2="28.8" stroke="#333" stroke-width=".8"/>
+<line x1="607.0" y1="19.5" x2="604.0" y2="15.1" stroke="#333" stroke-width=".8"/>
+<line x1="621.0" y1="15.3" x2="621.0" y2="9.9" stroke="#333" stroke-width=".8"/>
+<line x1="635.0" y1="19.5" x2="638.0" y2="15.1" stroke="#333" stroke-width=".8"/>
+<line x1="644.3" y1="30.9" x2="649.3" y2="28.8" stroke="#333" stroke-width=".8"/>
+<line x1="645.7" y1="45.4" x2="651.0" y2="46.5" stroke="#333" stroke-width=".8"/>
+<line x1="638.8" y1="58.3" x2="642.6" y2="62.1" stroke="#333" stroke-width=".8"/>
+<circle cx="621.0" cy="40.5" r="18.9" fill="#2f5fd8" filter="url(#sh)"/>
+<line x1="621.0" y1="24.3" x2="621.0" y2="21.6" stroke="#0004" stroke-width=".8"/>
+<line x1="625.2" y1="24.9" x2="625.9" y2="22.2" stroke="#0004" stroke-width=".8"/>
+<line x1="629.1" y1="26.5" x2="630.4" y2="24.1" stroke="#0004" stroke-width=".8"/>
+<line x1="632.5" y1="29.0" x2="634.4" y2="27.1" stroke="#0004" stroke-width=".8"/>
+<line x1="635.0" y1="32.4" x2="637.4" y2="31.0" stroke="#0004" stroke-width=".8"/>
+<line x1="636.6" y1="36.3" x2="639.3" y2="35.6" stroke="#0004" stroke-width=".8"/>
+<line x1="637.2" y1="40.5" x2="639.9" y2="40.5" stroke="#0004" stroke-width=".8"/>
+<line x1="636.6" y1="44.7" x2="639.3" y2="45.4" stroke="#0004" stroke-width=".8"/>
+<line x1="635.0" y1="48.6" x2="637.4" y2="50.0" stroke="#0004" stroke-width=".8"/>
+<line x1="632.5" y1="52.0" x2="634.4" y2="53.9" stroke="#0004" stroke-width=".8"/>
+<line x1="629.1" y1="54.5" x2="630.4" y2="56.9" stroke="#0004" stroke-width=".8"/>
+<line x1="625.2" y1="56.1" x2="625.9" y2="58.8" stroke="#0004" stroke-width=".8"/>
+<line x1="621.0" y1="56.7" x2="621.0" y2="59.4" stroke="#0004" stroke-width=".8"/>
+<line x1="616.8" y1="56.1" x2="616.1" y2="58.8" stroke="#0004" stroke-width=".8"/>
+<line x1="612.9" y1="54.5" x2="611.6" y2="56.9" stroke="#0004" stroke-width=".8"/>
+<line x1="609.5" y1="52.0" x2="607.6" y2="53.9" stroke="#0004" stroke-width=".8"/>
+<line x1="607.0" y1="48.6" x2="604.6" y2="50.0" stroke="#0004" stroke-width=".8"/>
+<line x1="605.4" y1="44.7" x2="602.7" y2="45.4" stroke="#0004" stroke-width=".8"/>
+<line x1="604.8" y1="40.5" x2="602.1" y2="40.5" stroke="#0004" stroke-width=".8"/>
+<line x1="605.4" y1="36.3" x2="602.7" y2="35.6" stroke="#0004" stroke-width=".8"/>
+<line x1="607.0" y1="32.4" x2="604.6" y2="31.0" stroke="#0004" stroke-width=".8"/>
+<line x1="609.5" y1="29.0" x2="607.6" y2="27.1" stroke="#0004" stroke-width=".8"/>
+<line x1="612.9" y1="26.5" x2="611.6" y2="24.1" stroke="#0004" stroke-width=".8"/>
+<line x1="616.8" y1="24.9" x2="616.1" y2="22.2" stroke="#0004" stroke-width=".8"/>
+<line x1="621.0" y1="40.5" x2="633.6858503806097" y2="35.882728065103464" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+<text x="621.0" y="74.2" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="middle" dominant-baseline="central" fill="#111" letter-spacing=".5">HIGH CUT</text>
+<rect x="63.0" y="94.5" width="594.0" height="427.5" rx="11.2" fill="#141415" />
+<rect x="63.0" y="94.5" width="594.0" height="6.3" rx="1.8" fill="#2f5fd8" />
+<text x="90.0" y="123.8" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="start" dominant-baseline="central" fill="#8a8a88" letter-spacing=".5">REPEATS</text>
+<rect x="193.0" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="209.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="225.5" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="241.6" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="257.8" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="274.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="290.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="306.4" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="322.7" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="338.8" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="355.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="371.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="387.5" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="403.7" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="419.8" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="436.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="452.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="468.5" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="484.7" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="500.9" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="517.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="533.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="549.4" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="565.6" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="581.9" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="598.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="614.2" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="630.4" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#2a0c0c" />
+<rect x="193.0" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="1.00" filter="url(#glow)"/>
+<rect x="274.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="0.78" filter="url(#glow)"/>
+<rect x="355.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="0.61" filter="url(#glow)"/>
+<rect x="436.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="0.48" filter="url(#glow)"/>
+<rect x="517.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="0.38" filter="url(#glow)"/>
+<rect x="598.1" y="119.7" width="9.9" height="8.1" rx="1.3" fill="#d71921" opacity="0.30" filter="url(#glow)"/>
+<rect x="73.8" y="181.8" width="50.4" height="50.4" rx="6.3" fill="#000" />
+<rect x="76.5" y="184.5" width="45.0" height="45.0" rx="5.9" fill="#2f5fd8" filter="url(#sh)"/>
+<text x="99.0" y="207.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#fff" letter-spacing=".5">P-P</text>
+<rect x="91.8" y="171.9" width="14.4" height="4.5" rx="1.3" fill="#d71921" filter="url(#glow)"/>
+<rect x="127.8" y="181.8" width="50.4" height="50.4" rx="6.3" fill="#000" />
+<rect x="130.5" y="184.5" width="45.0" height="45.0" rx="5.9" fill="#262628" filter="url(#sh)"/>
+<text x="153.0" y="207.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#bbb" letter-spacing=".5">MONO</text>
+<rect x="145.8" y="171.9" width="14.4" height="4.5" rx="1.3" fill="#3a1212" />
+<rect x="73.8" y="307.8" width="50.4" height="50.4" rx="6.3" fill="#000" />
+<rect x="76.5" y="310.5" width="45.0" height="45.0" rx="5.9" fill="#262628" filter="url(#sh)"/>
+<text x="99.0" y="333.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#bbb" letter-spacing=".5">FREE</text>
+<rect x="91.8" y="297.9" width="14.4" height="4.5" rx="1.3" fill="#3a1212" />
+<rect x="127.8" y="307.8" width="50.4" height="50.4" rx="6.3" fill="#000" />
+<rect x="130.5" y="310.5" width="45.0" height="45.0" rx="5.9" fill="#2f5fd8" filter="url(#sh)"/>
+<text x="153.0" y="333.0" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#fff" letter-spacing=".5">SYNC</text>
+<rect x="145.8" y="297.9" width="14.4" height="4.5" rx="1.3" fill="#d71921" filter="url(#glow)"/>
+<text x="126.0" y="252.0" font-family="Space Mono" font-weight="700" font-size="7.6" text-anchor="middle" dominant-baseline="central" fill="#8a8a88" letter-spacing=".5">STEREO</text>
+<text x="126.0" y="378.0" font-family="Space Mono" font-weight="700" font-size="7.6" text-anchor="middle" dominant-baseline="central" fill="#8a8a88" letter-spacing=".5">TIME MODE</text>
+<text x="207.0" y="174.6" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="start" dominant-baseline="central" fill="#d0d0ce" letter-spacing=".5">TIME</text>
+<text x="630.0" y="174.6" font-family="Doto" font-weight="900" font-size="11.7" text-anchor="end" dominant-baseline="central" fill="#d71921" letter-spacing=".5">350 MS</text>
+<rect x="207.0" y="192.2" width="423.0" height="11.7" rx="5.4" fill="#000" stroke="#2b2b2d"/>
+<rect x="211.5" y="196.0" width="173.9" height="4.0" rx="1.8" fill="#d71921" opacity=".85" filter="url(#glow)"/>
+<line x1="207.0" y1="211.5" x2="207.0" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="249.29999999999998" y1="211.5" x2="249.29999999999998" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="291.59999999999997" y1="211.5" x2="291.59999999999997" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="333.90000000000003" y1="211.5" x2="333.90000000000003" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="376.2" y1="211.5" x2="376.2" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="418.5" y1="211.5" x2="418.5" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="460.8" y1="211.5" x2="460.8" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="503.09999999999997" y1="211.5" x2="503.09999999999997" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="545.4" y1="211.5" x2="545.4" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="587.7" y1="211.5" x2="587.7" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<line x1="630.0" y1="211.5" x2="630.0" y2="216.9" stroke="#55555a" stroke-width="1"/>
+<rect x="371.2" y="179.1" width="27.0" height="37.8" rx="4.5" fill="#2f5fd8" filter="url(#sh)"/>
+<rect x="382.9" y="182.7" width="3.6" height="30.6" rx="0.9" fill="#fff" />
+<text x="207.0" y="278.1" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="start" dominant-baseline="central" fill="#d0d0ce" letter-spacing=".5">FEEDBACK</text>
+<text x="630.0" y="278.1" font-family="Doto" font-weight="900" font-size="11.7" text-anchor="end" dominant-baseline="central" fill="#d71921" letter-spacing=".5">40 %</text>
+<rect x="207.0" y="295.7" width="423.0" height="11.7" rx="5.4" fill="#000" stroke="#2b2b2d"/>
+<rect x="211.5" y="299.5" width="227.7" height="4.1" rx="1.8" fill="#d71921" opacity=".85" filter="url(#glow)"/>
+<line x1="207.0" y1="315.0" x2="207.0" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="249.29999999999998" y1="315.0" x2="249.29999999999998" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="291.59999999999997" y1="315.0" x2="291.59999999999997" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="333.90000000000003" y1="315.0" x2="333.90000000000003" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="376.2" y1="315.0" x2="376.2" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="418.5" y1="315.0" x2="418.5" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="460.8" y1="315.0" x2="460.8" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="503.09999999999997" y1="315.0" x2="503.09999999999997" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="545.4" y1="315.0" x2="545.4" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="587.7" y1="315.0" x2="587.7" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="630.0" y1="315.0" x2="630.0" y2="320.40000000000003" stroke="#55555a" stroke-width="1"/>
+<rect x="426.2" y="282.6" width="27.0" height="37.8" rx="4.5" fill="#2f5fd8" filter="url(#sh)"/>
+<rect x="437.8" y="286.2" width="3.6" height="30.6" rx="0.9" fill="#fff" />
+<text x="207.0" y="381.6" font-family="Space Mono" font-weight="700" font-size="9.0" text-anchor="start" dominant-baseline="central" fill="#d0d0ce" letter-spacing=".5">MIX</text>
+<text x="630.0" y="381.6" font-family="Doto" font-weight="900" font-size="11.7" text-anchor="end" dominant-baseline="central" fill="#d71921" letter-spacing=".5">25 %</text>
+<rect x="207.0" y="399.2" width="423.0" height="11.7" rx="5.4" fill="#000" stroke="#2b2b2d"/>
+<rect x="211.5" y="403.0" width="103.5" height="4.0" rx="1.8" fill="#d71921" opacity=".85" filter="url(#glow)"/>
+<line x1="207.0" y1="418.5" x2="207.0" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="249.29999999999998" y1="418.5" x2="249.29999999999998" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="291.59999999999997" y1="418.5" x2="291.59999999999997" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="333.90000000000003" y1="418.5" x2="333.90000000000003" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="376.2" y1="418.5" x2="376.2" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="418.5" y1="418.5" x2="418.5" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="460.8" y1="418.5" x2="460.8" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="503.09999999999997" y1="418.5" x2="503.09999999999997" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="545.4" y1="418.5" x2="545.4" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="587.7" y1="418.5" x2="587.7" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<line x1="630.0" y1="418.5" x2="630.0" y2="423.90000000000003" stroke="#55555a" stroke-width="1"/>
+<rect x="299.2" y="386.1" width="27.0" height="37.8" rx="4.5" fill="#2f5fd8" filter="url(#sh)"/>
+<rect x="310.9" y="389.7" width="3.6" height="30.6" rx="0.9" fill="#fff" />
+<text x="765.0" y="130.5" font-family="Space Mono" font-weight="700" font-size="8.5" text-anchor="middle" dominant-baseline="central" fill="#333" letter-spacing=".5">DIVISION</text>
+<rect x="686.7" y="164.7" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="688.5" y="166.5" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="711.0" y="189.0" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">1/2</text>
+<rect x="703.8" y="155.7" width="14.4" height="3.6" rx="1.3" fill="#c9a9a9" />
+<rect x="742.9" y="164.7" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="744.8" y="166.5" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="767.2" y="189.0" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">1/4</text>
+<rect x="760.1" y="155.7" width="14.4" height="3.6" rx="1.3" fill="#c9a9a9" />
+<rect x="799.2" y="164.7" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="801.0" y="166.5" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="823.5" y="189.0" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#2f5fd8" letter-spacing=".5">1/8</text>
+<rect x="816.3" y="155.7" width="14.4" height="3.6" rx="1.3" fill="#d71921" filter="url(#glow)"/>
+<rect x="686.7" y="232.2" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="688.5" y="234.0" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="711.0" y="256.5" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">1/8D</text>
+<rect x="703.8" y="223.2" width="14.4" height="3.6" rx="1.3" fill="#c9a9a9" />
+<rect x="742.9" y="232.2" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="744.8" y="234.0" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="767.2" y="256.5" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">1/8T</text>
+<rect x="760.1" y="223.2" width="14.4" height="3.6" rx="1.3" fill="#c9a9a9" />
+<rect x="799.2" y="232.2" width="48.6" height="48.6" rx="6.3" fill="#9fa0a3" />
+<rect x="801.0" y="234.0" width="45.0" height="45.0" rx="5.9" fill="url(#key)" filter="url(#sh)"/>
+<text x="823.5" y="256.5" font-family="Space Mono" font-weight="700" font-size="9.5" text-anchor="middle" dominant-baseline="central" fill="#222" letter-spacing=".5">1/16</text>
+<rect x="816.3" y="223.2" width="14.4" height="3.6" rx="1.3" fill="#c9a9a9" />
+<text x="693.0" y="405.0" font-family="Doto" font-weight="900" font-size="36.0" text-anchor="start" dominant-baseline="central" fill="#111" letter-spacing=".5">ECHO</text>
+<text x="693.0" y="441.0" font-family="Space Mono" font-weight="700" font-size="8.1" text-anchor="start" dominant-baseline="central" fill="#555" letter-spacing=".5">TAPE-STYLE DELAY / EC-1</text>
+<rect x="693.0" y="461.7" width="153.0" height="3.6" rx="1.3" fill="#2f5fd8" />
+<circle cx="837.0" cy="405.0" r="4.0" fill="#d71921" />
+</svg>
